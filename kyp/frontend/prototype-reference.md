@@ -24,8 +24,8 @@ admins can configure it.
 |---|---|---|---|
 | Header: menu button, logo, search, favorites count, Log in | `SiteHeader` | Site settings (name, logo), favorites count (device or account), registration on/off | Logo, site name, registration on/off |
 | Search box with "Clear" | `SearchBox` → submits to `/search?q=` | — | No |
-| Sidebar main links: Home, Recently played, New games, Popular, Favorites | `Sidebar` + `SidebarNavItem` | Sidebar menu | Yes: items, order, icons, visibility |
-| Sidebar "Categories" list with a coloured square and a game count | `SidebarCategoryItem` | Categories shown in the sidebar, with hue, icon and published-game count | Yes: which categories, order, hue, icon |
+| Sidebar main links: Home, Recently played, New games, Popular, Favorites | `Sidebar` + `SidebarNav` | Sidebar menu | Yes: items, order, icons, visibility |
+| Sidebar "Categories" list with a coloured square and a game count | `SidebarCategories` | Categories shown in the sidebar, with hue, icon and published-game count | Yes: which categories, order, hue, icon |
 | Sidebar collapse (232px ↔ 64px) | `Sidebar` | Saved on the device | No |
 | Footer: tagline + columns "Games", "Company", "Legal" | `SiteFooter` | Footer menus, site settings | Yes: sections, links, order |
 
@@ -81,7 +81,7 @@ Variants:
 | Category (`cat`) | `/category/{slug}` | "{Name} Games" + the category's description | The category's hue | Tag pills under the banner, pagination, "About {Name} Games" + FAQ panel | Category (name, description, long description, hue, FAQs, SEO fields), its related tags, paginated games | Yes: everything about the category |
 | New (`new`) | `/new-games` | "New Games — The latest games added to the site, newest first." | 135 | Pagination | Paginated games, newest first | Texts and SEO |
 | Popular (`popular`) | `/popular-games` | "Popular Games — The games people are playing most right now." | 30 | Pagination | Paginated games by plays | Texts and SEO |
-| Favorites (`favs`) | `/favorites` | "Your Favorites — Games you have hearted. Stored on this device until you log in." | 350 | Empty state: "No favorites yet" | Favorite game ids (device or account) → game cards | No |
+| Favorites (`favs`) | `/favorites` | "Your Favorites — Games you have hearted. Stored on this device until you log in." | 350 | Empty state: "No favorites yet" | Favorite game slugs (device or account) → game cards | No |
 | Recently played (`recent`) | `/recently-played` | "Recently Played — Pick up where you left off." | 255 | Empty state: "Nothing played yet" | Recent game ids (device or account) → game cards | No |
 | Search (`search`) | `/search?q=…` | "Results for “{query}”" + "{n} games found." | 275 | Empty state: "No games match that search" | Search results for `q`, paginated | No |
 
@@ -124,7 +124,7 @@ Screenshot: [game-page.png](./prototype/screenshots/game-page.png).
 | # | Block in the prototype | Real component | Data it needs | Admin-configurable? |
 |---|---|---|---|---|
 | 10 | Ad: `game_sidebar` 300×250 | `AdSlot` | Placement config | Yes |
-| 11 | "More like this": six rows | `RelatedPanel` of `RelatedRow` | Related games: same category first, then trending | Rule only |
+| 11 | "More like this": six rows | `RelatedPanel` (one link row per game) | Related games: same category first, then trending | Rule only |
 
 ### Below both columns
 
@@ -172,7 +172,7 @@ Things in the prototype that the real page adds or changes:
 | Categories, navigation, footer | Fixed in the file | Managed by admins |
 | Homepage order | Fixed | A list of configurable sections |
 | Player | Fake progress, a placeholder block instead of a game | Real sandboxed iframe, real states, real errors |
-| Ads | Dashed placeholders with slot names | Real ad slots with reserved sizes; placeholders only in development |
+| Ads | Dashed placeholders with slot names | Real ad slots with reserved sizes; in test mode the test provider fills them with dashed "Test ad · slot · size" boxes |
 | Icons | Text glyphs (⌂ ↺ ✦ ▲ ♥ ▶ ⛶) | One icon set |
 | Interactive elements | Clickable `<div>`s | Real links and buttons |
 | Phone layout | Sidebar is always a rail or open panel | Sidebar becomes a drawer below 640px |
@@ -236,7 +236,7 @@ Accepted, in addition to the table above:
 |---|---|---|---|
 | HOT and TOP badges | NEW, HOT and TOP from made-up scores | The badge the API gives: `HOT` for the top games by trending, `TOP` for the top games by popularity (12 each by default, settings), `NEW` for 14 days after publishing; one per card in the order HOT, NEW, TOP | Real statistics only (decision 0030, P7-FE-07); the website draws the API's field and decides nothing (a unit test, `features/catalog/lib/ranking-rules.test.ts`, fails on a badge or popularity sort in website code) |
 | "Log in" in the header | Always there | Hidden while player registration is off (the default) | FE-0025 |
-| Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); no Cookie settings | Admins manage the menus (P4-FE-11); no collections index page exists yet; `/contact-us` exists since P6-FE-07 and `/submit-game` since P6-FE-01 (admins add the links), and links to `/submit-game` are left out while submissions are closed (P6-FE-06); cookie consent comes with ads in Phase 5 |
+| Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); "Cookie settings" is a fixed control after the menus, shown only while a consent tool is chosen (`CookieSettingsButton`, since Phase 5) | Admins manage the menus (P4-FE-11); no collections index page exists yet; `/contact-us` exists since P6-FE-07 and `/submit-game` since P6-FE-01 (admins add the links), and links to `/submit-game` are left out while submissions are closed (P6-FE-06); the cookie settings control came with consent in Phase 5 |
 | "More like this" | Six games | Games sharing the primary category or a tag, best first, as many as there are | A real relation only; the demo games have no tags, so a game there shows two or three |
 | Player stage shape | 16:9 | The game's own aspect ratio | Set per game in its configuration (P2-AD-14) |
 | The developer pages | None: the prototype's "Submit your game" goes nowhere | `/submit-game` (the programme, the form, the uploads), `/submit-game/verify` and `/submit-game/status`, built from the existing tokens and controls (ui-ux-design-system.md section 7.7) | Phase 6 (P6-FE-01 to P6-FE-09) |

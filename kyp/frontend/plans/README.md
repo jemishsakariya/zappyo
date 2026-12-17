@@ -38,4 +38,4 @@ waits for; do not build against made-up data.
 | 5 | Public ad configuration; in-game ad frequency rules | AdSense and H5 Games Ads approval; consent tool choice |
 | 6 | Submission, upload session, contact and report endpoints | SMTP details (for verification emails) |
 | 7 | Analytics ingestion endpoint; trending and popular data | Google Analytics id (optional) |
-| 8 | — | Final domains |
+| 8 | — | The hosting choice and a production-like environment (the names `zappyo.games` and `play.zappyo.games` are decided); the Sentry project; a Construct and a Unity build; people with real devices for the manual reviews |

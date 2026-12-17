@@ -3,9 +3,9 @@
 Every public URL of Zappyo: how it is rendered, how it is cached, what data it needs, whether search engines
 may index it, and which phase builds it.
 
-> **Status:** being built. Built in Phase 1: the placeholder home `/`, the 404 and error pages, `/internal/health`,
-> `/internal/revalidate`, and `/internal/gallery` (development and tests only). Built in Phase 2: the minimal
-> `/games/{slug}` page. Built in Phase 3 (P3-FE-01 to 18): the real homepage `/`, the full game page, `/games`, `/new-games`, `/popular-games`, `/trending-games`, `/category/{slug}`, `/tag/{slug}`, `/collection/{slug}`, `/search`, `/favorites`, `/recently-played` and the account pages. Built in Phase 4: the CMS pages `/{slug}` and their preview (P4-FE-08). The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
+> **Status:** every route in the tables below is built (checked against `apps/web/app` in P8-FE-10,
+> 2026-12-17). The "Phase" column says which phase first built it. Add a row here in the same commit that
+> adds a route.
 
 ## 1. Rendering modes
 
@@ -134,8 +134,8 @@ Not refreshed by tag, on purpose:
 
 | URL | Mode | Data needed | Index | Phase |
 |---|---|---|---|---|
-| `/favorites` | Client page | Favorite ids from the device or the account, then the game cards | No | 3 |
-| `/recently-played` | Client page | Recent ids from the device or the account, then the game cards | No | 3 |
+| `/favorites` | Client page | Favorite slugs from the device (a copy of the account's while logged in), then the game cards | No | 3 |
+| `/recently-played` | Client page | Recent slugs from the device (a copy of the account's while logged in), then the game cards | No | 3 |
 | `/login` | Static shell + form island | — | No | 3 |
 | `/register` | Static shell + form island | — | No | 3 |
 | `/account` | Static shell + client island (the session is read in the browser) | Player profile and preferences | No | 3 |
@@ -175,7 +175,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | `/manifest.webmanifest` | Route handler (dynamic, `Cache-Control: public, max-age=3600`) | Web manifest: site name and tagline from settings, the 192 and 512 icons (P4-FE-01) | 4 |
 | `/sitemap.xml` | Route handler (dynamic) reading the tagged cache (every listed type's tag and `seo`) | Sitemap index; `503` when the API cannot answer (P4-FE-04) | 4 |
 | `/sitemaps/{name}.xml` | Route handler (dynamic) reading the tagged cache (the file's list tag and `seo`) | Child sitemaps: `static`, `games` (or `games-1`, `games-2`, … above 5,000 URLs), `categories`, `tags`, `collections`, `pages`, `blog`; an unlisted name is `404` | 4 |
-| `/ads.txt` | Static + refresh (`ads`) | Text managed by admins | 5 |
+| `/ads.txt` | Route handler (dynamic) reading the tagged cache (`ads`) | Text managed by admins; `404` while none is saved, `503` when the API cannot answer (P5-FE-12) | 5 |
 | `/internal/revalidate` | Server only | See above. Blocked from the public. | 1 |
 | `/internal/health` | Server only | Health check for the proxy and Docker | 1 |
 | `/internal/gallery` | Dynamic | Component gallery for development and tests. 404 unless `WEB_ENABLE_GALLERY` is on. | 1 |
@@ -187,10 +187,12 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 
 Fixed routes win over the catch-all CMS route. `/{slug}` is only tried after every other route. Admins
 cannot create a CMS page whose slug is a reserved word (`games`, `category`, `tag`, `collection`, `blog`,
-`search`, `favorites`, `recently-played`, `login`, `register`, `account`, `verify-email`,
-`forgot-password`, `reset-password`, `faq`, `submit-game`,
-`contact-us`, `new-games`, `popular-games`, `trending-games`, `api`, `internal`, `sitemaps`). The backend
-enforces this list; the website keeps the same list in `lib/routes.ts`.
+`search`, `favorites`, `recently-played`, `login`, `register`, `account`, `forgot-password`,
+`reset-password`, `verify-email`, `faq`, `submit-game`, `contact-us`, `new-games`, `popular-games`,
+`trending-games`, `api`, `internal`, `sitemaps`, `admin`, `preview`). The list is `RESERVED_SLUGS` in
+`@zappyo/validation` (`packages/validation/src/routes/public-paths.ts`), so the backend and the website
+use the same one; `lib/routes.ts` re-exports it, and a test checks that every first-level folder of
+`apps/web/app` is in it.
 
 ## 4. Query parameters
 
@@ -210,7 +212,7 @@ enforces this list; the website keeps the same list in `lib/routes.ts`.
 
 | Layout | Applies to | Contains |
 |---|---|---|
-| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, and `SiteShell` (`SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`). It reads the brand and default theme (`settings`), the menus (`navigation`, `GET /v1/navigation`: header, sidebar, footer and social links, P4-FE-11), the sidebar categories (`categories`) and whether accounts are open, so every page also carries those tags. If the menus cannot be read, the shell draws none (and logs a warning) rather than a coded default. Consent tool from Phase 5. Since Phase 7 it also draws `AnalyticsRoot` (decides once per page load whether events are sent, sends a `page_view` for every page shown, loads Google Analytics only with an id and consent; FE-0031); a page that knows more than its path (the game page, a category page, the 404 page) draws a hidden `AnalyticsPageMarker` read after the navigation commits, which works because no route has a `loading.tsx`. There is no separate shell layout: the `(catalog)` and `(personal)` route groups only group folders |
+| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, and `SiteShell` (`SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`). It reads the brand and default theme (`settings`), the menus (`navigation`, `GET /v1/navigation`: header, sidebar, footer and social links, P4-FE-11), the sidebar categories (`categories`) and whether accounts are open, so every page also carries those tags. If the menus cannot be read, the shell draws none (and logs a warning) rather than a coded default. Since Phase 5 it also draws the Consent Mode defaults script first in `<head>`, `ConsentProvider` and `AdServicesProvider` (the page's ad registry) around the shell, and the footer's "Cookie settings" button while a consent tool is chosen; it puts the site's `Organization` and `WebSite` JSON-LD on every page. Since Phase 7 it also draws `AnalyticsRoot` (decides once per page load whether events are sent, sends a `page_view` for every page shown, loads Google Analytics only with an id and consent; FE-0031); a page that knows more than its path (the game page, a category page, the 404 page) draws a hidden `AnalyticsPageMarker` read after the navigation commits, which works because no route has a `loading.tsx`. Since P8-FE-08 it draws `BrowserErrorMonitoring` (Sentry's browser SDK, only with a DSN and consent; FE-0032). There is no separate shell layout: the `(catalog)` and `(personal)` route groups only group folders |
 | Game page | `/games/{slug}` | Uses the shell. In fullscreen the player covers the shell. |
 
 The shell is server-rendered. Its interactive parts (sidebar toggle, search box, favorites count, theme

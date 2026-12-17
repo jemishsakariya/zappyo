@@ -7,6 +7,10 @@
 | **Decided by** | The team, while building P8-FE-08 and the collecting part of P8-FE-07 |
 | **Affects** | `apps/web/features/monitoring/`, `apps/web/app/layout.tsx`, `app/error.tsx`, `app/global-error.tsx`, `instrumentation.ts`, `services/api-client.ts`, `lib/config.ts`, `lib/security-headers.ts`, `proxy.ts`, `next.config.ts`; refines [decision 0031](../../decisions/0031-phase-8-production-rules.md) sections 3 and 5 and [BE-0040](../../backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md) |
 
+> **Changed by [FE-0034](./FE-0034-enforced-content-security-policy.md) (2026-12-17):** the policy is now
+> enforced (`CONTENT_SECURITY_POLICY_REPORT_ONLY = false`); it still reports to the same address. Where this
+> record says "report-only", read it as the state on the day it was written.
+
 ## Context
 
 Decision 0031 says the website loads Sentry's browser SDK only after consent, sends nothing without

@@ -3,8 +3,9 @@
 What we test on the public website and its packages, with which tool, and when. The project-wide rules are
 in [../testing.md](../testing.md); this file adds the frontend detail.
 
-> **Status:** in use since Phase 1. Each plan step in [plans/](./plans/README.md) lists the exact tests it
-> must add.
+> **Status:** in use since Phase 1; checked against the code in P8-FE-10 (2026-12-17). Each plan step in
+> [plans/](./plans/README.md) lists the exact tests it must add. Not done yet: the manual accessibility
+> review (section 5) and the real-device table (section 4), which need a person.
 
 Tools: **Vitest** for unit and component tests, **Playwright** for browser tests. No other test runner.
 
@@ -16,9 +17,9 @@ Tools: **Vitest** for unit and component tests, **Playwright** for browser tests
 | **Component** | One React component: what it renders for given props, its states, keyboard behaviour | Vitest + Testing Library (jsdom) | On every commit and in CI |
 | **Page flow** | A real browser against the running website and a real API with seeded data | Playwright, in `apps/web/tests` | In CI on every pull request |
 | **Cross-app flow** | Admin uploads → worker processes → visitor plays | Playwright, in the root `tests/e2e` | In CI; described in [../testing.md](../testing.md) |
-| **Accessibility** | Automatic rule checks plus manual keyboard and screen-reader checks | axe in Playwright; manual checklist | In CI; manual at the end of each phase |
-| **Visual consistency** | Screens match the design system in both themes | Playwright screenshots | In CI from Phase 3 |
-| **Performance** | Budgets and layout shift | Lighthouse CI, Playwright | In CI from Phase 8; by hand before that |
+| **Accessibility** | Automatic rule checks plus manual keyboard and screen-reader checks | axe in Playwright; manual checklist | axe in CI; the manual review (P8-FE-04) is not done yet |
+| **Visual consistency** | Screens match the design system in both themes | Playwright screenshots | In CI since Phase 1 (the gallery), the pages since Phase 3 |
+| **Performance** | Budgets and layout shift | Lighthouse CI, `pnpm js:budget`, Playwright | Lighthouse in CI since Phase 3 (layout shift the only gate); every gate and the JavaScript budget since P8-FE-02 |
 
 Write the lowest level that can prove the behaviour. A rule goes in a unit test; one happy path per flow
 goes in Playwright.
@@ -140,19 +141,27 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 
 ### Test data
 
-- Tests run against the real API with a seeded test database. No mocked API in Playwright.
+- Tests run against the real API. No mocked API in Playwright.
 - The Playwright config reads the root `.env` (without `NODE_ENV`), so the tests reach the same database,
   Redis and revalidation secret as the servers they start. When a test must change what the API serves
   (until admin flows can be driven), it uses the helpers in `apps/web/tests/support/` and restores the
   value in `finally`. Such a test runs in one project only, so parallel projects never fight over the data.
 - The config starts the website on port 3100 and gives both servers `WEB_ORIGIN=http://localhost:3100`
   (`.env` names the development port): the API accepts a browser's `POST` only from the website's origin.
-- The seed has: a few categories with hues, about 30 published games across them, one draft game, one
-  hidden game, one desktop-only game, one game with ads disabled, a collection, tags (one indexable, one
-  not), CMS pages, blog posts, navigation and footer menus, homepage sections, ad placements using the
-  `test` provider.
-- Real, small game builds live in `tests/fixtures`: a plain HTML5 Canvas game, a Phaser game, a small Unity
-  WebGL build, each also in a version that uses the SDK. They are the same fixtures the cross-app tests use.
+- The database has only the base seed (`pnpm db:seed`, `packages/database/src/seed/`: settings, roles and
+  the first admin, the homepage sections, the navigation menus, the policy pages as drafts, the ad
+  placements off). Each spec makes the categories, tags, games, pages and posts it needs through the
+  helpers in `tests/support/` (`catalog-state.ts`, `game-state.ts`, `homepage-state.ts`, …) and removes them
+  again. The demo catalogue (`pnpm db:seed:demo`, 40 games) is for development and CI's Lighthouse job, not
+  for these tests.
+- Game builds come from `tests/fixtures` (the `@zappyo/test-fixtures` package writes them as ZIPs): the four SDK
+  examples (`example-canvas-sdk.zip`, `example-canvas-plain.zip`, `example-phaser-sdk.zip`,
+  `example-phaser-plain.zip`, built from `packages/game-sdk/examples`), and the open-source engine samples
+  (Godot, PlayCanvas and Three.js in `tests/fixtures/samples/`; the Unity sample is downloaded and checked
+  against pinned hashes, never committed). The website's own tests answer a game's address with the built
+  Canvas SDK example folder (`tests/support/example-game.ts`), run the examples in the player
+  (`tests/player/`), and make small upload ZIPs with `createZip` and `minimalGameFiles` from
+  `@zappyo/test-fixtures` (`/submit-game`); the engine samples run in the cross-app tests.
 
 ### Flows that must exist
 
@@ -204,8 +213,8 @@ Flows 4–9 are also the frontend half of the spec's required end-to-end scenari
 
 ## 5. Accessibility checks
 
-- **Automatic:** every Playwright page flow runs axe on the final screen. Any serious or critical finding
-  fails the test. Runs in both themes. `tests/accessibility.spec.ts` (P8-FE-04) runs axe on the whole page
+- **Automatic:** 16 of the website's 48 Playwright files run axe on the screens they open, several in both
+  themes; any serious or critical finding fails the test. `tests/accessibility.spec.ts` (P8-FE-04) runs axe on the whole page
   (the shell too) of every page type in both themes: the lists, search with and without results, favorites,
   recently played, the blog, a blog post and a blog category, the FAQ, contact, submit a game, the account
   pages, a CMS page, a category, a tag or collection, a game page and the 404. It also walks the main flow
@@ -305,8 +314,10 @@ sandbox tokens in `packages/game-adapters/src/frame/frame-builder.test.ts`; rich
 
 ## 10. Running tests
 
-The exact commands are created in Phase 1 and listed in [../getting-started.md](../getting-started.md).
-The intent:
+The exact commands are in [../getting-started.md](../getting-started.md) section 4: `pnpm test` (Vitest
+everywhere), and `pnpm turbo run test:e2e --filter=@zappyo/web -- --project="Desktop Chromium"` for the
+website's Playwright tests (it builds the packages first and starts the API and a production build of the
+website on port 3100). The intent:
 
 | Command intent | What it runs |
 |---|---|

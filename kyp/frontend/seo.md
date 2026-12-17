@@ -3,11 +3,10 @@
 How the public website is made easy for search engines to find, read and index. SEO is part of the
 architecture, not a late add-on. This file turns the SEO section of the original spec into concrete rules.
 
-> **Status:** target design. Built mainly in Phase 4
-> ([plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md)); the basics (server rendering, clean URLs,
-> semantic HTML) start in Phase 1. Checked against the Phase 3 code at P4-PL-01 (2026-12-16): title patterns,
-> robots defaults, the tag rule and the static sitemap corrected. Metadata (section 2) and the canonical and
-> indexing rules (sections 3 and 6) are built (P4-FE-01, P4-FE-02).
+> **Status:** built, mainly in Phase 4 ([plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md)); the
+> basics (server rendering, clean URLs, semantic HTML) since Phase 1. Checked against the code in P8-FE-10
+> (2026-12-17). Open: checking sample pages in Google's validators (P4-FE-03, a person) and the launch
+> checklist on the production configuration (section 14, P8-FE-09).
 
 **What SEO work can and cannot do:** it makes pages discoverable and indexable. It does not guarantee
 rankings. We never promise a ranking.
@@ -85,9 +84,10 @@ For each field, the first value that exists wins:
 | Blog post | `{postTitle} | {siteName} Blog` (set as an absolute title, so the site template is not added twice) |
 | CMS page | `{pageTitle} | {siteName}` |
 
-These are the patterns built in Phase 3 (the root layout's template adds ` | {siteName}`); Phase 4 moves them
-into the `seo` settings group with the same defaults (P4-PL-01, decision
-[0025](../decisions/0025-phase-4-seo-and-content-rules.md)).
+These are the defaults of the `titleTemplates` in the `seo` settings group (`{title}`, `{siteName}` and
+`{tagline}`, filled by the API; `packages/validation/src/seo/seo-templates.ts` and the settings defaults in
+`settings.schemas.ts`), the same patterns the website used in Phase 3 (P4-PL-01, decision
+[0025](../decisions/0025-phase-4-seo-and-content-rules.md)). Admins change them in the SEO settings.
 
 Page 2 and later add ` — Page {n}` to the title and the description, so they are not duplicates of page 1.
 
@@ -206,8 +206,8 @@ Never:
 
 Admins can turn structured data types on or off per game ("structured data settings" in the spec).
 
-Every structured data builder has unit tests, and Phase 4 validates sample pages with the Schema.org
-validator and Google's Rich Results test.
+Every structured data builder has unit tests. Checking sample pages in the Schema.org validator and Google's
+Rich Results test is still open (P4-FE-03, a person with a browser; section 14).
 
 ## 8. Internal linking
 
@@ -219,8 +219,9 @@ validator and Google's Rich Results test.
 - Breadcrumbs on every page below the home page.
 - The header, sidebar and footer are server-rendered links.
 - Link text is descriptive ("Racing games", not "click here").
-- Phase 4 includes a check for broken internal links (the admin "broken internal links" report uses the
-  same data).
+- The site crawl (`tests/site-wide/crawl.spec.ts`, P4-FE-12) fails on a broken internal link; the admin
+  panel's own "broken internal links" report (`/seo/broken-links`) is built by the API from the stored
+  content.
 
 ## 9. Images
 
@@ -247,7 +248,9 @@ The site launches in one language, but nothing may block adding more later.
 
 - No visitor-facing text is scattered through components as unreachable string fragments; wording is kept
   in the component that owns it, ready to move to translation files.
-- `<html lang>` and `og:locale` come from a setting.
+- `<html lang>` and `og:locale` are one constant each today (`lang="en"` in the root layout, `SITE_LOCALE`
+  in `features/seo/lib/site-metadata.ts`), so a language setting can replace them in one place. There is no
+  language setting yet.
 - URL helpers (`lib/routes.ts`) are the only place that builds URLs, so a locale prefix can be added in one
   place.
 - Metadata builders accept alternate-language links (`hreflang`), unused at launch.
@@ -263,7 +266,7 @@ Adding a second language will need a decision record (URL scheme, content model)
 | Default social sharing image | Open Graph and Twitter tags |
 | Canonical domain | Canonical URLs, sitemap, structured data |
 | Per-item SEO fields: meta title, meta description, canonical, Open Graph title, description and image, index/noindex, structured data on/off | Games, categories, tags, collections, CMS pages, blog posts |
-| Sitemap options | Which sections are included |
+| Sitemap sections | Not a setting: the sections are fixed in code (section 5); the SEO settings decide only which items are indexable (the games minimum for categories and tags) |
 | Robots rules | `robots.txt` |
 | Redirects | Redirect lookup (see [routing-and-rendering.md](./routing-and-rendering.md)) |
 | Search Console and other verification codes | Meta tags |

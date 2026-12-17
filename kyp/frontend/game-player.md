@@ -4,8 +4,11 @@ The game player is the part of the game page that loads and shows a game. It is 
 the frontend. This file describes how it works, how it supports many kinds of games through adapters, and
 how a game can talk to Zappyo through the optional SDK.
 
-> **Status:** target design. Built in Phase 2
-> ([plans/phase-2-game-management.md](./plans/phase-2-game-management.md)) and completed in Phase 3.
+> **Status:** built. The player, the adapters and the SDK in Phase 2
+> ([plans/phase-2-game-management.md](./plans/phase-2-game-management.md)), the full game page in Phase 3,
+> in-game ads in Phase 5, the report link in Phase 6 and the player's analytics in Phase 7. Checked against
+> the code in P8-FE-10 (2026-12-17). Not yet verified with a real build: Construct and Unity's
+> decompression fallback (section 14).
 
 Code: `packages/game-adapters` (player core and adapters), `packages/game-sdk` (the SDK),
 `apps/web/features/player` (the website's wrapper). The admin panel reuses the same core to preview builds.
@@ -63,7 +66,8 @@ with the title and images beside it. The names as built: `buildId` (for `activeB
 `isFullscreenAllowed` (for `supportsFullscreen`), plus `sandboxFlags`, `isCrossOriginIsolated`,
 `minMemoryMb` and, for hosted games, `runtimeParameters`. `requiresKeyboard` is the game's desktop-only
 setting (a desktop-only game also lists only `DESKTOP`); `requiresWebGL` is true for Unity, Godot,
-PlayCanvas and three.js. `gameId` comes with the full page (Phase 3) and `adsEnabled` with ads (Phase 5).
+PlayCanvas and three.js. `gameId` is the page's `id` (Phase 3) and `adsEnabled` is the page's
+`isAdsEnabled` (Phase 5), both beside `play`, not in it.
 
 The player builds the iframe URL from `gameKey`, `activeBuildId` and `entryPoint` plus the game domain from
 configuration. Because the build id is part of the URL, a published build is immutable and can be cached
@@ -100,8 +104,8 @@ stateDiagram-v2
 | `advert` | "Advertisement" / "Your game starts after this short ad.", with the ad drawn over it by the page | The pre-game ad (P5-FE-10; ads-and-consent.md section 5). No iframe yet and no loading timer. Whatever the ad comes to (shown, skipped, no fill, error, the guard), the game loads next: `AD_FINISHED` is the only way out. |
 | `loading` | Icon, "Loading {title}…", progress bar | The iframe is created. Progress is real when the game reports it; otherwise the bar is indeterminate. The timeout clock runs. |
 | `playing` | The game fills the stage | Focus moves into the game. A play session is counted. The game is added to recently played. |
-| `timeout` | "This game is taking too long to load." + Retry + "Report a problem" (the report link once Phase 6 wires it, section 12) | The iframe is removed. |
-| `error` | "The game could not be loaded." + Retry + "Report a problem" (once Phase 6 wires it) | The iframe is removed. The failure is recorded for analytics. |
+| `timeout` | "This game is taking too long to load." + Retry + "Report a problem" (on the website's game page, which opens the report dialog; section 12) | The iframe is removed. |
+| `error` | "The game could not be loaded." + Retry + "Report a problem" (as for `timeout`) | The iframe is removed. The failure is recorded for analytics. |
 
 Rules:
 
@@ -656,9 +660,9 @@ automated browser test. Update this table when a test is added. Until then the h
 | Phaser | `hosted-html5` | Yes (2026-12-12) | `tests/e2e/real-builds/game-page.spec.ts` (P2-FE-15): `example-phaser-sdk.zip` uploaded, processed, published and played the same way |
 | Unity WebGL, Brotli | `unity-webgl` | Yes (2026-12-15) | `tests/e2e/real-builds/` (open-source sample, decision 0023): a Unity 6 WebGL 2 build with Brotli files (`JohannesDeml/UnityWebGL-LoadingTest`, MIT), previewed in the admin panel and played on the game page: its page marks loading finished once `createUnityInstance` has started, and its three Brotli files come from the game host with `Content-Encoding: br`. Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL, where the test checks the player's "does not support WebGL 2" message; passed in CI on 2026-12-15 |
 | Unity WebGL, Gzip and uncompressed | `unity-webgl` | Yes, re-packed (2026-12-15) | `tests/e2e/real-builds/` (decision 0023): the Brotli sample's files re-packed as `.gz` and with no compression (not Unity exports), previewed in the admin panel and played on the game page until `createUnityInstance` has started, each file served with the right `Content-Encoding` (or none), in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Firefox gets the "WebGL 2" message |
-| Unity WebGL, decompression fallback (`.unityweb`) | `unity-webgl` | Not yet | Planned in P2-FE-15; no open-source build exists and one cannot be re-packed (its loader carries Unity's decompressor), so it waits for the owner's build. The Unity bridge (`packages/game-sdk/examples/unity/`) also waits: it needs a build made with it |
+| Unity WebGL, decompression fallback (`.unityweb`) | `unity-webgl` | Not yet | Waits for the owner's build (P2-FE-15, P8-FE-06; decision 0031 section 4: the site launches without it); no open-source build exists and one cannot be re-packed (its loader carries Unity's decompressor), so it waits for the owner's build. The Unity bridge (`packages/game-sdk/examples/unity/`) also waits: it needs a build made with it |
 | External iframe | `external-iframe` | Loads (2026-12-14) | Scenario 15 (`tests/e2e/scenarios/15-…`, CI only, decision 0022): a published MarketJS demo game's page loads in our frame on the game page, with the trusted-domain CSP, in the five browser projects. The game's own script does not start its canvas inside our frame (its site's choice), so the game itself is not shown playing |
-| Construct | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied); no open-source Construct export exists (decision 0023) |
+| Construct | `hosted-html5` | Not yet | Waits for the owner's build (P8-FE-06; decision 0031 section 4: the site launches without it); no open-source Construct export exists (decision 0023) |
 | Godot | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): the official Godot "Pong" demo, exported by the Godot 4.8 editor, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 | PlayCanvas | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-playcanvas-orbs.zip`, our game on the PlayCanvas engine, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 | Three.js | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-threejs-cubes.zip`, our game on Three.js, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |

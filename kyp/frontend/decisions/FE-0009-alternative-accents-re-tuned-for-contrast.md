@@ -50,6 +50,8 @@ fill 5.0–5.1:1. A unit test (`packages/ui/src/tokens/tokens.test.ts`) checks e
 
 - The accent table in the design system shows the new values.
 - The admin accent setting (a later phase) offers these five accents; it sets `data-accent` on `<html>`.
+  Not built yet (checked 2026-12-17): the tokens exist, but there is no accent setting and nothing sets
+  `data-accent`.
 
 ## When to revisit
 

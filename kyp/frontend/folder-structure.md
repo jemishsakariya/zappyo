@@ -3,8 +3,10 @@
 Where every frontend file goes. This adds detail to the root
 [../folder-structure.md](../folder-structure.md) and must not contradict it.
 
-> **Status:** target structure. Folders are created in the phase that first needs them. Never create an
-> empty folder "for later". Update this file when a folder is added, renamed or removed.
+> **Status:** the structure as built, checked against the code in P8-FE-10 (2026-12-17). Folders are
+> created in the phase that first needs them. Never create an empty folder "for later". Update this file
+> when a folder is added, renamed or removed. Test files (`*.test.ts`, `*.test.tsx`) sit beside the file
+> they test and are not listed.
 
 ## 1. `apps/web` — the public website
 
@@ -16,8 +18,8 @@ apps/web/
 │   ├── not-found.tsx             404 page
 │   ├── error.tsx                 Error boundary for a route
 │   ├── global-error.tsx          Last-resort error page
-│   ├── favicon.ico, icon.png, apple-icon.png   Favicons made from the owner's icon (P3-FE-18)
-│   ├── robots.ts                 /robots.txt
+│   ├── robots.txt/route.ts       /robots.txt from the SEO settings, 503 when the API cannot answer (P4-FE-05)
+│   ├── manifest.webmanifest/route.ts  The web manifest: site name, tagline, the 192 and 512 icons (P4-FE-01)
 │   ├── ads.txt/route.ts          /ads.txt from the admin's text, 404 while none is saved (P5-FE-12)
 │   ├── sitemap.xml/route.ts      Sitemap index
 │   ├── sitemaps/[name]/route.ts  Child sitemaps
@@ -50,12 +52,14 @@ apps/web/
 │   │   ├── submit-game/status/page.tsx The emailed status link: status, history, re-upload (P6-FE-09)
 │   │   ├── contact-us/page.tsx
 │   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
+│   ├── preview/                  The admin panel's preview links, never cached, noindex (P4-FE-08, 09):
+│   │                             pages/[pageId]/page.tsx and blog/posts/[postId]/page.tsx
 │   └── internal/                 Server-only endpoints called by our own systems
 │       ├── health/route.ts       Health check for Docker and the proxy
 │       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true);
 │       │                         games/ shows the game tiles, cards and grids, sections/ the homepage
-│       │                         sections and rows, both with the sample games in _parts/;
-│       │                         error-check/ fails on purpose for the error-page tests; bot-check/ is a
+│       │                         sections and rows, both with the sample games in _parts/; content/ a
+│       │                         rich-text sample (P4-FE-07); error-check/ fails on purpose for the error-page tests; bot-check/ is a
 │       │                         demo form with the bot-check widget (tests/bot-check.spec.ts)
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
@@ -108,7 +112,9 @@ apps/web/
 │   │                             account messages; lib/library-sync.ts keeps favorites and recently
 │   │                             played in step with the account (P3-FE-16, FE-0026)
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
-│   │                             Logo, SearchBox (also on /search, filled in), Sidebar (+ nav, drawer, state, before-paint script),
+│   │                             Logo, SearchBox (also on /search, filled in), FavoritesButton (header-buttons.tsx),
+│   │                             Sidebar (+ nav, state, before-paint script, and the phone drawer, loaded on
+│   │                             first opening by SidebarDrawerLoader, P8-FE-02),
 │   │                             SidebarCategories (the "Categories" group, P3-FE-06), HeaderNav, MenuLink,
 │   │                             SiteFooter (with the social links); lib: navigation.ts (the SiteNavigation
 │   │                             shape, safe rel for other sites), load-navigation.ts (the admin's menus from
@@ -128,8 +134,10 @@ apps/web/
 │   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06);
 │   │                             components: ConsentModeScript, ConsentProvider (useConsent),
 │   │                             StubConsentBanner, CookieSettingsButton
-│   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
-│   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
+│   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview;
+│   │                             lib/page-text.ts (description from the text, the preview notice)
+│   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage;
+│   │                             lib/post-text.ts
 │   ├── faq/                      FaqGroups: the FAQ groups of /faq and the game and category FAQ blocks
 │   ├── bot-check/                The Turnstile widget of the public forms (decision 0029): useBotCheck
 │   │                             (token, status, reset after a refused submit, retry), BotCheck (the box,
@@ -145,7 +153,11 @@ apps/web/
 │   │                             address-token.ts (reads the emailed token and strips it from the address)
 │   ├── contact/                  /contact-us (P6-FE-07): ContactPage (the fixed text, decision 0028) and
 │   │                             ContactForm (topics from the settings, bot check, Idempotency-Key)
-│   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
+│   ├── seo/                      lib/: metadata builders (site-metadata.ts, page-metadata.ts,
+│   │                             route-metadata.ts), load-site-seo.ts, redirects.ts (`redirectOrNotFound`),
+│   │                             sitemap-xml.ts, robots-txt.ts, web-manifest.ts, crawler-responses.ts;
+│   │                             json-ld/: the JSON-LD builders (site, breadcrumb, video game, blog posting,
+│   │                             FAQ page), their switches and the `JsonLd` component
 │   ├── monitoring/               Error tracking (P8-FE-08, FE-0032): BrowserErrorMonitoring (starts Sentry's
 │   │                             browser SDK after analytics consent, stops it when withdrawn);
 │   │                             lib/monitoring-gate.ts, lib/report-error.ts (the error boundaries' report)
@@ -163,7 +175,7 @@ apps/web/
 │
 ├── components/                   Small pieces shared by several features of this app only
 │   ├── form-alert.tsx            FormAlert: the message at the top of a form (refused, or a confirmation)
-│   ├── page-skeleton.tsx         GridSkeleton: the Suspense fallback for game grids (FE-0013)
+│   ├── page-skeleton.tsx         GridSkeleton: a Suspense fallback for game grids (FE-0013); unused today
 │   └── rich-text.tsx             RichText: the one renderer of rich text, cleaned again on the server
 ├── hooks/                        Hooks shared by several features of this app only
 │   ├── use-game-tiles.ts         useGameTiles(slugs): the tiles of a device list, each game asked for once
@@ -185,6 +197,13 @@ apps/web/
 │   ├── ratings.service.ts        `getRating`, `vote`, `removeVote`: the visitor's vote, from the browser
 │   ├── analytics.service.ts      `sendAnalyticsBatch` (keep-alive request), `beaconAnalyticsBatch`
 │   │                             (`sendBeacon`): `POST /v1/analytics/events` through `/api` (P7-FE-01)
+│   ├── seo.service.ts            `getSeoSettings()` (`seo` tag): canonical origin, verification, fixed pages' SEO
+│   ├── sitemap.service.ts        The sitemap index and pages, the robots rules (`getRobotsRules`)
+│   ├── redirects.service.ts      `resolveRedirect(path)` (`seo` tag): where an old path goes now
+│   ├── pages.service.ts          `getPage(slug)`: a published CMS page, and its preview read
+│   ├── blog.service.ts           The blog's posts, post, categories and preview read
+│   ├── faqs.service.ts           `listFaqGroups(scope)` (`faqs` tag)
+│   ├── content-preview.ts        `readContentPreview`: one never-cached preview read (page or post)
 │   ├── trusted-domains.service.ts  `fetchCspSettings`: the trusted external domains and the enabled
 │   │                             ad providers and consent tool (`adSources`), for the proxy's CSP
 │   ├── ads.service.ts            `getAdsConfig()` (`GET /v1/ads/config`, `ads` tag), `getAdsTxt()`
@@ -196,8 +215,7 @@ apps/web/
 │   ├── game-reports.service.ts   `sendGameReport(slug, body, key)` (browser)
 │   ├── submissions.service.ts    The developer submission calls: the config (`settings` tag), create,
 │   │                             verify, resend, status, upload sessions and parts, finish (Phase 6)
-│   ├── csrf-token.ts             The CSRF token the API asks for on a player's changes
-│   └── …
+│   └── csrf-token.ts             The CSRF token the API asks for on a player's changes
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── accounts.ts               `accountsOpen()` and `requireAccountsOpen()`: whether registration is on
 │   ├── ads-config.ts             Server only: `loadAdsConfig()`, the ad configuration once per request (off on failure)
@@ -221,18 +239,26 @@ apps/web/
 │   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
 │   ├── robots.ts                 `robotsFor`: a page's robots rule, always `noindex` outside production
+│   ├── request-nonce.ts          `requestNonce()`: this request's CSP nonce, set by proxy.ts
+│   ├── rich-text-layout.ts       Heading ids and scrolling table boxes added to cleaned rich text (P4-FE-07)
 │   ├── routes.ts                 Every URL of the site, as functions
 │   ├── sanitize-rich-text.ts     Server only: sanitize-html on the shared rules (what RichText renders)
 │   ├── server-log.ts             `logServerWarning`: one JSON line on the server's console
 │   └── security-headers.ts       The CSP builder, the nonce, and the headers that never change
 ├── styles/
 │   └── globals.css               Imports Tailwind and the tokens from packages/ui
-├── public/                       Static files that never change (fallback icon, robots helpers)
+├── public/                       Static files that never change: favicon.ico, icon.png, icon-192.png,
+│   │                             icon-512.png, apple-icon.png (made from the owner's icon, P3-FE-18) and
+│   │                             social-default.png (the default sharing picture)
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
 │   ├── bot-check.spec.ts         The bot-check widget on the gallery's demo form, Turnstile faked (P6-FE-04)
 │   ├── contact.spec.ts           /contact-us: a sent message, a refused check, the rate limit, axe (P6-FE-07)
 │   ├── game-report.spec.ts       The report dialog from the game page and the player's timeout (P6-FE-08)
+│   ├── seo-metadata.spec.ts, sitemaps.spec.ts, structured-data.spec.ts, redirects.spec.ts  Metadata,
+│   │                             sitemaps and robots.txt, JSON-LD, stored redirects (Phase 4)
+│   ├── blog.spec.ts, cms-pages.spec.ts, faq.spec.ts, rich-text.spec.ts  The blog, CMS pages and their
+│   │                             previews, /faq, rich text on the gallery's sample (Phase 4)
 │   ├── shell.spec.ts, theme.spec.ts, system-pages.spec.ts, global-styles.spec.ts, security-headers.spec.ts,
 │   │   health.spec.ts, revalidate.spec.ts, gallery.spec.ts  The shell, theme, 404 and error pages, styles,
 │   │                             headers, health, the refresh endpoint and the component gallery (Phase 1)
@@ -274,7 +300,10 @@ apps/web/
 │                                 csp-test.ts (the `test` every spec uses: it fails a test on any CSP
 │                                 violation, P8-FE-07); policy-state.ts waits until the policy follows the
 │                                 ad and analytics settings; live-links.ts finds a link that still answers
-│                                 200 (other specs remove their data meanwhile); database.ts (the connection); game-state.ts creates and publishes a game;
+│                                 200 (other specs remove their data meanwhile); site-crawl.ts (the crawl's
+│                                 walk, P4-FE-12); ad-fakes.ts (Google's ad code faked, shared with the
+│                                 end-to-end scenarios); backend-state.ts (settings written straight to
+│                                 PostgreSQL and Redis); database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
 │                                 homepage-state.ts makes fixed home content, swaps the homepage layout and
 │                                 puts it back; catalog-state.ts makes categories, tags and published games
@@ -295,7 +324,8 @@ apps/web/
 │                                 tokens; token-page.ts checks an emailed token left the page
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game;
-│                                 `testModeAdsConfig()`, `testPlacement()`); setup.ts stands in for
+│                                 `testModeAdsConfig()`, `testPlacement()`; blog-post.ts; site-seo.ts, the
+│                                 site facts the metadata builders read); setup.ts stands in for
 │                                 `loadAdsConfig` (ads off) in every unit test
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server;
@@ -305,7 +335,8 @@ apps/web/
 │                                 the CSP report target (`Reporting-Endpoints`)
 ├── next.config.ts                Also sets the security headers that are the same on every response
 ├── vitest.config.ts              Unit and component tests (jsdom)
-├── playwright.config.ts          Browser tests: five projects, starts the API and a production build
+├── playwright.config.ts          Browser tests: five browser projects plus "Accounts Chromium" and "Site-wide
+│                                 Chromium"; starts the API and a production build
 ├── tsconfig.json
 └── package.json
 ```
@@ -351,11 +382,13 @@ packages/ui/
 │   │   ├── tokens.css            CSS variables for dark and light, plus fixed colours
 │   │   ├── theme.css             Tailwind v4 @theme mapping (colours, radius, fonts, shadows)
 │   │   ├── category-color.ts     swatch and tint from a hue
+│   │   ├── brand-colors.ts       The brand colours as hex, for the web manifest and the browser's theme colour
 │   │   ├── tokens.test.ts        Token values = the design system table; WCAG AA for every text pair
 │   │   └── contrast.test-helpers.ts  oklch → WCAG contrast (tests only, not built)
 │   ├── components/               Generic components, one per file with tests beside them: button,
 │   │                             icon-button, badge, chip, tag-pill, input, textarea, select, field,
-│   │                             skeleton, empty-state, error-state (state-block), toast, dialog,
+│   │                             field-styles (the shared look of the fields), skeleton, empty-state,
+│   │                             error-state (state-block), toast, dialog, menu (Radix dropdown menu),
 │   │                             breadcrumb, pagination (+ pagination-items), sort-switch, faq-item, key-cap,
 │   │                             style-nonce (gives the CSP nonce to Radix's <style> elements), drawer
 │   ├── lib/                      cn (class merging with the type scale), link (LinkComponent), hue
@@ -463,6 +496,7 @@ packages/ad-providers/
 │   ├── campaigns.ts              pickRunningCampaign, isCampaignRunning, campaignLinkOf
 │   ├── script-loader.ts          loadScriptOnce: one <script> per document and address
 │   ├── adsbygoogle.ts            Google's adsbygoogle queue (push, requestNonPersonalizedAds)
+│   ├── csp-sources.ts            The hosts each provider needs in the website's CSP (P5-FE-13)
 │   ├── providers/
 │   │   ├── adsense-display.provider.ts
 │   │   ├── h5-games-ads.provider.ts  Runs in whichever document it is given (decision 0027 point 8)
@@ -477,7 +511,28 @@ It draws with the DOM only (no React), so it runs in the website and, for H5 Gam
 document. It imports `@zappyo/validation` (provider keys, formats, campaign and id schemas) and `zod`. Its
 tests run in jsdom and never reach Google: they watch the `<script>` and `<ins>` elements the adapters add.
 
-## 6. Where does a new frontend file go?
+## 6. `packages/upload-client` — uploads from the browser to storage
+
+Added in Phase 6 (decision 0028 section 8), from the admin panel's own client
+([AD-0009](../adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)).
+
+```text
+packages/upload-client/
+├── src/
+│   ├── upload-file.ts            Sends one file in parts through an upload session: slicing, parallel
+│   │                             parts, progress, pause, resume, cancel
+│   ├── xhr-part-sender.ts        Sends one part with XMLHttpRequest (for upload progress)
+│   ├── retry.ts                  Retries a failed part after a pause; signs an expired URL again once
+│   ├── errors.ts                 The upload's error types
+│   └── index.ts
+└── package.json
+```
+
+Each app passes its own API calls: the website's are in
+`apps/web/features/submissions/lib/submission-upload-api.ts`, used by `useSubmissionUploads` on
+`/submit-game` and the status page.
+
+## 7. Where does a new frontend file go?
 
 | You are adding… | Put it in… |
 |---|---|
@@ -493,7 +548,7 @@ tests run in jsdom and never reach Google: they watch the `<script>` and `<ins>`
 | A new SDK message | `packages/game-sdk/src/messages.ts` and [game-player.md](./game-player.md) |
 | A new ad provider | `packages/ad-providers/src/providers/` and register it |
 
-## 7. Walkthrough: adding a new page
+## 8. Walkthrough: adding a new page
 
 Example: a page `/collection/{slug}` that lists the games of a collection.
 
@@ -515,7 +570,7 @@ Example: a page `/collection/{slug}` that lists the games of a collection.
 9. **Tests.** Write the tests the plan step lists.
 10. **Docs.** Add the route to [routing-and-rendering.md](./routing-and-rendering.md). Tick the plan step.
 
-## 8. Walkthrough: adding a new feature
+## 9. Walkthrough: adding a new feature
 
 1. Create `features/<name>/` with only the parts you need.
 2. Put rules and data handling in `lib/` as plain functions and test them alone.

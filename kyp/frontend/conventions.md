@@ -119,7 +119,7 @@ Every data-driven block has **loading, success, empty and error** states. In the
 
 | State | How |
 |---|---|
-| Loading | `<Suspense fallback={<…Skeleton />}>` around a slow block, after the page has decided it exists (`GridSkeleton` for game grids). No route-level `loading.tsx` where a page can 404: it would turn the 404 into a `200` ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md)) |
+| Loading | `<Suspense fallback={<…Skeleton />}>` around a slow block, after the page has decided it exists (`GridSkeleton` in `components/page-skeleton.tsx` is ready for game grids; no page uses one today, as every read is cached and runs in parallel). Device lists (favorites, recently played) show `GameGridSkeleton` until the device is read. No route-level `loading.tsx` where a page can 404: it would turn the 404 into a `200` ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md)) |
 | Success | The component |
 | Empty | The component checks for an empty list and renders `EmptyState` |
 | Error | `error.tsx` for a route; an error boundary or an inline `ErrorState` with "Try again" for a block |
@@ -148,77 +148,98 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
   `1x00000000000000000000AA` by default, production sets its own; decision 0029) and
   `ANALYTICS_COUNT_AUTOMATED_BROWSERS` (optional, `false` by default: an automated browser sends analytics
   events only when `true`; the Playwright website servers set it, never production; decision 0030
-  section 6). See `.env.example`.
+  section 6), and `SENTRY_DSN`, `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` (optional; read by
+  `@zappyo/monitoring`'s `checkMonitoringConfig`, shared with the API and the worker; no DSN sends nothing,
+  FE-0032). See `.env.example`. (`next.config.ts` also reads `API_INTERNAL_URL` itself, for the `/api`
+  rewrite in development and tests.)
 - Code outside `app/` and `features/` imports another feature only through its `index.ts`; ESLint refuses
   `@/features/<name>/…`.
 - Only variables that start with `NEXT_PUBLIC_` reach the browser. **Nothing secret may use that prefix.**
+  The website uses none today: what the browser needs (the Sentry DSN, the bot-check site key, the game
+  domain) is passed down from the server as props.
 - Things an admin can change (site name, logo, ad ids, default theme) are **settings from the API**, not
   environment variables.
 
 ## 10. A short example
 
-A page fetches; a feature component draws; a small client island handles the one interactive part.
+A page fetches; a feature component draws; a small client island handles the one interactive part. Both are
+shortened from the real files (`app/(catalog)/category/[slug]/page.tsx`, which also draws the JSON-LD, the
+tag pills, the ad slot and the "About" panel, and `features/favorites/components/favorite-button.tsx`,
+which also counts favorites for analytics and stops at the favorites limit).
 
 ```tsx
-// app/(catalog)/category/[slug]/page.tsx — server component
-import { notFound } from 'next/navigation';
+// app/(catalog)/category/[slug]/page.tsx — server component (shortened)
+import type { JSX } from 'react';
 
-import { CategoryBanner, GameGrid, ListPagination, parseListQuery } from '@/features/catalog';
-import { getCategoryBySlug, listCategoryGames } from '@/services/categories.service';
+import { categoryBreadcrumb, categoryTitle, LIST_PAGE_SIZE, ListPage, parseListQuery, type SearchParams } from '@/features/catalog';
+import { redirectOrNotFound } from '@/features/seo';
+import { routes } from '@/lib/routes';
+import { getCategory } from '@/services/categories.service';
+import { listGames } from '@/services/games.service';
 
 type CategoryPageProps = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SearchParams>;
 };
 
-/** Lists the published games of one category. */
-export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
+/** Lists the published games of one category. A hidden or unknown category is a 404 (or its redirect). */
+export default async function CategoryPage({ params, searchParams }: CategoryPageProps): Promise<JSX.Element> {
   const { slug } = await params;
-  const listQuery = parseListQuery(await searchParams);
-
-  const category = await getCategoryBySlug(slug);
-  if (!category) notFound();
-
-  const games = await listCategoryGames(slug, listQuery);
+  const category = await getCategory(slug);
+  if (category === null) {
+    return redirectOrNotFound(routes.category(slug));
+  }
+  const query = parseListQuery(await searchParams);
+  const games = await listGames({ category: slug, sort: query.sort, page: query.page, pageSize: LIST_PAGE_SIZE });
 
   return (
-    <>
-      <CategoryBanner category={category} activeSort={listQuery.sort} />
-      <GameGrid games={games.data} emptyTitle="No games here yet" />
-      <ListPagination meta={games.meta} />
-    </>
+    <ListPage
+      breadcrumb={categoryBreadcrumb(category)}
+      title={categoryTitle(category.name)}
+      hue={category.colorHue}
+      sort={{ current: query.sort, hrefForSort: (sort) => routes.category(slug, { sort }) }}
+      games={games.data}
+      pagination={{
+        currentPage: query.page,
+        totalPages: games.meta.totalPages,
+        hrefForPage: (page) => routes.category(slug, { sort: query.sort, page }),
+      }}
+      empty={{ title: `No ${category.name.toLowerCase()} games yet`, description: 'New games arrive often.' }}
+    />
   );
 }
 ```
 
 ```tsx
-// features/favorites/components/favorite-button.tsx — client island
+// features/favorites/components/favorite-button.tsx — client island (shortened)
 'use client';
 
 import { Heart } from 'lucide-react';
+import type { JSX } from 'react';
 
-import { IconButton } from '@zappyo/ui';
+import { IconButton, cn } from '@zappyo/ui';
 
 import { useFavorites } from '../hooks/use-favorites';
 
-type FavoriteButtonProps = {
+export type FavoriteButtonProps = {
   /** The game this button saves or removes. */
   slug: string;
 };
 
-/** Heart button that adds or removes a game from the visitor's favorites. */
-export function FavoriteButton({ slug }: FavoriteButtonProps) {
+/** The heart that adds or removes a game from the visitor's favorites, disabled until the device is read. */
+export function FavoriteButton({ slug }: FavoriteButtonProps): JSX.Element {
   const { slugs, isFavorite, toggle } = useFavorites();
   const isSaved = isFavorite(slug);
 
   return (
     <IconButton
+      size="action"
       aria-label={isSaved ? 'Remove from favorites' : 'Add to favorites'}
       aria-pressed={isSaved}
       disabled={slugs === null}
       onClick={() => toggle(slug)}
     >
-      <Heart className={isSaved ? 'fill-current text-acc' : undefined} />
+      <Heart aria-hidden="true" className={cn(isSaved && 'fill-current text-acc')} />
     </IconButton>
   );
 }
@@ -227,7 +248,7 @@ export function FavoriteButton({ slug }: FavoriteButtonProps) {
 What to notice:
 
 - The page has no `'use client'`, no `fetch`, no URL strings and no styling details.
-- Names read like sentences: `getCategoryBySlug`, `isSaved`, `toggleFavorite`.
+- Names read like sentences: `getCategory`, `redirectOrNotFound`, `isSaved`, `toggle`.
 - The only client code is the small button that needs the browser.
 
 ## 11. Review checklist for frontend changes
