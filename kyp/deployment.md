@@ -39,10 +39,32 @@ Internet ──► Cloudflare (DNS, CDN, firewall, TLS)
 |---|---|---|
 | Local | Development on your machine | Docker Compose, see [getting-started.md](./getting-started.md) |
 | CI | Automated checks on every pull request | GitHub Actions |
-| Staging | A production-like copy for final checks and for testing with real ad test modes | A second, smaller server or a separate Compose project — set up in Phase 8 |
+| Production-stack check | The production Compose file and proxy, checked from the outside before and between deploys | Any machine with Docker: `pnpm prod:check`, and the CI job "Production stack check" |
+| Staging | A production-like copy for final checks and for testing with real ad test modes | A second Compose project on the production server (decision 0031 section 1) |
 | Production | The live site | The VPS |
 
 Every environment uses the same Docker images. Only environment variables differ.
+
+**As built (P8-PL-04, 2026-12-17).** Production and staging both run `docker-compose.prod.yml`, each as its
+own Compose project with its own environment file, kept outside the repository and readable by root only
+(template: `infrastructure/production/production.env.example`):
+
+```bash
+docker compose -p zappyo         -f docker-compose.prod.yml --env-file /etc/zappyo/production.env up -d --wait
+docker compose -p zappyo-staging -f docker-compose.prod.yml --env-file /etc/zappyo/staging.env    up -d --wait
+```
+
+The project name keeps their containers, volumes and networks apart. In the staging file, besides its own
+value for **every** secret: `ZAPPYO_DOMAIN=staging.zappyo.games` (hosts `staging.zappyo.games`,
+`admin.staging…`, `assets.staging…`, `uploads.staging…`, `*.play.staging…`), its own certificate folder
+(`ZAPPYO_TLS_DIR`), its own ports (`ZAPPYO_HTTP_PORT=8080`, `ZAPPYO_HTTPS_PORT=8443`; a Cloudflare Origin
+Rule sends the staging hosts to 8443), its own edge network (`ZAPPYO_EDGE_SUBNET=172.31.0.0/24`,
+`ZAPPYO_PROXY_ADDRESS=172.31.0.10`), smaller memory limits and `WEB_ALLOW_INDEXING=false`.
+
+`pnpm prod:check` ([BE-0037](./backend/decisions/BE-0037-the-production-stack-is-checked-from-the-outside-before-a-server-exists.md))
+starts the same file on the machine it runs on, with production settings except the test domain
+`zappyo.test`, a test certificate, random secrets and a mail catcher, and checks it from the outside (section
+4). It is what can be checked before a server exists; it does not replace the staging run.
 
 ## 3. Containers
 
@@ -53,9 +75,10 @@ Every environment uses the same Docker images. Only environment variables differ
 | `admin` | Built from `infrastructure/docker/admin.Dockerfile` | Next.js standalone output |
 | `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
 | `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction: each build being processed uses up to its extracted size in `WORKER_TEMP_DIR` (default: the system temp folder) |
-| `postgres` | Official PostgreSQL 17 or 18 | Data on a named volume |
-| `redis` | Official Redis or Valkey | Persistence on, for queues |
-| `garage` | Official Garage | Data on block storage |
+| `migrate` | Built from `infrastructure/docker/migrate.Dockerfile` | One-off: prepares storage, applies migrations, loads the reference data, then exits ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)) |
+| `postgres` | Official PostgreSQL 18 (`postgres:18-alpine`) | Data on a named volume |
+| `redis` | Valkey 9.2 | `REDIS_PASSWORD`, `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (queues must never lose a job) |
+| `garage` | Official Garage | Data on block storage (`GARAGE_DATA`) |
 | `clamav` | Official ClamAV | Virus definitions update automatically. Its size limits (`CLAMD_CONF_StreamMaxLength`, `MaxScanSize`, `MaxFileSize`, `MaxFiles`, and `AlertExceedsMax yes`) are set above the upload limits, as in `docker-compose.yml` |
 
 Images are multi-stage builds, run as a non-root user, and contain only what the app needs to run.
@@ -80,8 +103,38 @@ repository root (`docker build -f infrastructure/docker/<app>.Dockerfile .`):
 - Behind a network that re-signs TLS, set `DOCKER_BUILD_EXTRA_CA` to its certificate for the smoke script,
   or pass `--secret id=extra_ca,src=<file>` to `docker build`. The certificate is used for downloads only
   and is not stored in the image.
-- Known follow-up (Phase 8): the API and worker images carry the Prisma CLI and its peers (about 390 MB of
-  `node_modules`), because `@prisma/client` pulls them in. Trim them before launch.
+- The API and worker images no longer carry the Prisma CLI: after `pnpm deploy`,
+  `scripts/src/docker/prune-node-modules.ts` removes what only `prisma` and `typescript` reach (about 470 and
+  456 MB, from 777 and 756). No runtime image carries npm, npx, Corepack or Yarn either (P8-BE-05).
+- `pnpm docker:smoke` also builds the `migrate` image and runs its `status` command against the local
+  database on a read-only file system.
+
+**The production stack (P8-PL-04, 2026-12-17).** `docker-compose.prod.yml`:
+
+| Rule | How |
+|---|---|
+| Order | `migrate` waits for PostgreSQL and Garage to be healthy; the API and worker wait for `migrate` to finish with exit code 0 (`service_completed_successfully`); web, admin and the proxy wait for health |
+| Networks | `edge` (proxy, web, admin, api, worker; a fixed subnet so the proxy's address is known) and `data` (`internal: true`, no way out: PostgreSQL, Valkey, Garage, ClamAV, and the API, worker and migrate). ClamAV also joins `updates` to fetch signatures. Only the proxy publishes ports: 80 and 443 (`ZAPPYO_HTTP_PORT`, `ZAPPYO_HTTPS_PORT`) |
+| Privileges | Every container: `no-new-privileges`, restart `unless-stopped` (migrate: never), log rotation (20 MB × 5). The apps and the migrate step drop every capability; the proxy keeps only what its master process needs to switch user |
+| File systems | Read-only for every container except ClamAV (its entrypoint rewrites its configuration). Writable places are tmpfs (`/tmp`, Next.js's `.next/cache`, nginx's cache and run folders, PostgreSQL's socket) or volumes (the data, and the worker's `WORKER_TEMP_DIR` on the `worker-temp` volume, which can grow to the extracted size of the builds being processed) |
+| Limits | CPU and memory per container; memory can be set in the environment file (`ZAPPYO_*_MEMORY`). The worker gets `stop_grace_period: 75s` so running jobs finish |
+| Health | Every long-running container has a health check (section 9) |
+| Images | `${ZAPPYO_IMAGE_REPOSITORY}/<app>:${ZAPPYO_IMAGE_TAG}`; the image a deploy runs is the tag in the environment file |
+
+Each service receives only the variables it reads. `GARAGE_ADMIN_TOKEN` goes to Garage and `migrate`, never
+to an app; each app has its own storage key (`STORAGE_API_*`, `STORAGE_WORKER_*`).
+
+**Image scan (P8-BE-05).** The CI job "Image scan (Trivy)" builds the five images and fails on any HIGH or
+CRITICAL finding not listed in `.trivyignore` with its reason. To scan locally:
+
+```bash
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/work/.trivyignore:ro" \
+  aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignorefile /work/.trivyignore \
+  zappyo-api:smoke
+```
+
+On 2026-12-17 the only findings were in the npm that ships with the Node image (its `tar`); the runtime
+images no longer carry npm, and `.trivyignore` lists nothing.
 
 ## 4. The reverse proxy
 
@@ -90,8 +143,8 @@ The proxy does five jobs:
 1. **Routes by host:** main site → `web`; admin host → `admin`; `/api/*` on either → `api`; assets host and
    game hosts → Garage. An upload host passes signed multipart uploads from browsers to Garage's S3 API
    ([AD-0005](./adminpanel/decisions/AD-0005-uploads-go-from-browser-to-storage.md); its address is
-   `STORAGE_PUBLIC_ENDPOINT`). Its name is chosen with the production proxy (P8-PL-04); the quarantine
-   bucket's CORS rule allows only the admin and main site origins.
+   `STORAGE_PUBLIC_ENDPOINT`, `https://uploads.zappyo.games`); the quarantine bucket's CORS rule allows only
+   the admin and main site origins.
 2. **Serves game files correctly** — this is the part Unity WebGL depends on:
 
    | File | `Content-Type` | `Content-Encoding` |
@@ -130,6 +183,56 @@ which can also run against staging and production). The local configuration in `
 to 5 for game hosts, preview hosts and media, reading files through Garage's web endpoint
 ([decision 0021](./decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)); P8-PL-04 builds the
 production configuration from it.
+
+**The production proxy (P8-PL-04, 2026-12-17)** is `infrastructure/proxy/production/`, mounted by
+`docker-compose.prod.yml` into the same `nginx:1.30-alpine` image as the local one:
+
+| Host | Goes to | Notes |
+|---|---|---|
+| `zappyo.games` | `web:3000`; `/api/*` → `api:4000` without the `/api` prefix | `www.` redirects here (308) |
+| `admin.zappyo.games` | `admin:3001`; `/api/*` → `api:4000` | |
+| `assets.zappyo.games` | Garage's web endpoint, media bucket, `/media/<key>` only | Never an `original.*` file; `Content-Security-Policy: default-src 'none'; …; sandbox` so a file opened alone runs nothing |
+| `uploads.zappyo.games` | Garage's S3 API, quarantine bucket, `PUT` and `OPTIONS` only | Garage checks the signature (the Host header is passed unchanged) and its CORS rule; parts up to 65 MB; nothing can be read or listed |
+| `{key}.play.zappyo.games`, `preview-{key}.play.zappyo.games` | Garage's web endpoint, games bucket | The local rules, from the shared include templates (`infrastructure/proxy/templates/game-host.inc.template`, `preview-host.inc.template`, `game-maps.inc.template`, `media-locations.inc.template`) |
+
+- **TLS.** Port 8443 (published as 443) serves every host with the Cloudflare origin certificate in
+  `ZAPPYO_TLS_DIR` (`origin.pem`, and `origin.key` owned by root with mode 600), TLS 1.2 and 1.3, HTTP/2.
+  Any other name gets no certificate (`ssl_reject_handshake`), and a request whose Host header names another
+  host than the one it connected for is refused (`421`). Port 8080 (published as 80) only redirects known
+  hosts to HTTPS and closes the connection for the rest.
+- **Refused paths.** On every host: `/internal/…`, `/health/…`, `/docs`, and the same under `/api/`
+  (`snippets/refused-paths.conf`, a case-insensitive match on the decoded path, so `%69nternal` or `//internal`
+  do not get round it).
+- **Security headers.** The proxy adds `Strict-Transport-Security: max-age=31536000; includeSubDomains` on
+  every host and removes the apps' own copy; the website, the admin panel and the API set the rest
+  themselves; the game hosts get theirs from the shared rules.
+- **The visitor's address.** Nginx takes it from `CF-Connecting-IP` only when the request comes from
+  Cloudflare's published ranges (`production/cloudflare-ips.conf`; refresh it with
+  `pnpm proxy:cloudflare-ips`, commit, and reload the proxy). It replaces `X-Forwarded-For` with that one
+  address, and the API believes `X-Forwarded-For` only from the proxy's fixed address
+  (`API_TRUSTED_PROXIES=${ZAPPYO_PROXY_ADDRESS}`). The list in the repository was written by hand from
+  Cloudflare's documentation on 2026-12-17, because the machine that wrote it could not reach
+  `www.cloudflare.com`: refresh it before launch.
+- **Logs** hold the host, method, path (no query string; none at all on preview hosts, whose path holds
+  the token), status, size, time and request id: never an IP address. The error log is at level `error`.
+- **Containers are found by name on every request** (`resolve`, Docker's name server), so recreating an app
+  needs no proxy restart.
+
+**Checked before a server exists (`pnpm prod:check`, BE-0037).** The check starts the production stack on
+the machine it runs on and checks, from the outside: the stack's rules (only the proxy publishes ports,
+read-only file systems, no-new-privileges, no app as root, `migrate` exited 0, the data network internal);
+that PostgreSQL, Valkey, Garage and ClamAV cannot be reached from the website's network or another
+network, and that the API serves no `/docs` in production; plain HTTP; the header test of every game file
+(`game-headers.integration.test.ts` with `GAME_HEADERS_TEST_BASE_URL` and `GAME_HEADERS_TEST_CONNECT_TO`);
+the outside-access checks (`tests/outside-access`: refused paths on every host, Swagger UI, quarantine, a
+build that is not live, the security headers of each host type, an admin route with a player session,
+CSRF, another player's account); and that the visitor's address is believed from Cloudflare's ranges only.
+On staging, run the same checks against the real hosts:
+
+```bash
+OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games OUTSIDE_ACCESS_PLAYERS='a@…:…,b@…:…' \
+  pnpm --filter @zappyo/outside-access check:outside
+```
 
 ## 5. Cloudflare
 
@@ -191,6 +294,13 @@ The worker reports the same through a small status server (`apps/worker/src/comm
 the image sets `0.0.0.0`) and, later, through queue metrics. Its `/health/ready` checks PostgreSQL, Redis,
 storage and ClamAV (`PING`): builds are never processed without a malware scan.
 The web and admin containers answer `GET /internal/health` (the process is up).
+
+**In `docker-compose.prod.yml` (P8-PL-04):** every long-running container has a Docker health check: the
+images' own for web, admin, api (`/health/live`) and worker; `pg_isready` for PostgreSQL; `valkey-cli ping`
+(with the password) for Valkey; `garage status`; ClamAV's own `PING`; and for the proxy a listener on
+`127.0.0.1:8081` (`/__zappyo/health`), which is not published. `migrate` has no health check: Compose waits
+for it to exit with code 0. `docker compose ... up -d --wait` returns once all of them are healthy. None of
+these paths can be reached from the internet: the proxy refuses `/internal/*` and `/health/*` on every host.
 
 ## 10. Logging and monitoring
 

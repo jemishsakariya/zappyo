@@ -1,0 +1,10 @@
+# The one step of the production-stack check that is not production (`pnpm prod:check`): the API restarts
+# with its bot check in test mode, so the outside-access checks can sign two players up without calling
+# Cloudflare. The API refuses that mode when NODE_ENV is production, so this file sets NODE_ENV=test for the
+# API alone; everything else in the stack keeps its production settings. Never used on a server.
+
+services:
+  api:
+    environment:
+      NODE_ENV: test
+      BOT_CHECK_MODE: test

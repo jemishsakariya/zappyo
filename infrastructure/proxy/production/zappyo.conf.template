@@ -1,0 +1,217 @@
+# Zappyo's production hosts (P8-PL-04, kyp/deployment.md section 4). ${ZAPPYO_DOMAIN} is zappyo.games in
+# production and staging.zappyo.games on staging:
+#
+#   ${ZAPPYO_DOMAIN}                         the website; /api/* goes to the API
+#   admin.${ZAPPYO_DOMAIN}                   the admin panel; /api/* goes to the API
+#   assets.${ZAPPYO_DOMAIN}                  media files, /media/<key>
+#   uploads.${ZAPPYO_DOMAIN}                 signed uploads from browsers to the quarantine bucket (AD-0005)
+#   {gameKey}.${PROXY_GAME_DOMAIN}           a game's files (PROXY_GAME_DOMAIN is play.${ZAPPYO_DOMAIN})
+#   preview-{key}.${PROXY_GAME_DOMAIN}       a private preview
+#
+# Port 8443 is TLS for all of them; port 8080 only sends known hosts to HTTPS. Any other host name is
+# refused: no TLS handshake on 8443, the connection closed on 8080. The internal port 8081 answers Docker's
+# health check and is not published. Game, preview and media hosts use the local proxy's rules
+# (../templates/*.inc.template).
+
+upstream zappyo_web {
+  zone zappyo_web 64k;
+  server web:3000 resolve;
+  keepalive 16;
+}
+
+upstream zappyo_admin {
+  zone zappyo_admin 64k;
+  server admin:3001 resolve;
+  keepalive 8;
+}
+
+upstream zappyo_api {
+  zone zappyo_api 64k;
+  server api:4000 resolve;
+  keepalive 16;
+}
+
+# Garage's web endpoint: game and media files (decision 0021).
+upstream garage_web {
+  zone garage_web 64k;
+  server garage:3902 resolve;
+}
+
+# Garage's S3 endpoint, for the upload host only.
+upstream garage_s3 {
+  zone garage_s3 64k;
+  server garage:3900 resolve;
+}
+
+# The game-origin cache and the maps that read game and preview requests (shared with the local proxy).
+include /etc/nginx/conf.d/game-maps.inc;
+
+# Plain HTTP: known hosts go to HTTPS (Cloudflare normally does this before a request reaches us).
+map $host $zappyo_known_host {
+  "${ZAPPYO_DOMAIN}" 1;
+  "www.${ZAPPYO_DOMAIN}" 1;
+  "admin.${ZAPPYO_DOMAIN}" 1;
+  "assets.${ZAPPYO_DOMAIN}" 1;
+  "uploads.${ZAPPYO_DOMAIN}" 1;
+  "~^(preview-)?[a-z0-9]{4,32}\.play\.${ZAPPYO_DOMAIN}$" 1;
+  default 0;
+}
+
+server {
+  listen 8080 default_server;
+  server_name _;
+  location / {
+    if ($zappyo_known_host = 0) {
+      return 444;
+    }
+    return 308 https://$host$request_uri;
+  }
+}
+
+# Any other name on 8443: no certificate is shown and the handshake is refused. A request whose Host header
+# names another host than the one it connected for lands here too, and is refused.
+server {
+  listen 8443 ssl default_server;
+  server_name _;
+  ssl_reject_handshake on;
+  return 421;
+}
+
+# Docker's health check, on a port that is not published.
+server {
+  listen 127.0.0.1:8081;
+  access_log off;
+  location = /__zappyo/health {
+    return 204;
+  }
+  location / {
+    return 404;
+  }
+}
+
+# The website.
+server {
+  listen 8443 ssl;
+  server_name ${ZAPPYO_DOMAIN};
+  include /etc/nginx/snippets/hsts.conf;
+  include /etc/nginx/snippets/refused-paths.conf;
+  include /etc/nginx/snippets/api-location.conf;
+
+  location / {
+    include /etc/nginx/snippets/proxy-headers.conf;
+    proxy_pass http://zappyo_web;
+  }
+}
+
+server {
+  listen 8443 ssl;
+  server_name www.${ZAPPYO_DOMAIN};
+  include /etc/nginx/snippets/hsts.conf;
+  location / {
+    return 308 https://${ZAPPYO_DOMAIN}$request_uri;
+  }
+}
+
+# The admin panel. It sets its own security headers, X-Robots-Tag included; its own HSTS is replaced by
+# the proxy's one.
+server {
+  listen 8443 ssl;
+  server_name admin.${ZAPPYO_DOMAIN};
+  include /etc/nginx/snippets/hsts.conf;
+  include /etc/nginx/snippets/refused-paths.conf;
+  include /etc/nginx/snippets/api-location.conf;
+
+  location / {
+    include /etc/nginx/snippets/proxy-headers.conf;
+    proxy_pass http://zappyo_admin;
+  }
+}
+
+# Media files: the local default server's /media/ rules, and nothing else.
+server {
+  listen 8443 ssl;
+  server_name assets.${ZAPPYO_DOMAIN};
+  include /etc/nginx/snippets/hsts.conf;
+  # A file opened on its own can run nothing (an SVG or HTML file uploaded as media).
+  add_header Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" always;
+  add_header Cross-Origin-Resource-Policy "same-site" always;
+
+  if ($request_method !~ ^(GET|HEAD)$) {
+    return 405;
+  }
+  if ($unsafe_path) {
+    return 404;
+  }
+
+  include /etc/nginx/snippets/refused-paths.conf;
+  include /etc/nginx/conf.d/media-locations.inc;
+  include /etc/nginx/conf.d/error-locations.inc;
+
+  location / {
+    return 404;
+  }
+}
+
+# The upload host: browsers PUT the parts of a signed multipart upload (and single signed files) to the
+# quarantine bucket, and nothing else. Garage checks every signature; its CORS rule for the bucket allows
+# only the website and admin origins (written by the migrate image). The URL holds the signature, so it
+# stays out of the log (only the path is logged) and nothing here is cached.
+server {
+  listen 8443 ssl;
+  server_name uploads.${ZAPPYO_DOMAIN};
+  include /etc/nginx/snippets/hsts.conf;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+
+  include /etc/nginx/snippets/refused-paths.conf;
+
+  # The bucket itself (a listing) is never reachable; without this, nginx would redirect to the folder.
+  location = /${STORAGE_BUCKET_QUARANTINE} {
+    return 404;
+  }
+
+  # A part is at most 64 MiB (MULTIPART_MAX_PART_SIZE_BYTES), under Cloudflare's 100 MB request limit.
+  location /${STORAGE_BUCKET_QUARANTINE}/ {
+    if ($request_method !~ ^(PUT|OPTIONS)$) {
+      return 405;
+    }
+    if ($unsafe_path) {
+      return 404;
+    }
+    client_max_body_size 65m;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_http_version 1.1;
+    # The signature covers the host name, so Garage must see the one the browser used.
+    proxy_set_header Host $host;
+    proxy_set_header Cookie "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_hide_header x-amz-request-id;
+    proxy_hide_header x-amz-id-2;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+    proxy_pass http://garage_s3;
+  }
+
+  location / {
+    return 404;
+  }
+}
+
+# Public game hosts.
+server {
+  listen 8443 ssl;
+  server_name "~^(?<host_game_key>[a-z0-9]{4,32})\.(?<host_game_domain>play\..+)$";
+  include /etc/nginx/snippets/hsts.conf;
+  include /etc/nginx/snippets/refused-paths.conf;
+  include /etc/nginx/conf.d/game-host.inc;
+}
+
+# Preview hosts: every request needs the API to accept the token in its path.
+server {
+  listen 8443 ssl;
+  server_name "~^preview-(?<host_game_key>[a-z0-9]{4,32})\.(?<host_game_domain>play\..+)$";
+  include /etc/nginx/snippets/hsts.conf;
+  include /etc/nginx/snippets/refused-paths.conf;
+  include /etc/nginx/conf.d/preview-host.inc;
+}

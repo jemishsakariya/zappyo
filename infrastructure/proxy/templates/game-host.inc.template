@@ -1,0 +1,67 @@
+# The inside of a public game host's server block ({gameKey}.${PROXY_GAME_DOMAIN}), shared by the local and
+# the production configuration. Needs game-maps.inc at the http level and the upstreams garage_web and
+# zappyo_api.
+
+# Copied before any location regex runs, which would replace the captures.
+set $game_key $host_game_key;
+set $game_domain $host_game_domain;
+if ($game_domain != "${PROXY_GAME_DOMAIN}") {
+  return 404;
+}
+if ($request_method !~ ^(GET|HEAD)$) {
+  return 405;
+}
+if ($unsafe_path) {
+  return 404;
+}
+
+location ^~ /internal/ {
+  return 404;
+}
+
+location / {
+  if ($game_build_id = "") {
+    return 404;
+  }
+  if ($game_file_is_html) {
+    rewrite ^ /__zappyo/gated-file last;
+  }
+  rewrite ^ /__zappyo/file last;
+}
+
+location = /__zappyo/file {
+  internal;
+  include /etc/nginx/conf.d/game-file.inc;
+  error_page 403 404 =404 /__zappyo/not-found;
+  proxy_pass http://garage_web/games/$game_key/builds/$game_build_id/$game_file_path;
+}
+
+location = /__zappyo/gated-file {
+  internal;
+  auth_request /__zappyo/game-origin-check;
+  auth_request_set $check_csp $upstream_http_x_zappyo_content_security_policy;
+  auth_request_set $check_permissions $upstream_http_x_zappyo_permissions_policy;
+  auth_request_set $check_isolation $upstream_http_x_zappyo_cross_origin_isolation;
+  include /etc/nginx/conf.d/game-file.inc;
+  include /etc/nginx/conf.d/game-document.inc;
+  add_header Referrer-Policy "no-referrer" always;
+  # A refused check (401 or 403) becomes 404: a game that may not run looks like one that does not
+  # exist. A check that fails (the API is down or answers anything else) becomes 503.
+  error_page 401 403 404 =404 /__zappyo/not-found;
+  error_page 500 =503 /__zappyo/unavailable;
+  proxy_pass http://garage_web/games/$game_key/builds/$game_build_id/$game_file_path;
+}
+
+location = /__zappyo/game-origin-check {
+  internal;
+  include /etc/nginx/conf.d/api-check.inc;
+  proxy_set_header X-Zappyo-Build-Id $game_build_id;
+  proxy_set_header X-Zappyo-File-Path $game_file_path;
+  proxy_cache game_origin;
+  proxy_cache_key "$game_key/$game_build_id";
+  proxy_cache_valid 200 204 5s;
+  proxy_ignore_headers Cache-Control Expires;
+  proxy_pass http://zappyo_api/internal/game-origin-check;
+}
+
+include /etc/nginx/conf.d/error-locations.inc;

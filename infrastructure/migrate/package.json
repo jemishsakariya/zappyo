@@ -1,0 +1,36 @@
+{
+  "name": "@zappyo/migrate",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The one-off setup step of every deploy (the migrate image): prepares Garage storage, applies the database migrations and loads the reference data. Also the Garage setup code pnpm storage:bootstrap uses locally.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@zappyo/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zappyo/database": "workspace:*",
+    "@zappyo/storage": "workspace:*",
+    "prisma": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

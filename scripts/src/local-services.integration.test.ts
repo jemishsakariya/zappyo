@@ -19,9 +19,16 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createGarageAdminClient } from './garage/admin-client.js';
-import { bootstrapGarage, waitForGarage } from './garage/bootstrap.js';
-import { readServicesEnv } from './lib/env.js';
+import {
+  bootstrapGarage,
+  createGarageAdminClient,
+  GarageAdminError,
+  waitForGarage,
+  withTemporaryOwnerKey,
+} from '@zappyo/migrate';
+import { createStorage, parseStorageConfig } from '@zappyo/storage';
+
+import { readAllEnv, readServicesEnv } from './lib/env.js';
 import { pingClamav } from './setup/clamav-ping.js';
 
 const env = readServicesEnv();
@@ -74,6 +81,7 @@ describe('local services', () => {
       id: env.STORAGE_ACCESS_KEY_ID,
       secret: env.STORAGE_SECRET_ACCESS_KEY,
       name: 'zappyo-local',
+      isOwner: true,
     };
     const s3 = new S3Client({
       endpoint: env.STORAGE_ENDPOINT,
@@ -88,7 +96,7 @@ describe('local services', () => {
 
     beforeAll(async () => {
       await waitForGarage(admin);
-      await bootstrapGarage({ admin, bucketNames, websiteBucketNames, key });
+      await bootstrapGarage({ admin, bucketNames, websiteBucketNames, keys: [key] });
     });
     afterAll(async () => {
       await s3.send(
@@ -98,11 +106,11 @@ describe('local services', () => {
     });
 
     it('is already fully prepared when the bootstrap runs a second time', async () => {
-      const report = await bootstrapGarage({ admin, bucketNames, websiteBucketNames, key });
+      const report = await bootstrapGarage({ admin, bucketNames, websiteBucketNames, keys: [key] });
 
       expect(report).toEqual({
         layoutApplied: false,
-        keyCreated: false,
+        keysCreated: [],
         bucketsCreated: [],
         permissionsGranted: [],
         websiteAccessEnabled: [],
@@ -135,6 +143,36 @@ describe('local services', () => {
       );
 
       expect(await object.Body?.transformToString()).toBe('hello');
+    });
+
+    // The production setup writes the CORS rule this way, so no app key needs owner rights (BE-0036).
+    it('lends a temporary owner key that can set the CORS rule, then deletes it', async () => {
+      const storageEnv = readAllEnv();
+      const current = createStorage(parseStorageConfig(storageEnv));
+      const rules = await current.getBucketCors('quarantine');
+      current.close();
+
+      const usedKey = await withTemporaryOwnerKey(
+        admin,
+        env.STORAGE_BUCKET_QUARANTINE,
+        async (temporary) => {
+          const storage = createStorage({
+            ...parseStorageConfig(storageEnv),
+            accessKeyId: temporary.id,
+            secretAccessKey: temporary.secret,
+          });
+          try {
+            await storage.setBucketCors('quarantine', rules);
+            expect(await storage.getBucketCors('quarantine')).toEqual(rules);
+          } finally {
+            storage.close();
+          }
+          return temporary.id;
+        },
+      );
+
+      const lookup = admin.call('GetKeyInfo', { query: { id: usedKey } });
+      await expect(lookup).rejects.toBeInstanceOf(GarageAdminError);
     });
   });
 

@@ -1,0 +1,18 @@
+# The media locations (/media/<key>), shared by the local default server and the production assets host.
+# Only processed variants are public; files come from the media bucket through Garage's web endpoint.
+
+# Originals keep what the upload had (EXIF data, full size); only the processed variants are public.
+location ~ "^/media/.*/original\.[^/]*$" {
+  return 404;
+}
+
+location /media/ {
+  proxy_set_header Host "${STORAGE_BUCKET_MEDIA}.${PROXY_GARAGE_WEB_ROOT_DOMAIN}";
+  proxy_hide_header x-amz-request-id;
+  proxy_hide_header x-amz-id-2;
+  add_header X-Content-Type-Options "nosniff" always;
+  proxy_intercept_errors on;
+  error_page 403 404 =404 /__zappyo/not-found;
+  # No URI here: the request line goes to Garage exactly as it came.
+  proxy_pass http://garage_web;
+}

@@ -1,0 +1,10 @@
+# Trivy findings the image scan accepts (CI job "Image scan (Trivy)", kyp/deployment.md section 3).
+# The scan fails on every HIGH or CRITICAL finding in the five release images unless its id is listed here.
+# Every entry needs a comment above it: why it cannot reach us or cannot be fixed yet, who checked, when,
+# and when to look again. Prefer fixing (a newer base image or package) to listing.
+#
+# Format: one vulnerability id per line, for example
+#   # 2026-12-17: <package> in <image>; only reachable through <feature> we do not use. Recheck 2027-01-17.
+#   CVE-2026-00000
+#
+# Nothing is accepted at the moment.

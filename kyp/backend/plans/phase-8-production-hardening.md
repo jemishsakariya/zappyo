@@ -99,6 +99,19 @@ questions and team choices for the phase are in
     `apps/api/src/config/config.ts`). Added to **Do**: the website's rewrite sends `/api/:path*` to the
     API's `/:path*` (`apps/web/next.config.ts`), so `/api/internal/…` and `/api/health/…` must be tried too.
     No outside check script exists.
+  - **Built (2026-12-17):** `tests/outside-access` (workspace `@zappyo/outside-access`, run with
+    `OUTSIDE_ACCESS_DOMAIN=<domain> pnpm --filter @zappyo/outside-access check:outside`): a build that is not
+    live, a quarantined file (upload host read, list, unsigned upload, path tricks through the assets and
+    game hosts), `/internal/*`, `/health/*` and `/docs` with their `/api/` forms and encoded spellings on
+    every host type, Swagger UI, unknown host names, an admin route with a player session, changes without
+    the CSRF token or from another origin, and another player's account (mixed cookies and tokens, a forged
+    session). Player routes take no player id, so that is what "another player's data" can mean here.
+    [BE-0037](../decisions/BE-0037-the-production-stack-is-checked-from-the-outside-before-a-server-exists.md).
+  - **Tests (passed, 2026-12-17, against the production-stack check, not staging):** run by `pnpm prod:check`
+    — `refused-paths`, `storage-access`, `security-headers` (154 passed), then `player-access` (4 passed)
+    with the API's bot check in test mode for sign-up; unit tests `src/config/target.test.ts` (6).
+  - **Not done yet:** the script must pass on staging (Blocked: the real server), with two existing player
+    accounts (`OUTSIDE_ACCESS_PLAYERS`).
 
 - [ ] **P8-BE-04 — Secrets and logs check**
   - **Do:** Search logs from a full end-to-end run for passwords, tokens, cookies, secrets, emails and IP
@@ -147,6 +160,17 @@ questions and team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** the scanner is Trivy; the Prisma CLI leaves the API and worker images
     because migrations run from the `migrate` image ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), the image parts:** the API and worker images no longer carry the Prisma CLI
+    (`scripts/src/docker/prune-node-modules.ts`; about 470 and 456 MB, from 777 and 756), and no runtime
+    image carries npm, npx, Corepack or Yarn (the only HIGH findings Trivy found were in the npm shipped with
+    the Node image); every container but ClamAV runs read-only with `no-new-privileges` in
+    `docker-compose.prod.yml`; the CI job "Image scan (Trivy)" fails on HIGH or CRITICAL findings not listed
+    in `.trivyignore` with a reason (it lists none).
+  - **Tests (passed, 2026-12-17):** Trivy 0.77.0 run locally on the five images with the CI job's options:
+    exit code 0, no finding; `pnpm docker:smoke` (the four apps healthy, not root; the migrate image's
+    `status` on a read-only file system); `scripts/src/docker/prune-node-modules.test.ts`; the stack rules
+    in `pnpm prod:check`.
+  - **Not done yet:** the ClamAV signature age report, and a green run of the new CI jobs.
 
 ### Performance and reliability
 
@@ -337,6 +361,7 @@ questions and team choices for the phase are in
 |---|---|---|
 | P8-BE-03, P8-BE-08, P8-BE-10, P8-BE-11 | A staging environment (P8-PL-03 and P8-PL-04), which needs the owner's hosting choice and domains | 2026-12-04 |
 | P8-BE-12 | The monitoring tools chosen and set up in P8-PL-08 | 2026-12-04 |
+| P8-BE-03 (the staging run) | The real server; the script passes against the production-stack check (BE-0037) | 2026-12-17 |
 
 ## Change log
 
@@ -345,3 +370,4 @@ questions and team choices for the phase are in
 | 2026-12-04 | Plan created. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-BE-01's generic permission and public-field tests are written here (today the checks are per module); P8-BE-02 no longer lists mixed-case duplicates as new (the fixture exists); P8-BE-03 also tries `/api/internal/…` and `/api/health/…`; P8-BE-04 writes the missing re-encryption script and rotates the shared secrets, as there are no separate session or preview secrets (keys derived from `ENCRYPTION_KEY`); P8-BE-05 also trims the Prisma CLI out of the images. No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
+| 2026-12-17 | P8-BE-03 built (`tests/outside-access`, passing in `pnpm prod:check`; waits for staging) and the image parts of P8-BE-05 built (Prisma CLI and npm out of the images, read-only containers, the Trivy CI job); BE-0036 and BE-0037. Neither ticked. |

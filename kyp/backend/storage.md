@@ -97,20 +97,27 @@ it is, and every URL the API returns is correct again on the next request.
 Bucket names come from environment variables (`STORAGE_BUCKET_QUARANTINE`, `STORAGE_BUCKET_GAMES`,
 `STORAGE_BUCKET_MEDIA`) with the names above as defaults.
 
-Access keys follow least privilege:
+Each app has its own access key. Garage grants rights per bucket (read, write, owner), not per operation, so
+the keys are granted what the buckets allow and the code limits itself to the operations below
+([BE-0036](./decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)):
 
-| Key | Used by | May do |
-|---|---|---|
-| API key | `apps/api` | Start, sign and complete multipart uploads in quarantine; sign uploads; `head`, list, delete and copy in quarantine; write in media (the `original.<ext>` copy). No reads of game or media content. |
-| Worker key | `apps/worker` | Read and delete in quarantine; read, write and delete in games and media |
-| Proxy key | Reverse proxy | Read-only on games and media |
+| Key | Used by | Granted | What the code does with it |
+|---|---|---|---|
+| API key (`STORAGE_API_*`) | `apps/api` | Read and write on the three buckets; owner on none | Start, sign and complete multipart uploads in quarantine; sign uploads; `head`, list, delete and copy in quarantine; write in media (the `original.<ext>` copy); delete a game's files forever |
+| Worker key (`STORAGE_WORKER_*`) | `apps/worker` | Read and write on the three buckets; owner on none | Read and delete in quarantine; read, write and delete in games and media |
+| No key | Reverse proxy | — | Reads games and media through Garage's web endpoint, which needs no key (decision 0021) |
+
+No standing key is owner of a bucket, so none can change a bucket's settings, CORS or website access.
 
 **Local development and CI** use one key for all three buckets, so `.env` needs only one
-`STORAGE_ACCESS_KEY_ID`. `pnpm storage:bootstrap` (code in `scripts/src/garage/`) prepares a fresh Garage
+`STORAGE_ACCESS_KEY_ID`. `pnpm storage:bootstrap` (code in `infrastructure/migrate/src/garage/`) prepares a fresh Garage
 through its admin API: it gives the node a storage role, creates the three buckets, imports the key from
 `.env` and lets it read, write and configure the buckets. It checks each step first, so it is safe to run
 again. `GARAGE_ADMIN_URL` and `GARAGE_ADMIN_TOKEN` are used only by this script and never by the apps.
-Production keys are created by hand with the rights in the table above (see [../deployment.md](../deployment.md)).
+In production the `migrate` image does the same on every deploy (`setup`, BE-0036): it imports the two app
+keys from the environment file with the grants above, and writes the quarantine CORS rule for the
+production origins with a temporary owner key that it deletes afterwards (see
+[../deployment.md](../deployment.md) section 3). The Garage code is in `infrastructure/migrate/src/garage/`.
 
 ## 3. Key layout
 
@@ -284,7 +291,7 @@ Browser ──► Cloudflare ──► reverse proxy ──► Garage
 ## 7. Local development
 
 Garage runs in Docker on port 3900 with the same three buckets, created by `pnpm storage:bootstrap`
-(`scripts/src/garage/`). The bootstrap also turns on website access for the games and media buckets and
+(`infrastructure/migrate/src/garage/`). The bootstrap also turns on website access for the games and media buckets and
 gives the quarantine bucket its CORS rule (`PUT` from `ADMIN_ORIGIN`, `WEB_ORIGIN` and the browser-test
 origins in `STORAGE_UPLOAD_TEST_ORIGINS`, `ETag` exposed). The
 local proxy (`infrastructure/proxy/`, port 8080) serves `{gameKey}.games.localhost` game hosts, preview

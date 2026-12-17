@@ -255,6 +255,38 @@ Write each one into its step, or in a decision record where it is a real choice.
     service before the API and worker; the upload host is `uploads.zappyo.games`; Redis gets `REDIS_PASSWORD`,
     `appendonly yes` and `noeviction`; staging is a second Compose project on the same server ([decision
     0031](../decisions/0031-phase-8-production-rules.md) sections 1 and 3).
+  - **Built (2026-12-17):** everything that can run without the server. `docker-compose.prod.yml` (proxy,
+    web, admin, api, worker, one-off `migrate`, PostgreSQL, Valkey with `REDIS_PASSWORD`, `appendonly yes`,
+    `appendfsync everysec`, `noeviction`, Garage, ClamAV; restart policies, health checks, CPU and memory
+    limits, read-only file systems with tmpfs, the worker's temp folder on a volume, `no-new-privileges`,
+    the data stores on an `internal` network, only the proxy publishing 80 and 443); staging as a second
+    Compose project with its own environment file, hosts, ports, network and volumes
+    ([../deployment.md](../deployment.md) section 2); `infrastructure/production/production.env.example`.
+    The `migrate` image and package (`infrastructure/migrate/`, [BE-0036](../backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)):
+    storage setup with one key per app and the quarantine CORS rule for the production origins, `prisma
+    migrate deploy`, the reference data, `first-admin` by hand, no demo seed. The production proxy
+    (`infrastructure/proxy/production/`): every host type, origin TLS, `/internal`, `/health` and `/docs`
+    refused on every host also under `/api/`, HSTS, the visitor's address from `CF-Connecting-IP` on
+    Cloudflare's ranges only (`cloudflare-ips.conf`, written by hand from Cloudflare's documentation on
+    2026-12-17 because the build machine could not reach `www.cloudflare.com`; `pnpm proxy:cloudflare-ips`
+    refreshes it) with `API_TRUSTED_PROXIES` naming the proxy, logs without addresses. The game, preview
+    and media rules are shared include templates, so the local proxy keeps working and its tests cover
+    both. `pnpm prod:check` ([BE-0037](../backend/decisions/BE-0037-the-production-stack-is-checked-from-the-outside-before-a-server-exists.md))
+    runs the stack with production settings and a test certificate and checks it from the outside; CI job
+    "Production stack check".
+  - **Tests (passed, 2026-12-17, on the production-stack check, not on staging):** `pnpm prod:check` — the
+    stack's rules from `docker inspect` (only the proxy publishes ports, read-only, no-new-privileges, no
+    app as root, `migrate` exit 0, data network internal); PostgreSQL, Valkey, Garage (3900, 3902, 3903) and
+    ClamAV unreachable from the website container and from a container on another network, and the API's
+    `/docs` 404 in production; plain HTTP; `infrastructure/proxy/test/game-headers.integration.test.ts`
+    with `GAME_HEADERS_TEST_BASE_URL` and `GAME_HEADERS_TEST_CONNECT_TO` (44 passed); `tests/outside-access`
+    security headers per host type, refused paths, quarantine (154 passed, the 4 player checks skipped there
+    and run after: 4 passed); the visitor address believed from a Cloudflare range only. Unit tests:
+    `scripts/src/prod-check/*.test.ts`, `scripts/src/proxy/cloudflare-ips.test.ts`,
+    `infrastructure/migrate/src/**/*.test.ts` (30). The local proxy's integration tests (65) pass on the
+    shared includes.
+  - **Not done yet:** the step is done only when the stack runs on staging and every host type answers
+    there (Blocked: the real server). Refresh `cloudflare-ips.conf` from Cloudflare before launch.
 
 - [ ] **P8-PL-05 — Cloudflare configuration**
   - **Do:** Configure DNS (including the game wildcard), TLS in full strict mode with an origin
@@ -476,6 +508,7 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided; whether they are registered and who holds their DNS is asked in P8-PL-02), and the Turnstile production keys | 2026-12-04 |
 | Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
+| P8-PL-04: running the stack on staging, the header test and the outside checks against the real hosts | The real server (P8-PL-02, P8-PL-03). Everything else is built and passes `pnpm prod:check` | 2026-12-17 |
 
 ## Change log
 
@@ -489,3 +522,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-06 | P8-PL-04's header test is the one built in P2-PL-04; how to point it at staging is in its test step. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" (what exists), "Open questions for the owner (P8-PL-01)" and "Choices for the team at P8-PL-01", and a check line on every step. Corrected: P8-PL-02 also asks whether the domain is registered and for the Turnstile keys and a Cloudflare purge token; P8-PL-04 adds Redis's password and persistence, refusing `/api/internal/…` and `/api/health/…`, the visitor's real address behind Cloudflare and a way to run migrations; P8-PL-05 adds the edge purge of `disable-game-origin`; P8-PL-11 runs the full scenarios on the release images with test settings (production refuses the test switches) and a smoke set on staging, and adds a blog page and JavaScript budgets to Lighthouse (decision 0024). No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start. Owner answers taken (hosting later, staging on the same server, hosted Sentry, uptime later); team choices and the launch list settled in decision 0031. Status In progress. |
+| 2026-12-17 | P8-PL-04 built up to the server: `docker-compose.prod.yml`, the `migrate` image (BE-0036), the production proxy, `pnpm prod:check` and the CI jobs "Production stack check" and "Image scan (Trivy)" (BE-0037). Not ticked: it waits for staging (Blocked row added). |

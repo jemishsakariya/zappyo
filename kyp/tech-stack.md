@@ -146,7 +146,9 @@ will install.
 | Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
 | Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2. The web endpoint serves the games and media buckets to the proxy ([0021](./decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)) |
 | ClamAV | 1.5 (`clamav/clamav:1.5`, 1.5.5 when checked) | Installed (Docker) | The official image. Locally and in CI it uses the signature database it was built with (`CLAMAV_NO_FRESHCLAMD`); production keeps freshclam on |
-| Nginx | 1.30 (`nginx:1.30-alpine`, 1.30.8 when checked) | Installed (Docker) | The local proxy (`infrastructure/proxy/`), with `auth_request` for the API checks ([0014](./decisions/0014-nginx-as-the-reverse-proxy.md)) |
+| Nginx | 1.30 (`nginx:1.30-alpine`, 1.30.8 when checked) | Installed (Docker) | The local and production proxies (`infrastructure/proxy/`, `infrastructure/proxy/production/`), with `auth_request` for the API checks ([0014](./decisions/0014-nginx-as-the-reverse-proxy.md)); production uses `add_header_inherit merge` and upstream `resolve`, both in 1.30 |
+| Trivy | 0.77.0 (`aquasec/trivy:0.77.0`) | Installed (CI) | Scans the five release images for HIGH and CRITICAL vulnerabilities in the CI job "Image scan (Trivy)"; accepted findings in `.trivyignore` with a reason ([decision 0031](./decisions/0031-phase-8-production-rules.md) section 3, P8-BE-05) |
+| Mailpit (production-stack check) | v1.28.0 (`axllent/mailpit:v1.28.0`) | Installed (Docker) | The same mail catcher as local development, added only by `pnpm prod:check` (`infrastructure/production/check/compose.check.yml`) |
 | Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Installed | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
 | Next.js / React | 16.5.0 / 19.3.1 | Installed | `apps/web` and `apps/admin`. Telemetry is turned off by each app's `scripts/run-next.mjs` |
 | Tailwind CSS | 4.3.5 | Installed | `@tailwindcss/postcss` 4.3.5, PostCSS 8.5.34 |

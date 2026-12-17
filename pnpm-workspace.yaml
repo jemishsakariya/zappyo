@@ -4,10 +4,12 @@
 packages:
   - apps/*
   - packages/*
+  - infrastructure/migrate
   - infrastructure/proxy
   - scripts
   - tests/e2e
   - tests/fixtures
+  - tests/outside-access
 
 catalog:
   # Tooling

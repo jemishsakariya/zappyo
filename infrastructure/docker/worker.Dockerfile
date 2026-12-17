@@ -27,15 +27,26 @@ RUN --mount=type=secret,id=extra_ca,required=false \
  && pnpm exec turbo run build --filter "@zappyo/worker"
 # A self-contained folder: the app's compiled output and its production dependencies only. No install
 # scripts: argon2 loads its prebuilt binary at run time and Prisma (with the pg adapter) needs no engine.
+# The Prisma CLI and TypeScript, which @prisma/client names as optional peers, are pruned: migrations run
+# from the migrate image (decision 0031 section 3, scripts/src/docker/prune-node-modules.ts).
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
  && pnpm --filter "@zappyo/worker" deploy --prod --legacy --prefer-offline --ignore-scripts /out \
- && rm -rf /out/src /out/test /out/tsconfig*.json /out/vitest*.ts /out/eslint.config.js
+ && rm -rf /out/src /out/test /out/tsconfig*.json /out/vitest*.ts /out/eslint.config.js \
+ && node scripts/src/docker/prune-node-modules.ts /out
 
 FROM ${NODE_IMAGE} AS runtime
+# npm, npx, Corepack and Yarn come with the Node image but nothing here runs them: removing them keeps their
+# own dependencies, and those dependencies' advisories, out of the image (the Trivy scan, kyp/deployment.md
+# section 3).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+# Where builds are extracted (WORKER_TEMP_DIR in docker-compose.prod.yml). Made here and owned by node, so a
+# fresh volume mounted on it starts writable while the rest of the file system is read-only.
+RUN install -d -o node -g node /var/lib/zappyo-worker
 USER node
 # The status server answers inside the container network only; the proxy never forwards to it.
 ENV WORKER_STATUS_HOST=0.0.0.0 \

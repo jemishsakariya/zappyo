@@ -123,3 +123,28 @@ export function readDockerSmokeEnv(raw = readRawEnvironment()): {
     extraCaFile: extraCaFile === undefined || extraCaFile === '' ? null : extraCaFile,
   };
 }
+
+/**
+ * What the production-stack check (`pnpm prod:check`) reads: this process's own environment (handed on to
+ * the test runs it starts, never the `.env` file: the check makes its own settings), the certificate for
+ * `docker build` behind a network that re-signs TLS, and certificates Node already trusts beyond its own
+ * list (NODE_EXTRA_CA_CERTS), which the check adds its test authority to.
+ */
+export function readProdCheckEnv(): {
+  processEnvironment: Record<string, string>;
+  extraCaFile: string | null;
+  nodeExtraCaCerts: string | null;
+} {
+  const processEnvironment = Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+  const extraCaFile = processEnvironment.DOCKER_BUILD_EXTRA_CA ?? '';
+  const nodeExtraCaCerts = processEnvironment.NODE_EXTRA_CA_CERTS ?? '';
+  return {
+    processEnvironment,
+    extraCaFile: extraCaFile === '' ? null : extraCaFile,
+    nodeExtraCaCerts: nodeExtraCaCerts === '' ? null : nodeExtraCaCerts,
+  };
+}

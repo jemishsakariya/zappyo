@@ -1,0 +1,437 @@
+# The production stack (P8-PL-04, kyp/deployment.md sections 2 to 4): the five release images, the proxy and
+# the data stores on one server. Staging is the same file run as a second Compose project with its own
+# environment file, host names, ports, volumes and networks (decision 0031 section 1):
+#
+#   docker compose -p zappyo         -f docker-compose.prod.yml --env-file /etc/zappyo/production.env up -d --wait
+#   docker compose -p zappyo-staging -f docker-compose.prod.yml --env-file /etc/zappyo/staging.env    up -d --wait
+#
+# Every value comes from that environment file (template: infrastructure/production/production.env.example).
+# Each service receives only the variables it reads. `pnpm prod:check` starts this file with test settings
+# and checks it from the outside (scripts/prod-check.ts).
+#
+# Rules: only the proxy publishes ports; PostgreSQL, Valkey, Garage and ClamAV sit on the `data` network,
+# which has no route out; every container drops privileges it does not need; the apps, the migrate step and
+# the proxy run on read-only file systems with tmpfs where they must write (ClamAV rewrites its own
+# configuration at start, so its file system stays writable).
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: '5'
+
+x-app: &app
+  <<: *hardening
+  read_only: true
+  cap_drop:
+    - ALL
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+
+services:
+  proxy:
+    <<: *hardening
+    image: nginx:1.30-alpine
+    read_only: true
+    # The master process starts as root to read the certificate and drops to the nginx user; it listens on
+    # unprivileged ports inside the container, so it needs no NET_BIND_SERVICE.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /var/cache/nginx:size=64m
+      - /var/run:size=1m
+      - /etc/nginx/conf.d:size=1m
+    depends_on:
+      web:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/conf.d
+      ZAPPYO_DOMAIN: ${ZAPPYO_DOMAIN:?}
+      PROXY_GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      PROXY_GARAGE_WEB_ROOT_DOMAIN: web.garage.localhost
+      API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
+      STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
+      STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
+      STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
+    ports:
+      - '${ZAPPYO_PUBLISH_ADDRESS:-0.0.0.0}:${ZAPPYO_HTTP_PORT:-80}:8080'
+      - '${ZAPPYO_PUBLISH_ADDRESS:-0.0.0.0}:${ZAPPYO_HTTPS_PORT:-443}:8443'
+    volumes:
+      - ./infrastructure/proxy/production/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/proxy/production/cloudflare-ips.conf:/etc/nginx/cloudflare-ips.conf:ro
+      - ./infrastructure/proxy/production/snippets:/etc/nginx/snippets:ro
+      - ./infrastructure/proxy/production/zappyo.conf.template:/etc/nginx/templates/zappyo.conf.template:ro
+      # The game, preview and media rules are the local proxy's, tested by its integration tests. Each file
+      # is mounted on its own: the local zappyo.conf.template must not replace the production one.
+      - ./infrastructure/proxy/templates/api-check.inc.template:/etc/nginx/templates/api-check.inc.template:ro
+      - ./infrastructure/proxy/templates/error-locations.inc.template:/etc/nginx/templates/error-locations.inc.template:ro
+      - ./infrastructure/proxy/templates/game-document.inc.template:/etc/nginx/templates/game-document.inc.template:ro
+      - ./infrastructure/proxy/templates/game-file.inc.template:/etc/nginx/templates/game-file.inc.template:ro
+      - ./infrastructure/proxy/templates/game-host.inc.template:/etc/nginx/templates/game-host.inc.template:ro
+      - ./infrastructure/proxy/templates/game-maps.inc.template:/etc/nginx/templates/game-maps.inc.template:ro
+      - ./infrastructure/proxy/templates/media-locations.inc.template:/etc/nginx/templates/media-locations.inc.template:ro
+      - ./infrastructure/proxy/templates/preview-host.inc.template:/etc/nginx/templates/preview-host.inc.template:ro
+      # The origin certificate (Cloudflare's in production, a generated one in the check): origin.pem and
+      # origin.key, readable by root only on the server.
+      - ${ZAPPYO_TLS_DIR:?}:/etc/nginx/tls:ro
+    networks:
+      edge:
+        ipv4_address: ${ZAPPYO_PROXY_ADDRESS:?}
+      data: {}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/__zappyo/health']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 256M
+
+  web:
+    <<: *app
+    image: ${ZAPPYO_IMAGE_REPOSITORY:?}/web:${ZAPPYO_IMAGE_TAG:?}
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      API_INTERNAL_URL: http://api:4000
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+      API_WEBSITE_SECRET: ${API_WEBSITE_SECRET:?}
+      WEB_ALLOW_INDEXING: ${WEB_ALLOW_INDEXING:-false}
+      WEB_ENABLE_GALLERY: 'false'
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
+      STORAGE_UPLOAD_ORIGIN: https://uploads.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN_PROTOCOL: https
+      BOT_CHECK_SITE_KEY: ${BOT_CHECK_SITE_KEY:?}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    # Next.js keeps its image and data cache here; it starts empty after every restart.
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/apps/web/.next/cache:size=256m,uid=1000,gid=1000
+    networks: [edge]
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: ${ZAPPYO_WEB_MEMORY:-1G}
+
+  admin:
+    <<: *app
+    image: ${ZAPPYO_IMAGE_REPOSITORY:?}/admin:${ZAPPYO_IMAGE_TAG:?}
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      API_INTERNAL_URL: http://api:4000
+      ADMIN_API_REWRITE: 'false'
+      ADMIN_ENABLE_GALLERY: 'false'
+      # Origins only, for the admin panel's Content Security Policy; it never reads a storage key.
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_PUBLIC_ENDPOINT: https://uploads.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN_PROTOCOL: https
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/apps/admin/.next/cache:size=64m,uid=1000,gid=1000
+    networks: [edge]
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: ${ZAPPYO_ADMIN_MEMORY:-512M}
+
+  api:
+    <<: *app
+    image: ${ZAPPYO_IMAGE_REPOSITORY:?}/api:${ZAPPYO_IMAGE_TAG:?}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: &api-environment
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Only our proxy's X-Forwarded-For and X-Request-Id are believed; it passes the visitor's address,
+      # which it takes from Cloudflare only on Cloudflare's own ranges (proxy/production/cloudflare-ips.conf).
+      API_TRUSTED_PROXIES: ${ZAPPYO_PROXY_ADDRESS:?}
+      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      DATABASE_POOL_MAX: ${API_DATABASE_POOL_MAX:-10}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
+      API_WEBSITE_SECRET: ${API_WEBSITE_SECRET:?}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      ENCRYPTION_KEY_VERSION: ${ENCRYPTION_KEY_VERSION:-1}
+      ENCRYPTION_KEYS_PREVIOUS: ${ENCRYPTION_KEYS_PREVIOUS:-}
+      HASH_KEY: ${HASH_KEY:?}
+      BOT_CHECK_MODE: turnstile
+      BOT_CHECK_SECRET_KEY: ${BOT_CHECK_SECRET_KEY:?}
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_PUBLIC_ENDPOINT: https://uploads.${ZAPPYO_DOMAIN}
+      STORAGE_REGION: garage
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_API_ACCESS_KEY_ID:?}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_API_SECRET_ACCESS_KEY:?}
+      STORAGE_FORCE_PATH_STYLE: 'true'
+      STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
+      STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
+      STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN_PROTOCOL: https
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    networks: [edge, data]
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: ${ZAPPYO_API_MEMORY:-1G}
+
+  worker:
+    <<: *app
+    image: ${ZAPPYO_IMAGE_REPOSITORY:?}/worker:${ZAPPYO_IMAGE_TAG:?}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_healthy
+    # Running jobs may finish (WORKER_SHUTDOWN_TIMEOUT_MS, 60 seconds) before Docker stops the process.
+    stop_grace_period: 75s
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-10}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      API_INTERNAL_URL: http://api:4000
+      API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
+      WEB_INTERNAL_URL: http://web:3000
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      ENCRYPTION_KEY_VERSION: ${ENCRYPTION_KEY_VERSION:-1}
+      ENCRYPTION_KEYS_PREVIOUS: ${ENCRYPTION_KEYS_PREVIOUS:-}
+      WORKER_TEMP_DIR: /var/lib/zappyo-worker
+      WORKER_SHUTDOWN_TIMEOUT_MS: '60000'
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: '3310'
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:?}
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_REGION: garage
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_WORKER_ACCESS_KEY_ID:?}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_WORKER_SECRET_ACCESS_KEY:?}
+      STORAGE_FORCE_PATH_STYLE: 'true'
+      STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
+      STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
+      STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN_PROTOCOL: https
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    volumes:
+      # Builds are downloaded and extracted here; size the disk for the largest builds times the
+      # game-processing concurrency (kyp/deployment.md section 3).
+      - worker-temp:/var/lib/zappyo-worker
+    networks: [edge, data]
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: ${ZAPPYO_WORKER_MEMORY:-1536M}
+
+  # One-off: prepares storage, applies the migrations and loads the reference data, then exits. The API and
+  # the worker start only after it succeeded. Invite the first admin once with
+  #   docker compose -p zappyo -f docker-compose.prod.yml --env-file … run --rm migrate first-admin
+  migrate:
+    <<: *app
+    image: ${ZAPPYO_IMAGE_REPOSITORY:?}/migrate:${ZAPPYO_IMAGE_TAG:?}
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
+      STORAGE_API_ACCESS_KEY_ID: ${STORAGE_API_ACCESS_KEY_ID:?}
+      STORAGE_API_SECRET_ACCESS_KEY: ${STORAGE_API_SECRET_ACCESS_KEY:?}
+      STORAGE_WORKER_ACCESS_KEY_ID: ${STORAGE_WORKER_ACCESS_KEY_ID:?}
+      STORAGE_WORKER_SECRET_ACCESS_KEY: ${STORAGE_WORKER_SECRET_ACCESS_KEY:?}
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_REGION: garage
+      STORAGE_FORCE_PATH_STYLE: 'true'
+      STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
+      STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
+      STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN_PROTOCOL: https
+      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+
+  postgres:
+    <<: *hardening
+    image: postgres:18-alpine
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,uid=70,gid=70
+    environment:
+      POSTGRES_USER: zappyo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: zappyo
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/docker.
+      - postgres-data:/var/lib/postgresql
+    networks: [data]
+    shm_size: 256m
+    healthcheck:
+      test: ['CMD', 'pg_isready', '--username=zappyo', '--dbname=zappyo']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: ${ZAPPYO_POSTGRES_MEMORY:-2G}
+
+  redis:
+    <<: *hardening
+    # Valkey is the open-source fork of Redis and speaks the same protocol (kyp/tech-stack.md). The queues
+    # live here, so nothing may be evicted and every write reaches the disk within a second (decision 0031).
+    image: valkey/valkey:9.2-alpine
+    read_only: true
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      # valkey-cli reads the password from here, so it never appears in a process list.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    command:
+      - sh
+      - -c
+      - >-
+        exec valkey-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec
+        --maxmemory ${REDIS_MAXMEMORY:-384mb} --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+
+  garage:
+    <<: *hardening
+    image: dxflrs/garage:v2.6.0
+    read_only: true
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
+    volumes:
+      - ./infrastructure/garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      # The games live only here. In production, a folder on the attached block storage
+      # (GARAGE_DATA=/mnt/zappyo-data/garage); the named volume otherwise.
+      - ${GARAGE_DATA:-garage-data}:/var/lib/garage/data
+    networks: [data]
+    healthcheck:
+      # The image has no shell; the garage binary itself checks the node is up.
+      test: ['CMD', '/garage', 'status']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  clamav:
+    <<: *hardening
+    image: clamav/clamav:1.5
+    environment:
+      # Limits above the upload limits, as in docker-compose.yml; freshclam keeps the signatures fresh here.
+      CLAMD_CONF_StreamMaxLength: 2000M
+      CLAMD_CONF_MaxScanSize: 4000M
+      CLAMD_CONF_MaxFileSize: 2000M
+      CLAMD_CONF_MaxFiles: '25000'
+      CLAMD_CONF_AlertExceedsMax: 'yes'
+      CLAMAV_NO_FRESHCLAMD: ${CLAMAV_NO_FRESHCLAMD:-false}
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    # `data` for the worker; `updates` only so freshclam can download new signatures.
+    networks: [data, updates]
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 10s
+      timeout: 5s
+      retries: 60
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 3G
+
+networks:
+  # The proxy, the apps and their way out (Turnstile, email, Sentry, external game checks). A fixed subnet,
+  # so the API can name the proxy's address in API_TRUSTED_PROXIES; staging uses another one.
+  edge:
+    ipam:
+      config:
+        - subnet: ${ZAPPYO_EDGE_SUBNET:?}
+  # The data stores: no route out and no published port.
+  data:
+    internal: true
+  updates: {}
+
+volumes:
+  postgres-data:
+  redis-data:
+  garage-meta:
+  garage-data:
+  clamav-signatures:
+  worker-temp:

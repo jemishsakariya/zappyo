@@ -1,6 +1,7 @@
 /**
  * A very small client for the Garage admin API, version 2 (`/v2/<Operation>`).
- * Only the developer scripts use it, to prepare local and CI storage. Apps never call it.
+ * Only the storage setup uses it: the migrate image in production and `pnpm storage:bootstrap` locally.
+ * Apps never call it.
  */
 
 /** The parts of `fetch` this client uses, so tests can pass a fake. */

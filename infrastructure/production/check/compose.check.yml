@@ -1,0 +1,28 @@
+# Added to docker-compose.prod.yml by the production-stack check only (`pnpm prod:check`,
+# scripts/src/prod-check/plan.ts). Never used on a server.
+#
+# - mailpit: the mail server the worker sends to, on the internal data network.
+# - cloudflare-stand-in: a network inside one of Cloudflare's published ranges, with the proxy on it, so a
+#   client container there is treated as Cloudflare (the visitor-address check, real-ip.ts).
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.28.0
+    restart: 'no'
+    networks: [data]
+
+  worker:
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  proxy:
+    networks:
+      cloudflare-stand-in:
+        ipv4_address: 173.245.48.10
+
+networks:
+  cloudflare-stand-in:
+    ipam:
+      config:
+        - subnet: 173.245.48.0/24

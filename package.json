@@ -31,7 +31,9 @@
     "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
     "prepare": "lefthook install",
-    "docker:smoke": "tsx scripts/docker-smoke.ts"
+    "docker:smoke": "tsx scripts/docker-smoke.ts",
+    "prod:check": "tsx --conditions=@zappyo/source scripts/prod-check.ts",
+    "proxy:cloudflare-ips": "tsx scripts/cloudflare-ips.ts"
   },
   "devDependencies": {
     "@zappyo/config": "workspace:*",
