@@ -11,10 +11,14 @@ import { startLocalHttpsSite, type LocalHttpsSite } from '#test/helpers/local-ht
 import { safeFetch, type SafeFetchOptions } from './safe-fetch.js';
 
 let site: LocalHttpsSite;
-let nextAnswer: { status: number; location?: string } = { status: 200 };
+let nextAnswer: { status: number; location?: string } | 'never' = { status: 200 };
 
 beforeAll(async () => {
   site = await startLocalHttpsSite((_request, response) => {
+    if (nextAnswer === 'never') {
+      // A site that takes the request and never answers (P8-BE-07).
+      return;
+    }
     const headers = nextAnswer.location === undefined ? {} : { location: nextAnswer.location };
     response.writeHead(nextAnswer.status, headers);
     response.end();
@@ -62,6 +66,18 @@ describe('safeFetch over a connection', () => {
       ok: false,
       failure: 'UNREACHABLE',
       message: 'games.test could not be reached.',
+    });
+  });
+
+  it('gives up at its timeout on a site that takes the request and never answers', async () => {
+    nextAnswer = 'never';
+    const startedAt = Date.now();
+    const result = await safeFetch(site.url('/game'), options({ timeoutMs: 500 }));
+    expect(Date.now() - startedAt).toBeLessThan(3_000);
+    expect(result).toEqual({
+      ok: false,
+      failure: 'UNREACHABLE',
+      message: 'games.test did not answer within 1 seconds.',
     });
   });
 

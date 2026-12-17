@@ -78,7 +78,9 @@ These repeat the rules in [conventions.md](./conventions.md), because they matte
    record and not retried.
 6. When all attempts are used, the job stays in the failed set, is logged at `error`, and the record it
    worked on shows the failure.
-7. Every job has a timeout.
+7. Every job has a timeout, and so does everything a job waits on: queries (30 s statement timeout), storage,
+   the API and website calls, SMTP and the worker's own Redis commands. The numbers are in
+   [security.md](./security.md) section 15 (P8-BE-07).
 8. Every log line carries `jobId`, `jobName` and the `requestId` of the request that created it.
 
 Default retention: completed jobs are removed after 24 hours or 1,000 jobs; failed jobs are kept for 14 days.
@@ -108,7 +110,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 
 | Job | Payload | Job id | Attempts / backoff | What it does and updates |
 |---|---|---|---|---|
-| `send-email` | `{ template, to, variables, dedupeKey, fromName?, replyTo? }` | `send-email:{dedupeKey}` | 6 / exponential from 1 min | Renders the template and sends it through SMTP with Nodemailer. `dedupeKey` (for example `submission-approved:{submissionId}`) stops the same email going out twice. `fromName` and `replyTo` come from the `email` settings group (the API adds them; the worker reads no settings). |
+| `send-email` | `{ template, to, variables, dedupeKey, fromName?, replyTo? }` | `send-email:{dedupeKey}` | 6 / exponential from 1 min | Renders the template and sends it through SMTP with Nodemailer. `dedupeKey` (for example `submission-approved:{submissionId}`) stops the same email going out twice. `fromName` and `replyTo` come from the `email` settings group (the API adds them; the worker reads no settings). The mail server gets 10 s to accept the connection, 10 s to greet and 60 s for each later answer (`SMTP_TIMEOUTS`, P8-BE-07); a timeout fails the attempt, which is retried. |
 
 - `send-email` is the one job whose payload is not ids only: invite and reset links carry a one-time token
   that is stored only as a hash, so the link travels with the job. These tokens are single-use and

@@ -1,8 +1,8 @@
 /**
  * A separate secret for one use, derived from `ENCRYPTION_KEY` (kyp/backend/security.md section 5): one key
  * to manage, while a value made for one purpose can never be checked with the key of another. Preview
- * tokens use it. The IP hash derives its key the same way, kept as raw bytes (ip-hash.ts); changing it
- * would change every stored hash.
+ * tokens use it, so rotating `ENCRYPTION_KEY` ends the open previews (decision 0031 section 3). The stored
+ * hashes (IP addresses, anonymous voters) use `HASH_KEY` instead (keyed-hash.ts).
  */
 import { createHmac } from 'node:crypto';
 

@@ -96,6 +96,7 @@ const EnvironmentSchema = z.object({
   ENCRYPTION_KEY: encryptionKeyHex,
   ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ENCRYPTION_KEYS_PREVIOUS: previousEncryptionKeys,
+  HASH_KEY: encryptionKeyHex,
   BOT_CHECK_MODE: z.enum(BOT_CHECK_MODES).default('turnstile'),
   BOT_CHECK_SECRET_KEY: z
     .string()
@@ -151,6 +152,11 @@ export interface Config {
     readonly current: { readonly version: number; readonly keyHex: string };
     readonly previous: ReadonlyArray<{ readonly version: number; readonly keyHex: string }>;
   };
+  /**
+   * The key of the stored hashes: IP addresses, anonymous voters, rate-limit subjects (`HASH_KEY`, decision
+   * 0031 section 3). Never rotated, unlike `ENCRYPTION_KEY`.
+   */
+  readonly hashing: { readonly keyHex: string };
   /** Where files live and how their public URLs are made (kyp/backend/storage.md), from `STORAGE_*`. */
   readonly storage: StorageConfig;
   /** The bot check of public forms (`BOT_CHECK_*`, decision 0029). */
@@ -182,6 +188,20 @@ function deepFreeze<T extends object>(value: T): Readonly<T> {
     }
   }
   return Object.freeze(value);
+}
+
+/** True when `keyHex` is the current or an older `ENCRYPTION_KEY`: then a rotation would change it too. */
+function usesAnEncryptionKey(
+  keyHex: string,
+  env: { ENCRYPTION_KEY: string; ENCRYPTION_KEYS_PREVIOUS: ReadonlyArray<{ keyHex: string }> },
+): boolean {
+  const encryptionKeys = [
+    env.ENCRYPTION_KEY,
+    ...env.ENCRYPTION_KEYS_PREVIOUS.map((key) => key.keyHex),
+  ];
+  return encryptionKeys.some(
+    (encryptionKey) => encryptionKey.toLowerCase() === keyHex.toLowerCase(),
+  );
 }
 
 /** Check plain environment values and build the config. Throws `ConfigError` naming every bad variable. */
@@ -216,6 +236,9 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
         ...(env.ANALYTICS_TEST_TRAFFIC === undefined
           ? []
           : [{ variable: 'ANALYTICS_TEST_TRAFFIC', message: 'cannot be set in production' }]),
+        ...(usesAnEncryptionKey(env.HASH_KEY, env)
+          ? [{ variable: 'HASH_KEY', message: 'must not be an ENCRYPTION_KEY in production' }]
+          : []),
       ]
     : [];
   const botCheckProblems =
@@ -254,6 +277,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       current: { version: env.ENCRYPTION_KEY_VERSION, keyHex: env.ENCRYPTION_KEY },
       previous: env.ENCRYPTION_KEYS_PREVIOUS,
     },
+    hashing: { keyHex: env.HASH_KEY },
     storage: storage.config,
     botCheck,
     analytics: { countsAutomatedBrowsers: env.ANALYTICS_TEST_TRAFFIC === 'allow' },

@@ -31,7 +31,8 @@
     "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
     "prepare": "lefthook install",
-    "docker:smoke": "tsx scripts/docker-smoke.ts"
+    "docker:smoke": "tsx scripts/docker-smoke.ts",
+    "logs:scan": "tsx scripts/log-scan.ts"
   },
   "devDependencies": {
     "@zappyo/config": "workspace:*",

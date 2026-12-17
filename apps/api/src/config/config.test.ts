@@ -21,6 +21,7 @@ const REQUIRED = {
   WEB_ORIGIN: 'http://localhost:3000',
   ADMIN_ORIGIN: 'http://localhost:3001',
   ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111',
+  HASH_KEY: '2222222222222222222222222222222222222222222222222222222222222222',
   API_INTERNAL_SECRET: 'unit-test-internal-secret-0123456789',
   BOT_CHECK_SECRET_KEY: '1x0000000000000000000000000000000AA',
   ...STORAGE,
@@ -45,6 +46,7 @@ describe('parseConfig', () => {
       ENCRYPTION_KEY_VERSION: '3',
       ENCRYPTION_KEYS_PREVIOUS:
         '2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      HASH_KEY: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
       ...STORAGE,
       STORAGE_ENDPOINT: 'https://storage.internal',
       STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
@@ -78,6 +80,7 @@ describe('parseConfig', () => {
           },
         ],
       },
+      hashing: { keyHex: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc' },
       storage: {
         endpoint: 'https://storage.internal',
         publicEndpoint: 'https://storage.internal',
@@ -168,12 +171,34 @@ describe('parseConfig', () => {
     expect(() => parseConfig({})).toThrow(/DATABASE_URL: is required/);
     expect(() => parseConfig({})).toThrow(/REDIS_URL: is required/);
     expect(() => parseConfig({})).toThrow(/ENCRYPTION_KEY: is required/);
+    expect(() => parseConfig({})).toThrow(/HASH_KEY: is required/);
+    expect(() => parseConfig({ ...REQUIRED, HASH_KEY: 'abc' })).toThrow(
+      /HASH_KEY: must be 64 hex characters/,
+    );
     expect(() => parseConfig({})).toThrow(/API_INTERNAL_SECRET: is required/);
     expect(() => parseConfig({ ...REQUIRED, API_INTERNAL_SECRET: 'short' })).toThrow(
       /API_INTERNAL_SECRET: must be at least 32 characters/,
     );
     expect(() => parseConfig({})).toThrow(/STORAGE_ENDPOINT: is required/);
     expect(() => parseConfig({})).toThrow(/GAME_DOMAIN: is required/);
+  });
+
+  it('refuses a HASH_KEY that is the current or an older ENCRYPTION_KEY in production', () => {
+    const production = {
+      ...REQUIRED,
+      NODE_ENV: 'production',
+      WEB_ORIGIN: 'https://zappyo.games',
+      ADMIN_ORIGIN: 'https://admin.zappyo.games',
+      API_WEBSITE_SECRET: 'production-website-secret-0123456789',
+      ENCRYPTION_KEY_VERSION: '2',
+      ENCRYPTION_KEYS_PREVIOUS: `1:${'d'.repeat(64)}`,
+    };
+    expect(parseConfig(production).hashing.keyHex).toBe(REQUIRED.HASH_KEY);
+    for (const sameKey of [REQUIRED.ENCRYPTION_KEY, 'D'.repeat(64)]) {
+      expect(() => parseConfig({ ...production, HASH_KEY: sameKey })).toThrow(
+        /HASH_KEY: must not be an ENCRYPTION_KEY in production/,
+      );
+    }
   });
 
   it('uses plain cookies over http (local development)', () => {

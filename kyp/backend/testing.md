@@ -175,6 +175,20 @@ Four generic tests walk **every registered route**, so a new route is covered wi
   serialised through their Zod schema, so the schema is the whole answer.
 - The route list comes from `app.registeredRoutes` (`common/http/route-list.ts`).
 
+Phase 8 hardening tests (P8-BE-04, P8-BE-07; kyp/backend/security.md sections 5, 14 and 15):
+
+- `src/secret-rotation/reencrypt-secrets.integration.test.ts`: values on the old key move to the new one,
+  admins sign in with two-factor before, during and after, `updated_at` stays, a second run changes nothing,
+  and a value no configured key can read stops the run with nothing changed.
+- `src/common/logger/request-log.test.ts`: the request log holds no client address and no query string.
+- `src/common/http/request-limits.test.ts` and the two limit tests in `uploads.routes.integration.test.ts`:
+  each route group's body limit and the server timeouts.
+- `src/common/errors/database-unavailable.integration.test.ts`: a statement past its timeout, and a read
+  waiting on a locked table, answer a clean `503` within the timeout.
+- `safe-fetch.integration.test.ts`, and the worker's `website.test.ts` and `transport.test.ts`: a site, the
+  website and a mail server that take the connection and never answer are given up at the timeout.
+- `scripts/src/log-scan/log-scan.test.ts`: the log scan's rules, on clean and leaking lines.
+
 For **each service**:
 
 - [ ] Every business rule has a unit test for the allowed and the refused case.

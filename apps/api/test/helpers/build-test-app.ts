@@ -50,6 +50,8 @@ export const UNREACHABLE_STORAGE_ENV: Record<string, string> = {
 
 /** A fixed key for tests only. */
 export const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
+/** The tests' `HASH_KEY`: IP, voter and rate-limit subject hashes. */
+export const TEST_HASH_KEY = 'fedcba9876543210'.repeat(4);
 /** The secret the proxy's checks carry in tests. */
 export const TEST_INTERNAL_SECRET = 'test-internal-secret-0123456789abcdef';
 
@@ -123,6 +125,7 @@ export async function buildTestApp({
     WEB_ORIGIN: TEST_WEB_ORIGIN,
     ADMIN_ORIGIN: TEST_ADMIN_ORIGIN,
     ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    HASH_KEY: TEST_HASH_KEY,
     API_INTERNAL_SECRET: TEST_INTERNAL_SECRET,
     // Tests never call Cloudflare (decision 0029): only the dummy token passes.
     BOT_CHECK_MODE: 'test',

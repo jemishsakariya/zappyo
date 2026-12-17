@@ -19,6 +19,7 @@ export {
 export { analyticsVisitorHashOf } from './analytics-visitor-hash.js';
 export { deriveSecret } from './derived-key.js';
 export { createIpHasher, type IpHasher } from './ip-hash.js';
+export { createKeyedHasher, type KeyedHasher } from './keyed-hash.js';
 export { createVoterHasher, type VoterHasher } from './voter-hash.js';
 export { createTokenSigner, type SignedTokenPayload, type TokenSigner } from './signed-token.js';
 export { generateToken, randomHex, randomIndex, safeEqual, sha256Hex } from './tokens.js';

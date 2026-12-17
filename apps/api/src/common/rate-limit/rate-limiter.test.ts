@@ -1,7 +1,7 @@
 import { pino } from 'pino';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { buildTestApp } from '#test/helpers/build-test-app.js';
+import { buildTestApp, TEST_HASH_KEY } from '#test/helpers/build-test-app.js';
 import { createUnreachableRedis } from '#test/helpers/test-redis.js';
 
 import { createRedisKeys } from '../cache/redis.js';
@@ -20,6 +20,7 @@ function limiterWithRedisDown(): ReturnType<typeof createRateLimiter> {
     keys: createRedisKeys('test'),
     rules: DEFAULT_RATE_LIMITS,
     logger: pino({ level: 'silent' }),
+    hashKeyHex: TEST_HASH_KEY,
   });
 }
 

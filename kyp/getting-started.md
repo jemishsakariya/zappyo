@@ -152,6 +152,10 @@ link, to its log instead. An older `.env` has `SMTP_HOST` empty: copy the `SMTP_
 from `.env.example`. To send real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` and
 `EMAIL_FROM` in `.env`; never commit the password.
 
+`HASH_KEY` (P8-BE-04) keys the stored IP and voter hashes. An `.env` made before it has none, and the API
+refuses to start: copy the `HASH_KEY` line from `.env.example`. Existing local IP and voter hashes then stop
+matching new ones, which only matters for local test data.
+
 ## 8. Doing a piece of work
 
 1. Find or add the step in the phase plan. Note its id, for example `P2-BE-07`.

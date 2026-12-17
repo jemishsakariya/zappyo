@@ -349,6 +349,46 @@ describe('limits and checks', () => {
     expect(statuses).toEqual([200, 200, 429]);
     await testApp.close();
   });
+
+  it('accepts a folder manifest larger than the other admin routes allow (P8-BE-07)', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    // 12,000 entries with 400-byte paths: about 5 MB, over the 4 MiB of the other admin routes.
+    const manifest = Array.from({ length: 12_000 }, (_, index) => ({
+      relativePath: `assets/${'a'.repeat(190)}/${'b'.repeat(190)}/${String(index).padStart(5, '0')}.png`,
+      sizeBytes: 1,
+    }));
+    const body = {
+      purpose: 'GAME_BUILD',
+      kind: 'FOLDER',
+      gameId: game.id,
+      fileName: 'big',
+      manifest,
+    };
+    expect(JSON.stringify(body).length).toBeGreaterThan(4 * MIB);
+
+    const response = await send(testApp, actor, 'POST', '/v1/admin/upload-sessions', body);
+
+    expect(response.statusCode, response.body).toBe(201);
+    await testApp.close();
+  });
+
+  it('refuses an admin body over 4 MiB with PAYLOAD_TOO_LARGE and reads one under it (P8-BE-07)', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    const session = await openSession(testApp, actor, game.id, 10);
+    const url = `/v1/admin/upload-sessions/${session.id}/parts`;
+
+    const tooLarge = await send(testApp, actor, 'POST', url, { filler: 'x'.repeat(4.1 * MIB) });
+    // Over the 1 MiB of public routes, so it is read and then refused by the schema.
+    const readable = await send(testApp, actor, 'POST', url, { filler: 'x'.repeat(2 * MIB) });
+
+    expect(tooLarge.statusCode).toBe(413);
+    expect(errorCode(tooLarge)).toBe('PAYLOAD_TOO_LARGE');
+    expect(readable.statusCode).toBe(400);
+    expect(errorCode(readable)).toBe('VALIDATION_ERROR');
+    await testApp.close();
+  });
 });
 
 const FOLDER_FILES: Record<string, Buffer> = {
