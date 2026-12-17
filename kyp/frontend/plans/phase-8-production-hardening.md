@@ -415,6 +415,39 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     files, no broken link. **Open:** the docs pass itself.
   - **Tests (passed, 2026-12-17):** `kyp-links.test.ts` (7 tests); `pnpm kyp:check-links` passes, and fails
     with both a missing file and a missing section added on purpose.
+  - **Built (2026-12-17), the docs pass:** the twelve area docs, `prototype/README.md`, the decision records
+    and their index, and the plans README were read against `apps/web` and the five frontend packages; every
+    backticked file path and code name in them was checked against `git ls-files` and the code (a few names
+    that are gone on purpose, such as `loading.tsx` and `placements.ts`, are kept where a record explains
+    them). The plan files of Phases 1 to 7 are history and were not rewritten. Fixed:
+    - `README.md`: the current state, phase by phase, with what each open phase waits for; the
+      `packages/upload-client` row; the cookie names over HTTP and HTTPS; uploads go from the browser to
+      storage through signed links.
+    - `routing-and-rendering.md`: the reserved slugs (`admin`, `preview`; the list lives in
+      `@zappyo/validation`), the `/ads.txt` row, the root layout's real contents, slugs on the device lists.
+    - `folder-structure.md`: the tree as built (`robots.txt/` and `manifest.webmanifest/` route handlers,
+      `preview/`, the missing features, services, lib and test support files, the five browser projects and
+      the two extra ones); a new section 6 for `packages/upload-client`.
+    - `game-player.md`, `ads-and-consent.md`: "planned" notes that are built; the Unity fallback and
+      Construct wait for the owner's builds; the real `createShowAdBreak` file.
+    - `conventions.md`: section 10's example is now the real category page and favorite button; the
+      `SENTRY_*` variables; no `NEXT_PUBLIC_` variable is used.
+    - `seo.md`, `performance.md`, `security.md`, `testing.md`: status lines; things not built said plainly
+      (animated previews, prefetch limits on dense grids, AVIF, `next/script`, a language setting, a
+      sitemap-sections setting); the nonce's users; the storage origin on every page; 16 of the 48 website
+      Playwright files run axe, not every flow; the test data and fixtures as they are; the real commands.
+    - `prototype-reference.md`, `ui-ux-design-system.md`: component names that did not exist
+      (`SidebarNavItem`, `SidebarCategoryItem`, `RelatedRow`, `LoginButton`) replaced by the real ones;
+      favorites are slugs; test ads instead of "placeholders in development"; the footer's "Cookie
+      settings"; the accent setting is not built (nothing sets `data-accent`).
+    - Decisions: all are `Accepted`; FE-0032 now says FE-0034 changed it, FE-0009 says its accent setting
+      is not built, FE-0001 says the logo arrived; the index is in number order, its FE-0030 and FE-0032
+      lines name FE-0034, and the paragraph about `Proposed` decisions is corrected.
+    - `plans/README.md`: Phase 8 needs from the owner the hosting choice and environment, the Sentry
+      project, the two engine builds and people for the manual reviews, not "final domains".
+    - **Open:** the second person's review (Blocked row).
+  - **Tests (passed, 2026-12-17):** `pnpm kyp:check-links` (212 files, every link leads somewhere); the path
+    and name checks above by script and grep. No unit or browser test was run: no code changed.
 
 ## Testing summary
 
@@ -457,6 +490,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | P8-FE-04 | A person for the manual review: keyboard-only pass, a desktop and a phone screen reader, 200% zoom, the player's screens (checklist in [../testing.md](../testing.md) section 5) | 2026-12-17 |
 | P8-FE-05 | A person with the real devices and desktop browsers (table in [../testing.md](../testing.md) section 4) | 2026-12-17 |
 | P8-FE-07 | The production-like environment: the enforced policy with zero violations there, and the real reports read after launch | 2026-12-17 |
+| P8-FE-10 | A second person's review of `kyp/frontend` against the code (the docs pass itself is done) | 2026-12-17 |
 
 ## Change log
 
@@ -471,3 +505,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-17 | P8-FE-01 measured locally (not ticked, Blocked row: the CDN and production build): every key page meets LCP and CLS on both profiles; the phone homepage's blocking time warns. The demo seed adds a blog post (`five-games-for-a-coffee-break`). P8-FE-04 automatic part (not ticked, Blocked row: the manual review): `tests/accessibility.spec.ts`; it found the light theme lost on pages Next.js draws in the browser, fixed in the theme toggle (`restoreStoredTheme`). P8-FE-05 automatic part (not ticked, Blocked row: real devices): `.github/workflows/nightly.yml` runs Firefox, WebKit and Phone WebKit each night; the first run's 13 failures were test problems, fixed or skipped with a reason. P8-FE-06 wording: `/submit-game` and [../game-player.md](../game-player.md) say Construct and the Unity decompression fallback are not yet verified (stays Blocked on the owner's builds). |
 | 2026-12-17 | P8-FE-07 enforced (not ticked, Blocked row: the production-like environment and real reports): the policy is enforced with HTTPS-only `upgrade-insecure-requests`; every Playwright test fails on a violation (`tests/support/csp-test.ts`); `pnpm web:bundle-scan` in CI ([FE-0034](../decisions/FE-0034-enforced-content-security-policy.md)). Enforcing showed that a link keeps the first page's policy, so the bot-check and upload origins are now on every page (`formCspSources`; changes decision 0028 section 8 and FE-0030). P8-FE-09 checked locally (stays Blocked): launch checklist in [../seo.md](../seo.md) section 14. Overview P8-PL-11: the Lighthouse gates part is done here. |
 | 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |
+| 2026-12-17 | P8-FE-10 docs pass done (not ticked, Blocked row: the second person's review): every `kyp/frontend` doc read against the code and corrected; see the step's "Built" note. |

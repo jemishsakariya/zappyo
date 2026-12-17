@@ -7,7 +7,9 @@ protections are in [../security.md](../security.md); this file covers what the f
 > CSP builder with a per-request nonce (`apps/web/lib/security-headers.ts`, `proxy.ts`), enforced since
 > P8-FE-07 (section 3, [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md)). Built in Phase 2: the frame builder (`packages/game-adapters/src/frame/`,
 > P2-FE-04), the host message validator (`src/messaging/`, P2-FE-05) and `frame-src` for the game domain and
-> the trusted external domains (P2-FE-08). The security review is in Phase 8.
+> the trusted external domains (P2-FE-08). Phase 8 enforced the policy, added the client bundle scan and ran
+> the section 8 tests of [testing.md](./testing.md) (P8-FE-07); what is left is the enforced policy with
+> zero violations on the production-like environment. Checked against the code in P8-FE-10 (2026-12-17).
 
 ## 1. What we protect against
 
@@ -112,7 +114,8 @@ HSTS is set at the proxy; see [../deployment.md](../deployment.md).
 - `proxy.ts` makes a fresh 128-bit nonce for every page request, puts the policy on the request headers and
   the response, and hands the nonce to the render in `x-nonce`. Next.js reads the nonce from the policy on
   the request and puts it on its own inline and framework scripts by itself; the root layout reads
-  `x-nonce` for ours (the theme script, later JSON-LD).
+  `x-nonce` (`requestNonce()` in `lib/request-nonce.ts`) for ours (the Consent Mode, theme and sidebar
+  scripts and the JSON-LD).
 - Pages already render per request over a tagged data cache
   ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)), so the nonce costs no
   caching. A hash-based policy would need a hash for every inline script Next.js writes, which change with
@@ -250,8 +253,9 @@ Rules:
 
 ## 7. Secrets and configuration
 
-- Only variables starting with `NEXT_PUBLIC_` reach the browser. Allowed there: the site URL, the game
-  domain, the assets base URL. **Never** a key, password, token or internal host name.
+- Only variables starting with `NEXT_PUBLIC_` reach the browser. **Never** a key, password, token or
+  internal host name. The website uses none: what the browser needs (the game domain, the bot-check site
+  key, the Sentry DSN) is read on the server and passed down as props.
 - Server-only values (the internal API URL, the revalidation secret) are read in `lib/config.ts` in a
   server-only module. Importing it from a client component fails the build.
 - Ad publisher ids and unit ids are public by nature and come from the API. Provider API credentials for
@@ -289,8 +293,8 @@ Rules:
 
 | Key | Holds | Rule |
 |---|---|---|
-| Favorites | A list of game ids | No personal data. Size-limited. |
-| Recently played | A list of game ids with timestamps (latest 50) | Same |
+| Favorites | A list of game slugs, newest first | No personal data. Size-limited. |
+| Recently played | A list of game slugs with the time played (latest 50, `RECENTLY_PLAYED_LIMIT`) | Same |
 | Theme, sidebar state | Simple values | — |
 | SDK progress | Not kept on the device: only a logged-in player with a confirmed email saves it, in the account | — |
 
@@ -305,8 +309,8 @@ on `/submit-game/status` (Phase 6, built in P6-FE-03 and P6-FE-09).
 
 - Files go **straight to private quarantine storage** with signed multipart URLs issued by the API
   (`@zappyo/upload-client` with the website's adapter, `features/submissions/lib/submission-upload-api.ts`).
-  They never pass through the website server or the API. The storage origin is in `connect-src` on these
-  two pages only (section 3).
+  They never pass through the website server or the API. The storage origin is in `connect-src` on every
+  page since P8-FE-07 (section 3, form sources).
 - The client checks file type and size against the settings first (`file-checks.ts`) for a fast, friendly
   error. The real checks happen on the server and in the scan; the client check is only for convenience.
 - The form has bot protection, rate limits (server side), an `Idempotency-Key` and email verification.

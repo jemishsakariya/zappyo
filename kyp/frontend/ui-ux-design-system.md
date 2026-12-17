@@ -6,7 +6,8 @@ screen with only the tokens and components in this file, it will look like it be
 
 > **Status:** the Phase 1 parts are built: the colour tokens, accents and the Tailwind mapping
 > (`packages/ui/src/tokens/`, P1-FE-03); fonts, base rules and the type-scale classes (P1-FE-04); the generic components of 7.3 and 8 in
-> `packages/ui/src/components/`, shown in every state at `/internal/gallery` (P1-FE-05). When a value changes in code, change it here in the same commit:
+> `packages/ui/src/components/`, shown in every state at `/internal/gallery` (P1-FE-05). The website's components of
+> section 7 were built in Phases 1 to 8 and checked against the code in P8-FE-10. When a value changes in code, change it here in the same commit:
 > a unit test compares `tokens.css` with the table in 3.1.
 
 Screenshots of the prototype:
@@ -138,7 +139,8 @@ These do not change with the theme.
 
 The prototype offers five accents. Purple is the default and the Zappyo brand accent, from the logo. The
 others exist so admins can later pick an accent in settings ("selected theme settings" in the spec), which
-sets `data-accent` on `<html>`. Choosing another accent changes only `--acc`, `--accHi` and `--accFill`;
+would set `data-accent` on `<html>`. The tokens for the four are built (`tokens.css`), but the setting is
+not: nothing sets `data-accent` today, so the site is always purple. Choosing another accent changes only `--acc`, `--accHi` and `--accFill`;
 orange and yellow stay, because they are part of the logo. Every accent passes 4.5:1 as text on `--bg`,
 `--surf` and `--surf2`, and white on its `--accFill`, in both themes. The four alternatives were re-tuned
 from the prototype's values to reach that ([FE-0009](./decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)).
@@ -323,7 +325,7 @@ components must use the scale.
 ### 5.3 Borders
 
 - Default border: `1px solid var(--line)`.
-- Dashed frame (ad placeholder in development, empty state): `1.5px dashed var(--line)`.
+- Dashed frame (the empty and error states): `1.5px dashed var(--line)`.
 - Key cap: `border-bottom: 2px solid var(--line)` only.
 - Large game icon on the idle player: `3px solid #fff`.
 
@@ -393,7 +395,7 @@ games). Names below are the component names to use in code.
 
 | Component | Spec |
 |---|---|
-| `SiteHeader` | Height 64px, sticky top, `bg-surf`, bottom border, padding 0 16px, gap 14px. Contents left to right: `SidebarToggle`, `Logo`, `HeaderNav`, `SearchBox` (centred, grows), `FavoritesButton`, `ThemeToggle`, `LoginButton`. |
+| `SiteHeader` | Height 64px, sticky top, `bg-surf`, bottom border, padding 0 16px, gap 14px. Contents left to right: `SidebarToggle`, `Logo`, `HeaderNav`, `SearchBox` (centred, grows), `FavoritesButton`, `ThemeToggle`, `AccountButton` (only when player registration is on). |
 | `HeaderNav` | The header menu's links (admin-made, empty in the seed; not in the prototype). From 640px in the header after the logo: `<nav aria-label="Header">`, links height 40, padding 0 12px, radius 12, 14px/600 `--ink`, hover and current page `bg-surf2`; it takes at most a third of the header row, so the search box keeps its room (links beyond that are clipped). Below 640px the drawer lists them as rows under the main links, after a 1px divider. Draws nothing without links. |
 | `SidebarToggle` | 40×40, radius 12, `bg-surf2`. Three bars 16×2px, 4px apart, `bg-ink`. `aria-label="Toggle menu"`, `aria-expanded`. |
 | `Logo` | The full logo image in a 99×44 box (`object-fit: contain`), or the icon at 34×34 below 640px; the footer shows the full logo in an 81×36 box. Alt text is the site name. The image is the uploaded one from settings, else the work copy in `apps/web/public/brand/`. Links to `/`. |
@@ -476,7 +478,7 @@ games). Names below are the component names to use in code.
 
 | Component | Spec |
 |---|---|
-| `AdSlot` | A label and a reserved box. Label: "ADVERTISEMENT", `label-mono-xs`, `--mute`, 6px above the box. The box reserves the slot's size before anything loads, so the page never jumps. Known slots in the prototype: `home_leaderboard` 728×90, `game_below_player` 728×90, `game_sidebar` 300×250 (max-height 260px, radius 12), `category_infeed` 970×90. Leaderboards are centred with `max-width` equal to their width and radius 10. In development the box shows the slot name on a dashed, striped placeholder exactly like the prototype. Full rules: [ads-and-consent.md](./ads-and-consent.md). |
+| `AdSlot` | A label and a reserved box. Label: "ADVERTISEMENT", `label-mono-xs`, `--mute`, 6px above the box. The box reserves the slot's size before anything loads, so the page never jumps. Known slots in the prototype: `home_leaderboard` 728×90, `game_below_player` 728×90, `game_sidebar` 300×250 (max-height 260px, radius 12), `category_infeed` 970×90. Leaderboards are centred with `max-width` equal to their width and radius 10. In test mode the test provider fills the box with a dashed "Test ad · slot · size" box, so it can never be mistaken for a real ad. Full rules: [ads-and-consent.md](./ads-and-consent.md). |
 
 Ads never use game-card styling. A visitor must always be able to tell an ad from a game.
 

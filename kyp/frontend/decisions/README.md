@@ -1,7 +1,7 @@
 # Frontend Decisions
 
 Decisions that affect only the public website and the frontend packages (`apps/web`, `packages/ui`,
-`packages/game-adapters`, `packages/game-sdk`, `packages/ad-providers`).
+`packages/game-adapters`, `packages/game-sdk`, `packages/ad-providers`, `packages/upload-client`).
 
 - **Rules, status values and the template** are in the root
   [../../decisions/README.md](../../decisions/README.md). Use that template exactly.
@@ -24,8 +24,8 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0010](./FE-0010-danger-colour-for-errors.md) | A `--danger` token for errors | Accepted |
 | [FE-0011](./FE-0011-text-links-are-always-underlined.md) | Links inside text are always underlined | Accepted |
 | [FE-0012](./FE-0012-dynamic-pages-over-a-tagged-data-cache.md) | Pages render per request; API data is kept in the tagged Next.js data cache | Accepted |
-| [FE-0014](./FE-0014-danger-button-for-destructive-confirms.md) | A `danger` button look for the confirm of a destructive action | Accepted |
 | [FE-0013](./FE-0013-real-404-before-streaming.md) | A page decides "not found" before it streams; no route-level `loading.tsx` where a page can 404 | Accepted |
+| [FE-0014](./FE-0014-danger-button-for-destructive-confirms.md) | A `danger` button look for the confirm of a destructive action | Accepted |
 | [FE-0015](./FE-0015-sdk-messages-on-zod-mini.md) | The SDK's message schemas use `zod/mini`, bundled into the SDK; `game-sdk` imports none of our packages | Accepted |
 | [FE-0016](./FE-0016-external-frame-hosts-from-public-settings.md) | The website frames trusted external sites, read from the public settings every five minutes | Accepted |
 | [FE-0017](./FE-0017-player-controller-hook-and-stage.md) | The GamePlayer is a controller without React, a hook and a stage; a hidden page pauses the game | Accepted |
@@ -41,14 +41,16 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0027](./FE-0027-touch-targets-and-the-phone-header.md) | Touch targets grow invisibly to 44px, and the phone header folds its search into a pill | Accepted |
 | [FE-0028](./FE-0028-maintenance-page-written-by-the-proxy.md) | The proxy writes the maintenance page itself, reading the switch at most every 30 seconds | Accepted |
 | [FE-0029](./FE-0029-a-failed-ad-slot-keeps-its-room-while-seen.md) | A slot whose ad failed keeps its room while it is seen, and closes once off the screen | Accepted |
-| [FE-0030](./FE-0030-bot-check-adapter-and-per-page-csp-sources.md) | The bot-check adapter (hook and component, script on demand), the exact pages given the bot-check and upload CSP sources, the upload origin fallback and the test site key | Accepted |
+| [FE-0030](./FE-0030-bot-check-adapter-and-per-page-csp-sources.md) | The bot-check adapter (hook and component, script on demand), the exact pages given the bot-check and upload CSP sources, the upload origin fallback and the test site key (the per-page sources were replaced by FE-0034) | Accepted |
 | [FE-0031](./FE-0031-analytics-client-page-markers-and-public-ids.md) | The analytics client (one per page, batches, beacon, in-memory tab id), page markers for page views, public game and category ids, the player's ready signal, feature-flag handling and the Google Analytics adapter | Accepted |
-| [FE-0032](./FE-0032-browser-error-tracking-after-consent-and-csp-reports.md) | Sentry's browser SDK loads only with a DSN and analytics consent and stops when it is withdrawn; boundaries, unhandled errors and API contract errors report; `connect-src` names the ingest host only with a DSN; the report-only policy reports to `/api/v1/security/csp-reports` (`report-uri`, `report-to`, `Reporting-Endpoints`); browser source maps stay off | Accepted |
+| [FE-0032](./FE-0032-browser-error-tracking-after-consent-and-csp-reports.md) | Sentry's browser SDK loads only with a DSN and analytics consent and stops when it is withdrawn; boundaries, unhandled errors and API contract errors report; `connect-src` names the ingest host only with a DSN; the policy (report-only then, enforced since FE-0034) reports to `/api/v1/security/csp-reports` (`report-uri`, `report-to`, `Reporting-Endpoints`); browser source maps stay off | Accepted |
 | [FE-0033](./FE-0033-javascript-budget-and-lighthouse-gates.md) | The JavaScript budget (240 KiB shared by every page, 30 KiB more per page, 40 KiB for the game page, gzipped scripts of the HTML), `sideEffects` and click-only code on demand, and the Lighthouse gates (LCP, layout shift and accessibility fail; blocking time and the performance score warn) | Accepted |
 | [FE-0034](./FE-0034-enforced-content-security-policy.md) | The website's policy is enforced (`upgrade-insecure-requests` only over HTTPS); every Playwright test fails on a policy violation; the built client bundle is scanned in CI; the bot-check widget is the one third party allowed before consent, on protected-form pages only | Accepted |
 
-`Proposed` decisions are the working default. The owner can change them. They should be confirmed before
-the phase that depends on them starts (all of the ones above are needed in Phase 1).
+Every decision above is `Accepted`. A decision that a later one changes keeps its status and carries a
+"Changed by" or "Amended" note at the top (FE-0001, FE-0004, FE-0016, FE-0024, FE-0030, FE-0032); one that is
+replaced as a whole becomes `Superseded`. A new decision may start as `Proposed`, the working default until
+the owner confirms it before the phase that depends on it starts.
 
 ## Related project-wide decisions
 

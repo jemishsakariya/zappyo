@@ -236,12 +236,15 @@ Rules for every adapter:
   game's mute-and-pause hooks. Child-directed and refused personalisation set `requestNonPersonalizedAds`;
   Google's child tag for this API is confirmed on approval.
 
-### Planned adapters
+### The adapters at a glance
+
+All four are built (P5-FE-02, 07, 09); the two Google ones are tested against mocked Google scripts and wait
+for Google's approval before they serve live ads (section 10).
 
 | Adapter | Formats | Notes |
 |---|---|---|
-| `adsense_display` | display | Google AdSense display units. Needs site approval. |
-| `h5_games_ads` | interstitial, rewarded | Google H5 Games Ads (Ad Placement API). Needs separate approval. |
+| `adsense_display` | display | Google AdSense display units. Live ads need site approval. |
+| `h5_games_ads` | interstitial, rewarded | Google H5 Games Ads (Ad Placement API). Live ads need separate approval; its wiring inside the game document waits for it (section 5). |
 | `internal_promo` | display | Our own promotional banners and direct sponsorships (campaign kinds `PROMO` and `SPONSOR`): an image, a link (`https://` or a path on our site) and campaign dates from the API. Needs no outside approval, so it works from day one. |
 | `test` | display, interstitial, rewarded | Deterministic fake ads for test mode, development and automated tests. Can be told to return any outcome. Code only: it is not a provider row; test mode uses it in place of every provider. |
 | `google_ad_manager` and other networks | — | Not built at launch. The interface is designed so they can be added. |
@@ -312,8 +315,9 @@ In `packages/game-adapters/src/ads/` (the package depends on `@zappyo/ad-provide
 - `createAdBreakHost({ config, game, consent, showAdBreak, frequency?, isSiteChildDirected? })`: `decide`
   (changes nothing) and `run` (decides again, calls `showAdBreak(provider, request)` with the consent at
   that moment, `childDirected` for a `CHILD_DIRECTED` game or a child-directed site, and `testMode`;
-  maps the result to the game's answer; never rejects). The website will pass the registry's
-  `showAdBreak`, adding the overlay's `container`.
+  maps the result to the game's answer; never rejects). The website passes the registry's
+  `showAdBreak`, adding the overlay's `container` (`createShowAdBreak` in
+  `apps/web/features/player/lib/website-ad-breaks.ts`).
 - The player controller runs it (game-player.md section 10, "Ad messages"): mid-game refusals answer at
   once without a pause; an allowed break pauses, runs under a 110-second guard, resumes and answers once.
   The pre-game ad is the player state `advert` (game-player.md section 3): any outcome goes on to loading.

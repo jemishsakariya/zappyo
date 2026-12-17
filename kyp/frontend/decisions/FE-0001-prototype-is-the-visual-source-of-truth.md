@@ -48,7 +48,8 @@ Rules that follow:
 
 - Every new screen is checked against the design system, and through it against the prototype.
 - When the owner supplies a new or updated prototype, the design system is updated first, then the code.
-- The brand in the prototype is a placeholder; the owner will supply Zappyo's logo files (listed in the design system).
+- The brand in the prototype is a placeholder; the owner will supply Zappyo's logo files (listed in the design system). The owner
+  supplied them on 2026-12-05 (`kyp/reference/brand/`, [FE-0008](./FE-0008-brand-colours-from-the-logo.md)).
 
 ## When to revisit
 

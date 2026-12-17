@@ -4,20 +4,38 @@ This folder is the knowledge base for the **public website** of Zappyo: the site
 play games. Read [../README.md](../README.md) first. It holds the working rule
 (read → plan → code → test → update kyp) that applies to everything here.
 
-> **Current state (update when it changes):** Phase 1 is done (2026-12-05,
-> [plan](./plans/phase-1-foundation.md)): the `apps/web` skeleton and tooling, the design tokens, fonts and
-> base components in `packages/ui` with the gallery, the API client, settings service and cache tags, route
-> helpers, the theme switch, the security headers with a report-only CSP (enforced since P8-FE-07), the site shell and the 404, error
-> and placeholder home pages. Phase 2 ([plan](./plans/phase-2-game-management.md)) has built P2-FE-01 to
-> P2-FE-14: the `packages/game-adapters` player (state machine, adapters, checks, host messenger, frame
-> builder, React stage), the `packages/game-sdk` script and the minimal `/games/{slug}` page. Only P2-FE-15
-> (sign-off with real builds) is open; it waits for the owner's Construct build, a Unity WebGL build with
-> the decompression fallback and one made with our Unity bridge (Unity plays with Brotli files, from an
-> open-source build, and with Gzip and no compression, re-packed from it, 2026-12-15). Phase 3 is done (2026-12-16, [plan](./plans/phase-3-public-experience.md)): the real homepage from admin
-> sections, the list, category, tag, collection and search pages, the full game page with votes, favorites,
-> share and the ad slots, favorites and recently played on the device and synced to a player account, the
-> account pages, the responsive and accessibility passes, all tested in CI, with the performance baseline in
-> [performance.md](./performance.md) section 11.
+> **Current state (update when it changes):** checked against the code in P8-FE-10 (2026-12-17). Every
+> page of the public website is built; what is open waits for the owner, for outside approvals or for a
+> person, never for code. Phase by phase ([plans/README.md](./plans/README.md)):
+>
+> - **Phase 1 — done** (2026-12-05): the `apps/web` skeleton and tooling, the design tokens, fonts and base
+>   components in `packages/ui` with the gallery, the API client, cache tags, route helpers, the theme switch,
+>   the security headers, the site shell and the 404 and error pages.
+> - **Phase 2 — built, Blocked:** the `packages/game-adapters` player (state machine, adapters, checks, host
+>   messenger, frame builder, React stage), the `packages/game-sdk` script with its examples, and the game
+>   page. Only P2-FE-15 is open: the owner's Construct build and a Unity WebGL build with the decompression
+>   fallback (Unity with Brotli, Gzip and no compression is verified, 2026-12-15).
+> - **Phase 3 — done** (2026-12-16): the homepage from admin sections, the list, category, tag, collection
+>   and search pages, the full game page (votes, favorites, share), favorites and recently played on the
+>   device and synced to a player account, and the account pages.
+> - **Phase 4 — built, Blocked** on P4-FE-03's check in Google's validators (a person): metadata, sitemaps,
+>   `robots.txt`, structured data, redirects, CMS pages and previews, the blog, the FAQ, the admins' menus,
+>   breadcrumbs and the site crawl, and the maintenance page.
+> - **Phase 5 — built, Blocked** on Google's approval and the owner's consent tool: ad slots, the provider
+>   adapters in `packages/ad-providers` (tested with the test provider and mocked Google scripts), Consent
+>   Mode with a stub consent banner, in-game ads through the SDK, `ads.txt` and the emergency off switch.
+> - **Phase 6 — built, Blocked** on a real mailbox (the owner's Gmail details): `/submit-game` with uploads
+>   through `packages/upload-client`, the verify and status pages, `/contact-us`, the game report dialog
+>   and the bot check.
+> - **Phase 7 — built, Blocked** on ad revenue numbers and the per-region consent rule: our own analytics
+>   client, the optional Google Analytics after consent, and real trending and popular lists.
+> - **Phase 8 — in progress:** the JavaScript budget and Lighthouse gates in CI (P8-FE-02) and the image,
+>   font and third-party audit (P8-FE-03) are done. Built and tested here, each waiting for something
+>   outside the code: the Lighthouse numbers on the production build behind the CDN (P8-FE-01), the manual
+>   accessibility review (P8-FE-04), real devices (P8-FE-05), Construct and the Unity fallback (P8-FE-06),
+>   the enforced CSP on the production-like environment (P8-FE-07; it is enforced in the code and every
+>   Playwright test fails on a violation), Sentry (P8-FE-08, the owner's project), the SEO launch check on
+>   the final domains (P8-FE-09) and a second person's review of these docs (P8-FE-10).
 
 ## What "frontend" covers
 
@@ -27,7 +45,8 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 | `packages/ui` | Shared React components and the design tokens. Also used by the admin panel. |
 | `packages/game-adapters` | The game player core and the adapters that load each kind of game. Used by the website and by admin preview. |
 | `packages/game-sdk` | The optional JavaScript SDK a game developer can add to a game. |
-| `packages/ad-providers` | Ad provider adapters (AdSense, H5 Games Ads, internal promos). |
+| `packages/ad-providers` | Ad provider adapters (AdSense, H5 Games Ads, internal promos, the test provider). |
+| `packages/upload-client` | Uploads from the browser straight to storage in parts. Used by `/submit-game` and by the admin panel. |
 
 The admin panel has its own folder: [../adminpanel/README.md](../adminpanel/README.md).
 The API and worker have theirs: [../backend/README.md](../backend/README.md).
@@ -68,7 +87,7 @@ kyp/frontend/
 ├── README.md                  ← you are here
 ├── prototype-reference.md     The prototype, screen by screen, mapped to the real build
 ├── ui-ux-design-system.md     Tokens, components, states, accessibility
-├── folder-structure.md        Inside apps/web and the four frontend packages
+├── folder-structure.md        Inside apps/web and the five frontend packages
 ├── conventions.md             Frontend coding rules
 ├── routing-and-rendering.md   Routes, rendering modes, cache tags
 ├── seo.md                     Technical SEO rules
@@ -89,10 +108,10 @@ kyp/frontend/
 | Dev port of the website | `3000` (admin is `3001`, API is `4000`) |
 | How the browser reaches the API | Same origin, under `/api/*`. No cross-origin calls. |
 | How server components reach the API | Directly, over the private network |
-| What the website must never touch | The database and the storage. All data comes through the API. |
+| What the website must never touch | The database and the storage. All data comes through the API. (A developer's upload on `/submit-game` goes from the browser to storage through links the API signs.) |
 | Where a game runs | `https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>` inside a sandboxed iframe |
-| Player session cookie | `__Host-zappyo_session` (HTTP-only; JavaScript cannot read it) |
-| Anonymous votes | The API's `__Host-zappyo_voter` cookie (HTTP-only), set with a visitor's first vote |
+| Player session cookie | `__Host-zappyo_session` over HTTPS, `zappyo_session` on local HTTP (HTTP-only; JavaScript cannot read it) |
+| Anonymous votes | The API's `__Host-zappyo_voter` cookie (`zappyo_voter` on local HTTP; HTTP-only), set with a visitor's first vote |
 | Anonymous favorites and recently played | `localStorage` on the visitor's device |
 | Brand | **Zappyo**. The prototype's "freeonlinegames / fog" is a placeholder. |
 

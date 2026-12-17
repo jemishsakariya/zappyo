@@ -2,8 +2,10 @@
 
 The speed targets for the public website and the rules that keep pages fast.
 
-> **Status:** target design. The rules apply from Phase 1. The full measurement and tuning pass is in
-> Phase 8 ([plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md)).
+> **Status:** the rules apply since Phase 1; the budgets and the Lighthouse gates run in CI since P8-FE-02
+> ([plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md)). Checked against the
+> code in P8-FE-10 (2026-12-17). Open: the measurement on the production build behind the CDN (P8-FE-01).
+> Where a rule below is not built, it says so.
 
 ## 1. Targets
 
@@ -31,7 +33,7 @@ Vitals. We track it on its own as "game load duration".
 | Metric | Usual cause | Our rule |
 |---|---|---|
 | LCP | A big hero image loaded late | The LCP image (hero on home, artwork on the game page, first row of cards on lists) is loaded with priority and the right size. Everything else is lazy. |
-| LCP | Slow server | Pages are static with on-demand refresh and served through the CDN. |
+| LCP | Slow server | Pages render per request from API data kept in the tagged data cache (FE-0012); static assets come through the CDN. |
 | LCP | Fonts blocking text | Self-hosted fonts with `font-display: swap` and a size-adjusted fallback. |
 | INP | Too much JavaScript on the main thread | Server components by default; small client islands; no heavy library in the shell. |
 | INP | Slow handlers | Handlers do little. Heavy work is deferred or moved off the main thread. |
@@ -43,8 +45,9 @@ Vitals. We track it on its own as "game load duration".
 ## 3. Images
 
 - Always `next/image`. Never a bare `<img>` for content.
-- **Formats:** AVIF first, then WebP, then the original as a fallback. The backend creates the variants
-  with `sharp`; the CDN serves them.
+- **Formats:** the worker writes every variant in WebP and AVIF with `sharp`; the CDN serves them. The
+  website draws the WebP variants only: `next/image` draws one `<img>`, so AVIF would need a `<picture>`
+  element ([FE-0023](./decisions/FE-0023-game-images-pick-their-media-variant.md)).
 - **Responsive:** every image sets `sizes` so the browser picks the right width. Examples:
 
 | Image | `sizes` |
@@ -63,16 +66,18 @@ Vitals. We track it on its own as "game load duration".
   for hundreds of tiles.
 - **Dimensions:** the API gives width and height with every image; the box is fixed before the image loads.
 - **No giant originals:** the website never requests the uploaded original for a thumbnail.
-- **Animated previews** (GIF or video on hover) load only on hover or focus, only on devices with a mouse,
-  and never on a data-saver connection.
+- **Animated previews** (GIF or video on hover): not built. The website shows no animated preview; if one
+  is added, it loads only on hover or focus, only on devices with a mouse, and never on a data-saver
+  connection.
 
 ## 4. Fonts
 
-- Two families: Bricolage Grotesque and JetBrains Mono, self-hosted with `next/font`.
-- Bricolage Grotesque is a variable font: one file covers weights 400–800.
-- JetBrains Mono is used for a few small labels only: load the two weights we use and subset to Latin.
+- Two families: Bricolage Grotesque and JetBrains Mono, self-hosted with `next/font/local`
+  (`apps/web/lib/fonts.ts`; the files come from the `@fontsource-variable` packages).
+- Both are variable fonts, one Latin file each: Bricolage Grotesque covers weights 400–800, JetBrains Mono
+  (a few small labels only) is declared for 400–500.
 - `font-display: swap`, with a size-adjusted fallback so swapping does not move the layout.
-- Preload only the main UI font.
+- Both files are preloaded (`next/font`'s default; P8-FE-03 kept it, as both appear above the fold).
 - No request to a third-party font host at runtime.
 
 ## 5. JavaScript budget
@@ -103,7 +108,10 @@ Rules:
 - Each package and app says which of its files have side effects (`"sideEffects"` in `package.json`), so a
   feature's `index.ts` does not pull its unused components into every page.
 - No client-side data library and no global state library in the shell.
-- Third-party scripts go through `next/script` with the latest safe strategy, never in `<head>` blocking.
+- Third-party scripts are added by their adapter after the page has loaded and only when allowed
+  (`loadScriptOnce` in `@zappyo/ad-providers`, `features/bot-check/lib/turnstile-script.ts`,
+  `features/analytics/providers/google-analytics.ts`), never in `<head>` and never blocking. `next/script`
+  is not used.
 
 ## 6. Lazy loading
 
@@ -113,15 +121,17 @@ Rules:
 | The player core JavaScript | With the game page, rendered on the server, so the Play screen is in the HTML (FE-0020); the game's own files only after Play |
 | Images below the fold | When they near the viewport |
 | Ad slots | When they near the viewport and consent allows |
-| "More like this", "Popular right now" | Streamed after the main content with `Suspense` |
-| Dialogs and menus | On first open |
-| Routes | Next.js prefetches links in view; keep that default for game cards, but not for hundreds of tiles at once (limit prefetch to hover/touch on dense grids) |
+| "More like this", "Popular right now" | Fetched in parallel with the game (`Promise.all`) and rendered in the same pass; a failed read leaves the block out. No page streams a block with `Suspense` today |
+| Dialogs and menus | The report dialog and the phone drawer on first open (P8-FE-02); the other dialogs and menus come with their page |
+| Routes | Next.js's default: links in view are prefetched. Limiting prefetch on dense grids is not built |
 
 ## 7. Rendering and caching
 
 - Public pages are static with on-demand refresh. See
   [routing-and-rendering.md](./routing-and-rendering.md).
-- Slow, non-essential blocks are wrapped in `Suspense` so they never delay the main content.
+- Slow, non-essential blocks may be wrapped in `Suspense` (after the page has decided it exists, FE-0013);
+  none is today, because every page's reads are cached and run in parallel. A non-essential read that
+  fails is left out rather than failing the page.
 - Independent requests run in parallel.
 - Navigation, settings and categories are fetched once per render and cached with tags.
 - Visitor-specific data is fetched in the browser after the page is shown and never blocks rendering.
@@ -145,7 +155,7 @@ Rules:
 | When | Tool | What |
 |---|---|---|
 | While developing | Browser dev tools, Lighthouse on a throttled phone profile | LCP, CLS, long tasks, bundle size |
-| In CI (Lighthouse job) | `pnpm lighthouse` (Lighthouse CI) on the homepage, a category page, a game page before Play, search and a blog post, phone and desktop profiles, three runs each, against a production build with the demo catalogue (and its demo blog post) and empty ad slots (decision 0024) | Scores, LCP, CLS and TBT in the job summary and the `lighthouse-report` artifact. Since P8-FE-02 ([FE-0033](./decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)) LCP over 2.5 s, CLS over 0.1 and an accessibility score under 0.95 fail the job; TBT over 200 ms and a performance score under 0.9 warn (they follow the machine's CPU) |
+| In CI (Lighthouse job) | `pnpm lighthouse` (Lighthouse CI) on the homepage, a category page, a game page before Play, search and a blog post, phone and desktop profiles, three runs each, against a production build with the demo catalogue (and its demo blog post), admin test mode and the placements on, so the slots are filled by the test provider (decision 0024) | Scores, LCP, CLS and TBT in the job summary and the `lighthouse-report` artifact. Since P8-FE-02 ([FE-0033](./decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)) LCP over 2.5 s, CLS over 0.1 and an accessibility score under 0.95 fail the job; TBT over 200 ms and a performance score under 0.9 warn (they follow the machine's CPU) |
 | In CI (Lighthouse job, before Lighthouse) | `pnpm js:budget` on six pages of the same build | The JavaScript budget of section 5; over budget fails the job. A big import added to the shell on purpose failed it (P8-FE-02) |
 | In CI | Playwright layout-shift check | CLS on key pages with ads on |
 | In production | No real-user monitoring of web vitals: the owner chose none at P7-PL-01 (decision 0030; P7-FE-05 dropped) | — |
