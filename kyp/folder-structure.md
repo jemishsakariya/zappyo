@@ -53,7 +53,8 @@ zappyo/
 │   │                        production/ (every production host, TLS, refused paths, Cloudflare's addresses),
 │   │                        test/ (integration tests), README.md (API check contract)
 │   ├── production/          production.env.example (the environment file of docker-compose.prod.yml),
-│   │                        check/ (the Compose files only `pnpm prod:check` adds), deploy.sh (deploy and
+│   │                        check/ (the Compose files only `pnpm prod:check` adds, and compose.e2e.yml,
+│   │                        the test settings only `pnpm release-stack` adds, decision 0034), deploy.sh (deploy and
 │   │                        roll back on the server), release-files.txt (what a release folder holds) and
 │   │                        setup-server.sh (prepares an Ubuntu server) (decision 0032)
 │   ├── cloudflare/          README.md: every Cloudflare setting, written down to be recreated (P8-PL-05)
@@ -70,7 +71,8 @@ zappyo/
 │   │                        on the website's game page), public-site/ (admin changes reaching the
 │   │                        website, P3-AD-09), analytics-and-settings/ (a play reaching the
 │   │                        reports, the settings screens reaching the website, P7-PL-03),
-│   │                        fixtures/ (test data helpers)
+│   │                        fixtures/ (test data helpers), smoke/ with smoke.config.ts (the read-only
+│   │                        smoke set for a running site, `pnpm test:smoke`, P8-PL-11)
 │   ├── load/                k6 load-test scripts (P8-BE-08, P8-PL-10): public-reads.js, analytics-events.js,
 │   │                        origin-check.js, admin.js and lib/ (settings, catalogue); plain JavaScript run
 │   │                        by k6, not a workspace ([backend/performance.md](./backend/performance.md) §6)
@@ -84,7 +86,8 @@ zappyo/
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
 │                            commit-message check, the Docker image smoke test, the production-stack
-│                            check (prod-check.ts), the backup and restore check (backup-check.ts,
+│                            check (prod-check.ts), the release images started with test settings for
+│                            the end-to-end suite (release-stack.ts, decision 0034), the backup and restore check (backup-check.ts,
 │                            decision 0033), the Cloudflare address refresh (cloudflare-ips.ts),
 │                            the demo catalogue seed (seed-demo.ts), the large catalogue seed for
 │                            performance work (seed-large.ts, `pnpm db:seed:large`, P8-BE-06), the Lighthouse report
@@ -96,7 +99,8 @@ zappyo/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml; deploy.yml builds, pushes and deploys the release
 │                            images, decision 0032; nightly.yml, the website on Firefox and WebKit,
-│                            P8-FE-05); .github/actions/ holds the shared steps (setup, deploy)
+│                            P8-FE-05, the admin panel's other projects and the end-to-end suite on the
+│                            release images, P8-PL-11); .github/actions/ holds the shared steps (setup, deploy)
 ├── docker-compose.yml       Local development services
 ├── docker-compose.prod.yml  Production and staging stack (one Compose project each)
 ├── .trivyignore             Image-scan findings accepted, each with its reason

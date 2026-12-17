@@ -52,7 +52,7 @@ import {
   uniqueSuffix,
   WEBSITE_CATCH_UP_MS,
 } from '../fixtures/public-site';
-import { WEB_TEST_ORIGIN } from '../fixtures/website';
+import { WEB_TEST_INTERNAL_URL, WEB_TEST_ORIGIN } from '../fixtures/website';
 
 // One at a time: see above.
 test.describe.configure({ mode: 'default' });
@@ -163,7 +163,7 @@ test('a title, a slug, a category name and a hidden game reach the cached websit
 
 test('the website refuses a refresh call without the shared secret', async () => {
   const call = (headers: Record<string, string>) =>
-    fetch(`${WEB_TEST_ORIGIN}/internal/revalidate`, {
+    fetch(`${WEB_TEST_INTERNAL_URL}/internal/revalidate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ tags: ['home'] }),

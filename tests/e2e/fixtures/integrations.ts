@@ -15,7 +15,12 @@ import {
   uploadReadyVersion,
   type BuildArchive,
 } from './game-builds';
-import { playInPreviewScreen, routeGameHostsToProxy, type ProxyContainer } from './game-host';
+import {
+  playInPreviewScreen,
+  previewHostname,
+  routeGameHostsToProxy,
+  type ProxyContainer,
+} from './game-host';
 
 export interface EngineGameCase {
   fixture: BuildArchive;
@@ -56,7 +61,7 @@ export async function integrateEngineGame(
   // The build plays in the private preview, through the game host.
   await routeGameHostsToProxy(page, proxy);
   const frame = await playInPreviewScreen(page, game.id, buildId, 1);
-  expect(new URL(frame.url()).hostname).toBe(`preview-${game.gameKey}.games.localhost`);
+  expect(new URL(frame.url()).hostname).toBe(previewHostname(game.gameKey));
   await expect(frame.locator('canvas').first()).toBeVisible();
   return frame;
 }

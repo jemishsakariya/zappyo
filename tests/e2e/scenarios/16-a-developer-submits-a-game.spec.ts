@@ -21,7 +21,7 @@ import { requiredEnv } from '@admin-tests/test-env';
 import { randomUUID } from 'node:crypto';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
-import { askProxy, startGameHost } from '../fixtures/game-host';
+import { askProxy, gameHostUrl, previewHostUrl, startGameHost } from '../fixtures/game-host';
 import { caughtEmails, waitForEmails } from '../fixtures/mail-catcher';
 import { adminHeaders } from '../fixtures/public-site';
 import {
@@ -221,11 +221,11 @@ test('a malicious archive sent on the website is rejected by the scan and never 
   try {
     const buildId = randomUUID();
     for (const address of [
-      `http://preview-${String(previewKey)}.games.localhost:8080/not-a-token/${buildId}/index.html`,
-      `http://${String(previewKey)}.games.localhost:8080/${buildId}/index.html`,
+      previewHostUrl(String(previewKey), `not-a-token/${buildId}/index.html`),
+      gameHostUrl(String(previewKey), `${buildId}/index.html`),
     ]) {
-      const answer = await askProxy(proxy, new URL(address));
-      expect(answer.status, address).toBeGreaterThanOrEqual(400);
+      const answer = await askProxy(proxy, address);
+      expect(answer.status, address.href).toBeGreaterThanOrEqual(400);
     }
   } finally {
     proxy.stop();

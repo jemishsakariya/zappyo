@@ -108,7 +108,7 @@ async function playUntilPlaying(page: Page, game: PublishedTestGame): Promise<vo
   await pressPlay(page, game);
   await expect(gameFrame(page)).toHaveAttribute(
     'src',
-    `http://${game.gameKey}.games.localhost:8080/${game.buildId}/index.html`,
+    publishedFileUrl(game.gameKey, game.buildId, 'index.html').href,
   );
   await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Restart the game' })).toBeEnabled();

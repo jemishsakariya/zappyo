@@ -1,7 +1,12 @@
-# The browser tests pull requests skip because they would take too long there (P8-FE-05,
-# kyp/frontend/testing.md section 4): the website's own tests on Firefox, WebKit and the WebKit phone. Every
-# night on main, and by hand. Screenshots are compared in Chromium only (apps/web/playwright.config.ts), so
-# these projects need no approved images of their own. P8-PL-11 adds the other nightly suites here.
+# Every night on main, and by hand: the browser tests pull requests skip because they would take too long there
+# (kyp/testing.md section 8, P8-PL-11):
+#
+# - the website's own tests on Firefox, WebKit and the WebKit phone (P8-FE-05, kyp/frontend/testing.md
+#   section 4). Screenshots are compared in Chromium only (apps/web/playwright.config.ts), so these projects
+#   need no approved images of their own;
+# - the admin panel's own tests on every project but Desktop Chromium (kyp/adminpanel/testing.md section 5);
+# - every end-to-end suite, the 23 scenarios with it, on every browser and phone project against the release
+#   images in the production Compose stack (decisions 0031 section 3 and 0034).
 name: Nightly
 
 on:
@@ -24,6 +29,7 @@ env:
   LEFTHOOK: 0
 
 jobs:
+  # The website's own tests on the browsers pull requests skip (P8-FE-05).
   website-other-browsers:
     name: Browser tests (website, ${{ matrix.browser.name }})
     runs-on: ubuntu-latest
@@ -51,3 +57,130 @@ jobs:
           name: playwright-report-website-${{ matrix.browser.install }}-${{ strategy.job-index }}
           path: apps/web/playwright-report
           retention-days: 7
+
+  # The admin panel's tests on the projects pull requests skip: desktop Firefox and WebKit (also run on every
+  # push to main, ci.yml), and the tablet and phone projects with the main flows (P8-AD-04), which run nowhere
+  # else. The "Admin guide" project only draws the guide's pictures; it is not a test run.
+  admin-other-projects:
+    name: Browser tests (admin, ${{ matrix.group.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - name: Firefox
+            install: firefox
+            projects: --project="Desktop Firefox"
+          - name: WebKit
+            install: webkit
+            projects: --project="Desktop WebKit"
+          - name: tablet and phone Chromium
+            install: chromium
+            projects: --project="Tablet Chromium" --project="Phone Chromium"
+          - name: tablet and phone WebKit
+            install: webkit
+            projects: --project="Tablet WebKit" --project="Phone WebKit"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - name: Install the browser for Playwright
+        run: pnpm --filter @zappyo/admin exec playwright install --with-deps ${{ matrix.group.install }}
+      - run: pnpm turbo run test:e2e --log-order=stream --filter @zappyo/admin -- ${{ matrix.group.projects }}
+        env:
+          CI: 'true'
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-admin-${{ strategy.job-index }}
+          path: apps/admin/playwright-report
+          retention-days: 7
+
+  # Every end-to-end suite (tests/e2e: the 23 scenarios, the real builds, the public site, analytics and
+  # settings) on every browser and phone project, against what a server runs: the five release images in
+  # docker-compose.prod.yml behind the production proxy, with HTTPS on the stack's own host names, started
+  # with the test settings of infrastructure/production/check/compose.e2e.yml (`pnpm release-stack`,
+  # decision 0034). Pull requests run the same suites against servers started from source (ci.yml).
+  scenarios-release-images:
+    name: Browser tests (scenarios on the release images, all browsers)
+    runs-on: ubuntu-latest
+    # Building the images takes about 15 minutes; the suites stop themselves after 120
+    # (E2E_GLOBAL_TIMEOUT_MINUTES), so their report is kept.
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      # Every setting comes from the release stack (its test.env, added to GITHUB_ENV), none from .env.
+      - name: Remove the local .env
+        run: rm .env
+      # Docker Hub limits anonymous pulls, so each image is pulled up to four times, waiting longer each time.
+      - name: Pull the service and base images
+        run: |
+          for image in nginx:1.30-alpine postgres:18-alpine valkey/valkey:9.2-alpine dxflrs/garage:v2.6.0 \
+            clamav/clamav:1.5 axllent/mailpit:v1.28.0 node:24-alpine; do
+            for attempt in 1 2 3 4; do
+              docker pull --quiet "$image" && break
+              if [ "$attempt" = 4 ]; then exit 1; fi
+              sleep $((attempt * 20))
+            done
+          done
+      - name: Build the packages the tests import
+        run: pnpm turbo run build --filter=@zappyo/e2e^...
+      - name: Build the release images and start the release stack
+        run: pnpm release-stack up
+      - name: Install the browsers for Playwright
+        run: pnpm --filter @zappyo/e2e exec playwright install --with-deps chromium firefox webkit
+      # The run's own test authority signs the stack's certificate. Each browser is made to trust it, so TLS
+      # is checked as on a real site: Chromium through the user's NSS database, WebKit through the system's
+      # store, Firefox through the policy file Playwright's Firefox reads (PLAYWRIGHT_FIREFOX_POLICIES_JSON),
+      # and the test runner itself through NODE_EXTRA_CA_CERTS. Browsers find every *.localhost host on
+      # their own; the test runner finds the fixed hosts in /etc/hosts (game hosts go through the tests'
+      # own routing, tests/e2e/fixtures/game-host.ts).
+      - name: Trust the test authority and name the stack's hosts
+        run: |
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+          mkdir -p "$HOME/.pki/nssdb"
+          if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then
+            certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password
+          fi
+          certutil -d "sql:$HOME/.pki/nssdb" -A -t "C,," -n zappyo-e2e -i "$E2E_RELEASE_STACK_CA"
+          sudo cp "$E2E_RELEASE_STACK_CA" /usr/local/share/ca-certificates/zappyo-e2e.crt
+          sudo update-ca-certificates
+          echo "$E2E_RELEASE_STACK_HOSTS" | sudo tee -a /etc/hosts
+      # The Unity sample, from the same cache as the pull-request job (decision 0023).
+      - name: Restore the Unity sample
+        id: unity-sample
+        uses: actions/cache/restore@v4
+        with:
+          path: tests/fixtures/generated/unity
+          key: unity-sample-${{ hashFiles('tests/fixtures/src/unity-sample.ts') }}
+      # Playwright itself, not through Turborepo, which would pass on none of the stack's variables.
+      - name: Run every suite on every project against the release stack
+        working-directory: tests/e2e
+        run: pnpm exec playwright test
+        env:
+          CI: 'true'
+          # Scenario 15 plays a real game from a third-party site, which only CI can reach (decision 0022).
+          E2E_EXTERNAL_GAMES: 'true'
+          E2E_GLOBAL_TIMEOUT_MINUTES: '120'
+      - name: Keep the Unity sample
+        if: always() && steps.unity-sample.outputs.cache-hit != 'true' && hashFiles('tests/fixtures/generated/unity/*.zip') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: tests/fixtures/generated/unity
+          key: unity-sample-${{ hashFiles('tests/fixtures/src/unity-sample.ts') }}
+      - name: Show the stack's logs
+        if: failure()
+        run: pnpm release-stack logs
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-release-stack
+          path: tests/e2e/playwright-report
+          retention-days: 7
+      - name: Remove the release stack
+        if: always()
+        run: pnpm release-stack down

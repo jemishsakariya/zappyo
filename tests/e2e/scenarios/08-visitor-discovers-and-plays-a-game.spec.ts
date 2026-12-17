@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import { deleteTestGames } from '../fixtures/game-builds';
 import {
+  publishedFileUrl,
   routeGameHostsToProxy,
   startGameHost,
   watchGameHostRequests,
@@ -102,7 +103,7 @@ test('a visitor finds a game from the homepage, its category and search, and pla
   await pressPlay(site, game);
   await expect(gameFrame(site)).toHaveAttribute(
     'src',
-    `http://${game.gameKey}.games.localhost:8080/${game.buildId}/index.html`,
+    publishedFileUrl(game.gameKey, game.buildId, 'index.html').href,
   );
   await expect(site.frameLocator('iframe').locator('html')).toHaveAttribute(
     'data-game-state',

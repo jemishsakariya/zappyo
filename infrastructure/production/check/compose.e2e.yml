@@ -1,0 +1,68 @@
+# Added to docker-compose.prod.yml by the release-stack run of the end-to-end tests only (`pnpm release-stack`,
+# scripts/src/release-stack/plan.ts, decision 0034). Never used on a server: every setting here is a test
+# switch that production refuses or must never have.
+#
+# The release images run unchanged. What this file changes:
+#
+# - The API and the worker run with NODE_ENV=test. The API refuses BOT_CHECK_MODE=test and
+#   ANALYTICS_TEST_TRAFFIC whenever NODE_ENV is production (apps/api/src/config/config.ts), and that refusal
+#   stays: the test switches are allowed only because this file also leaves production mode. The worker
+#   follows, because the queue names carry the environment (`zappyo:test:bull`), so both sides of every
+#   queue must agree.
+# - The website indexes (the SEO checks read the real robots rules), counts the automated test browser in
+#   analytics, and reads the trusted external domains again every second (scenario 15).
+# - Mailpit catches the worker's emails.
+# - The tests' own doors, on 127.0.0.1 only: the API and the website directly (the tests' sign-in helper
+#   and the website's /internal/revalidate, which the proxy refuses), and PostgreSQL, Valkey, Garage's S3
+#   port and Mailpit's API through the `e2e-access` network, because `data` has no route out. Browsers
+#   still go through the production proxy, with HTTPS, on the release stack's own host names.
+
+services:
+  api:
+    environment:
+      NODE_ENV: test
+      BOT_CHECK_MODE: test
+      ANALYTICS_TEST_TRAFFIC: allow
+    ports:
+      - '127.0.0.1:${E2E_API_PORT:?}:4000'
+
+  worker:
+    environment:
+      NODE_ENV: test
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  web:
+    environment:
+      WEB_ALLOW_INDEXING: 'true'
+      WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1'
+      ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true'
+    ports:
+      - '127.0.0.1:${E2E_WEB_PORT:?}:3000'
+
+  postgres:
+    networks: [data, e2e-access]
+    ports:
+      - '127.0.0.1:${E2E_POSTGRES_PORT:?}:5432'
+
+  redis:
+    networks: [data, e2e-access]
+    ports:
+      - '127.0.0.1:${E2E_REDIS_PORT:?}:6379'
+
+  garage:
+    networks: [data, e2e-access]
+    ports:
+      - '127.0.0.1:${E2E_GARAGE_PORT:?}:3900'
+
+  mailpit:
+    image: axllent/mailpit:v1.28.0
+    restart: 'no'
+    networks: [data, e2e-access]
+    ports:
+      - '127.0.0.1:${E2E_MAILPIT_PORT:?}:8025'
+
+networks:
+  # The tests' way in to the data stores; nothing else joins it.
+  e2e-access: {}

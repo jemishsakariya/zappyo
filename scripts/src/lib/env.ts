@@ -148,3 +148,23 @@ export function readProdCheckEnv(): {
     nodeExtraCaCerts: nodeExtraCaCerts === '' ? null : nodeExtraCaCerts,
   };
 }
+
+/**
+ * What the release stack of the end-to-end tests (`pnpm release-stack`) reads: the certificate for
+ * `docker build` behind a network that re-signs TLS, the certificates Node already trusts beyond its own
+ * list (kept beside the run's authority in the tests' bundle), and GitHub Actions' file of variables for the
+ * next steps (`GITHUB_ENV`), which the tests' variables are added to in CI.
+ */
+export function readReleaseStackEnv(): {
+  extraCaFile: string | null;
+  nodeExtraCaCerts: string | null;
+  githubEnvFile: string | null;
+} {
+  const { extraCaFile, nodeExtraCaCerts } = readProdCheckEnv();
+  const githubEnvFile = process.env.GITHUB_ENV ?? '';
+  return {
+    extraCaFile,
+    nodeExtraCaCerts,
+    githubEnvFile: githubEnvFile === '' ? null : githubEnvFile,
+  };
+}

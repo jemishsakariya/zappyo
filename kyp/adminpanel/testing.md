@@ -254,7 +254,7 @@ Extra cases:
 | Check | How | When |
 |---|---|---|
 | Accessibility | Automated axe scan inside Playwright on every screen in both themes, plus a manual keyboard pass (`apps/admin/tests/accessibility.spec.ts`; the Phase 4 screens since P4-AD-17) | Each phase for its new screens; full pass in Phase 8 |
-| Responsive | Playwright runs the main flows at desktop, tablet and phone widths: the projects **Tablet Chromium**, **Phone Chromium**, **Tablet WebKit** and **Phone WebKit** (section 8) | By hand from P8-AD-04; nightly from P8-PL-11. Not in the pull-request jobs |
+| Responsive | Playwright runs the main flows at desktop, tablet and phone widths: the projects **Tablet Chromium**, **Phone Chromium**, **Tablet WebKit** and **Phone WebKit** (section 8) | By hand from P8-AD-04; nightly since P8-PL-11 (`nightly.yml`). Not in the pull-request jobs |
 | Browsers | Chromium on every run; Firefox and WebKit on the main branch and before release | From Phase 1 |
 | Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on every panel route, and that the only `'unsafe-…'` source is `style-src-attr 'unsafe-inline'` (`security-headers.spec.ts`) | Phase 1; every route since P8-AD-05 |
 | Untrusted rendering | Text containing a script tag, an `<img onerror>` and markup shows as text on the review, contact and report screens (`submissions.spec.ts`, `inboxes.spec.ts`, `security-review.spec.ts`) | Phase 6; P8-AD-05 |
@@ -325,8 +325,9 @@ phone the table turns into cards, [ui-ux.md](./ui-ux.md) section 14).
 | Phone WebKit | iPhone 15 | 393 × 659 |
 
 Run them with `pnpm --filter @zappyo/admin exec playwright test --project "Tablet Chromium" --project "Phone
-Chromium" --project "Tablet WebKit" --project "Phone WebKit"`. They are not in the pull-request jobs; the
-nightly run is P8-PL-11. A check on one real phone and one real tablet stays a manual item (P8-AD-04).
+Chromium" --project "Tablet WebKit" --project "Phone WebKit"`. They are not in the pull-request jobs; since
+P8-PL-11 they run every night with Desktop Firefox and Desktop WebKit (`.github/workflows/nightly.yml`, jobs
+"Browser tests (admin, …)"). A check on one real phone and one real tablet stays a manual item (P8-AD-04).
 
 ### JavaScript budgets (P8-AD-07)
 

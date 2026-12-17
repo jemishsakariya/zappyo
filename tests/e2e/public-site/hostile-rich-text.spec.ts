@@ -68,7 +68,7 @@ const KEPT_TEXT = HOSTILE_RICH_TEXT.flatMap((item) =>
  * (`Fetch API cannot load http://localhost:3102/…`) is matched too.
  */
 const CANCELLED_OWN_FETCH = new RegExp(
-  `^(?:Fetch API cannot load )?(?:http:)?/?/${new URL(WEB_TEST_ORIGIN).host}/\\S* due to access control checks\\.$`,
+  `^(?:Fetch API cannot load )?(?:https?:)?/?/${new URL(WEB_TEST_ORIGIN).host}/\\S* due to access control checks\\.$`,
   'u',
 );
 

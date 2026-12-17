@@ -23,6 +23,7 @@ import { API_TEST_URL, createTestAdmin, signInThroughApi } from '../fixtures/adm
 import { deleteTestGames } from '../fixtures/game-builds';
 import {
   isGameHost,
+  previewHostname,
   routeGameHostsToProxy,
   startGameHost,
   watchGameHostRequests,
@@ -187,7 +188,7 @@ test('a reviewer reads the scan, previews the game in isolation, asks for change
     await play.click();
     const frame = await previewFrame(page);
     const { previewKey } = await submissionOf(game.email);
-    expect(new URL(frame.url()).hostname).toBe(`preview-${String(previewKey)}.games.localhost`);
+    expect(new URL(frame.url()).hostname).toBe(previewHostname(String(previewKey)));
     await expect(frame.locator('canvas').first()).toBeVisible();
     const reachesPanel = await frame.evaluate(() => {
       try {

@@ -150,6 +150,16 @@ jobs:
         run: pnpm --filter @zappyo/outside-access check:outside
         env:
           OUTSIDE_ACCESS_DOMAIN: ${{ vars.STAGING_DOMAIN || 'staging.zappyo.games' }}
+      # The read-only smoke set (P8-PL-11, tests/e2e/smoke.config.ts): the homepage, a category, a game page
+      # with its player, search, the sitemap and the API through the proxy. It needs no test switch and
+      # writes nothing; the full scenarios run on the release images every night (nightly.yml).
+      - name: Install Chromium for the smoke set
+        run: pnpm --filter @zappyo/e2e exec playwright install --with-deps chromium
+      - name: Smoke set against staging
+        run: pnpm test:smoke
+        env:
+          CI: 'true'
+          SMOKE_BASE_URL: https://${{ vars.STAGING_DOMAIN || 'staging.zappyo.games' }}
 
   # A release tag or a deploy by hand: find the commit and make sure its images were built on main.
   release:

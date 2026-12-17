@@ -300,6 +300,12 @@ to build next. Code and `kyp` must always tell the same story.
 > and before each deploy; `pnpm backup:check` backs up a stack, restores it into a new one and plays a game
 > from it (P8-PL-07 waits for the owner's store and the server). Migrations are checked for live-database
 > safety and the restore is timed (P8-BE-11 waits for staging).
+> End-to-end on the release images (2026-12-17, [decision 0034](./decisions/0034-scenarios-on-the-release-images.md)):
+> `pnpm release-stack` starts the release images in `docker-compose.prod.yml` with the test settings of
+> `check/compose.e2e.yml`, and the nightly run (`nightly.yml`) runs every end-to-end suite on every browser
+> and phone project against it, with the admin panel's other projects; a read-only smoke set
+> (`pnpm test:smoke`) runs after each staging deploy (P8-PL-11 waits for the first green nightly run and
+> for staging).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).
