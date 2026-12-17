@@ -144,7 +144,7 @@ vitals.
     now" dropped, retention written down).
   - **Tests:** none (documentation step).
 
-- [ ] **P7-PL-02 — Analytics correctness check**
+- [x] **P7-PL-02 — Analytics correctness check**
   - **Do:** Build a scripted "known traffic" run: a fixed number of page views, launch attempts, successful
     loads, failed loads and sessions for known games and devices, plus bot-like traffic that must be
     filtered. Run the rollup jobs and compare every reported number with the known input.
@@ -160,6 +160,26 @@ vitals.
     to `POST /v1/analytics/events` with ordinary browser user agents. Worker integration tests live beside
     their jobs (for example `apps/worker/src/maintenance/*.integration.test.ts`), so an integration test
     would sit in `apps/worker/src/analytics/`.
+  - **Built (2026-12-17):** `apps/worker/src/analytics/analytics-correctness.integration.test.ts`, a worker
+    integration test that starts the real API as a child process on its own database
+    (`apps/worker/test/helpers/api-server.ts`, [BE-0035](../backend/decisions/BE-0035-the-correctness-check-runs-the-real-api.md)).
+    It posts known traffic to `POST /v1/analytics/events` with ordinary browser user agents and fixed tab ids:
+    two games in two categories, yesterday and today (UTC), desktop and phone, direct, search-engine and
+    campaign arrivals, a country kept (DE) and one summed as `OTHER`; page views, player loads, launch
+    attempts, loads by both signals, failures for two reasons, sessions, SDK starts and game overs,
+    favourites, category views and searches (one found nothing). Beside it: a crawler and a headless browser
+    (stored as suspected bots, the API running without `ANALYTICS_TEST_TRAFFIC`), events 25 hours old and 10
+    minutes ahead, a request without a browser user agent, and a visitor with 12 loads of one game (10
+    count). It runs flush, rollup, the final run (as just after midnight) and the scores, and compares every
+    number of the overview (also filtered by country), the games report, both games' reports, the
+    categories, search, devices and traffic-sources reports and the whole dashboard answer with numbers
+    written by hand; the rollup and the final run then run twice more and every report and `plays_count`
+    stay the same. Player loads (4), launch attempts (16), successful loads (12) and SDK game starts (1) are
+    separate numbers. A worker test could drive the whole path, so nothing went to `tests/e2e/`.
+  - **Tests (passed, 2026-12-17):** `pnpm exec vitest run --config vitest.integration.config.ts` in
+    `apps/worker` for the new file alone (3 tests, three runs), for `src/analytics/` (2 files, 14 tests) and
+    for the whole worker suite (17 files, 194 tests); once with `ANALYTICS_TEST_TRAFFIC=allow` it failed as it
+    should (the headless browser then counts). Worker typecheck and eslint clean.
 
 - [ ] **P7-PL-03 — End-to-end scenarios for analytics and settings**
   - **Do:** Write Playwright scenarios: a visitor plays a game and, after the rollup, the dashboard and the
@@ -214,7 +234,7 @@ vitals.
 ## Exit criteria — Phase 7 is done when
 
 - [ ] All steps that are not blocked are ticked in this plan and the three area plans.
-- [ ] The correctness check passes: reported numbers equal known input.
+- [x] The correctness check passes: reported numbers equal known input.
 - [ ] No analytics write happens synchronously inside a page request.
 - [ ] Popular and trending lists come from real, filtered activity with configurable windows.
 - [ ] Every setting in spec section 21 is editable, validated and stored; secrets never leave the server.
@@ -240,3 +260,4 @@ vitals.
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; added "Checked against the code" (what exists), "Open questions for the owner (P7-PL-01)" and "Choices for the team at P7-PL-01", and a check line on every step. The maintenance page left the frontend's list (built in P4-FE-13); the admin settings work is now "the remaining settings screens". P7-PL-01 stays open. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start. Owner answers taken (core events, no web vitals, raw events 90 days, per-tab in-memory visitor id, no public contact information); team choices settled in decision 0030; retention written down. Status In progress. |
+| 2026-12-17 | P7-PL-02 done: the correctness check is a worker integration test driving the real API process (BE-0035); every report and the dashboard equal the known traffic, bots and out-of-range events are left out, a second rollup and final run change nothing. Decision 0030 section 6 now names the browser scenario as the user of both test switches. |

@@ -3,7 +3,8 @@
  * its URL to the test files (`inject('databaseTemplateUrl')`), which copy it into private databases.
  * Also hands over the Redis URL (`inject('redisUrl')`), each test file using its own key scope, and the
  * local Garage settings (`inject('storageEnv')`), the ClamAV address (`inject('clamav')`) and the mail
- * catcher (`inject('mailpit')`).
+ * catcher (`inject('mailpit')`), and this process's environment for a test that starts the real API
+ * (`inject('processEnvironment')`, `test/helpers/api-server.ts`).
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,8 @@ declare module 'vitest' {
     clamav: { host: string; port: number };
     /** The local mail catcher: its SMTP server and its web API (`SMTP_HOST`, `SMTP_PORT`, `MAILPIT_URL`). */
     mailpit: { smtpHost: string; smtpPort: number; apiUrl: string };
+    /** Every variable of this process (the root .env included), for a child process to start from. */
+    processEnvironment: Record<string, string>;
   }
 }
 
@@ -62,5 +65,13 @@ export async function setup({ provide }: TestProject): Promise<void> {
     smtpPort: Number(valueOf('SMTP_PORT') ?? '1025'),
     apiUrl: valueOf('MAILPIT_URL') ?? 'http://127.0.0.1:8025',
   });
+  provide(
+    'processEnvironment',
+    Object.fromEntries(
+      Object.entries(process.env).flatMap(([name, value]) =>
+        value === undefined ? [] : [[name, value]],
+      ),
+    ),
+  );
   provide('databaseTemplateUrl', await prepareTemplateDatabase(url, 'worker'));
 }
