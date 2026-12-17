@@ -211,7 +211,7 @@ P7-PL-01 settles them.
     a secret as changed, an entry without values, the drawer's error). The end-to-end check (publish a game,
     find the entry) waits for the audit routes (P7-AD-11).
 
-- [ ] **P7-AD-07 — Global settings**
+- [x] **P7-AD-07 — Global settings**
   - **Do:** Build the remaining settings screens, one page per group beside the built ones, each in the
     settings sub-navigation and validated by its shared schema:
     General (site name, tagline, default theme) · Branding (logo, icon, favicon) · Maintenance mode
@@ -256,8 +256,35 @@ P7-PL-01 settles them.
     `games.playerDefaults` (`PlayerDefaultsSchema`) exist. `playerDefaults` has a schema default, so today's
     Games screen still saves (it stores the defaults); once a screen edits the player defaults, every screen
     that saves `games` must send the loaded `playerDefaults` back.
+  - **Built (2026-12-17):** the sub-navigation now lists General, Branding, Maintenance, Games, Player defaults,
+    Game uploads, Players, Submissions, Email, Contact form and Analytics, each its own page under
+    `/system/settings/` (`settings.manage`). General: site name, tagline, theme for new visitors, and "Set on
+    other screens" (SEO settings, Ad rules, Consent, Navigation with the social links, Homepage, Feature
+    flags, each shown with its permission): with the screens already built this covers spec section 21.
+    Branding: logo, icon and favicon through `MediaFormField`, saved as media ids to
+    `/v1/admin/branding/settings` (a new contract, `AdminBrandingSettingsSchema` and
+    `SaveAdminBrandingSettingsBodySchema` in `packages/validation/src/settings/branding.schemas.ts`, decision
+    0026's pattern; **the API route is not built yet**, so the screen shows its error state until it is).
+    Maintenance: switch, message, come-back time in minutes (the group keeps seconds); turning it on asks to
+    type MAINTENANCE; "Where the website stands"; a **Maintenance mode** chip in the top bar for every admin
+    (public `GET /v1/settings`, read again after a save). Game uploads: sizes in MB (bytes in the group), file
+    count, compression ratio, forbidden types one per line (lowercased, a missing dot added), upload lifetime,
+    single file not above extracted. Analytics: every field of decision 0030 section 4, the half-life not above
+    the window, the Google Analytics id checked and upper-cased. Player defaults: `games.playerDefaults` saved
+    with the rest of `games` as loaded; the Games form now sends the loaded `playerDefaults` back
+    (`gamesSettingsBody`). API field errors land on the form's fields (`withFormFieldNames` takes renames).
+  - **Tests (passed, 2026-12-17):** `features/settings/components/phase-7-settings-screens.test.tsx` (24: each
+    new screen's loading and error states and its place in the navigation; General validation, save and the
+    links by permission; Branding saves ids and puts a refused image's message on its field; Maintenance asks
+    for the typed word, saves nothing when cancelled, turns off without asking; Uploads MB to bytes, file types
+    cleaned, the single-file rule; Analytics half-life and id rules, save; Player defaults sends the rest of
+    `games` and refuses bad values), `games-settings-screen.test.tsx` (a save sends the stored player defaults
+    back unchanged), `lib/games-settings.test.ts`, `maintenance-chip.test.tsx` (3),
+    `app/(panel)/system/settings/phase-7-pages.test.tsx` (each page gated by `settings.manage`, breadcrumb and
+    title), `packages/validation/src/settings/branding.schemas.test.ts` (2). End-to-end: see P7-AD-11 and the
+    change log (the site-name and upload-limit checks wait for P7-AD-11).
 
-- [ ] **P7-AD-08 — Feature flags**
+- [x] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,
     current state, who changed it last. Toggle with confirm.
   - **Where:** `features/settings/` (flags), `app/(panel)/system/feature-flags/`
@@ -269,6 +296,18 @@ P7-PL-01 settles them.
     Submissions screens, so they are not flags here. A settings group keeps one `updatedAt` for all its
     values, so "who changed it last" per flag must come from the audit log's `settings.updated` entries.
   - **Decided (P7-PL-01, 2026-12-17):** three flags, `ratings`, `favorites`, `gameReports`, on by default.
+  - **Built (2026-12-17):** `/system/feature-flags` (`FeatureFlagsScreen` in `features/settings/`,
+    `settings.manage`, sidebar System › Feature flags): each flag with what it controls, On or Off and a switch;
+    the switch asks first ("Turn Ratings off?", danger tone when turning off) and saves the whole `features`
+    group with its `updatedAt`; a `409` says someone else changed the flags and shows their version. "Last
+    changed …" from the group's `updatedAt`, with the admin's name from the newest `settings.updated` audit
+    entry for `features` when the admin has `audit-logs.view` (a failed read leaves the name out). The group
+    is read as any record, so a flag the panel does not know shows read only and an odd value shows "Unknown
+    value".
+  - **Tests (passed, 2026-12-17):** `features/settings/components/feature-flags-screen.test.tsx` (9: four
+    states, confirm before a switch and nothing saved on Cancel, the whole group saved, the stale answer,
+    unknown flags read only, the name from the audit log and its quiet failure, never changed) and
+    `app/(panel)/system/phase-7-pages.test.tsx`.
 
 - [ ] **P7-AD-09 — Jobs and failed uploads**
   - **Do:** Build `/system/jobs`: a card per queue (waiting, active, failed, completed counts), a jobs table
@@ -361,3 +400,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. "Clean inactive builds now" dropped from P7-AD-10. Status In progress. |
 | 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-AD-07 about `games.playerDefaults`. The dashboard's Phase 7 parts (`AdminDashboardSchema`) are each `null` without their permission. |
 | 2026-12-17 | P7-AD-01, 03, 04, 05 built and tested: charts, `StatCard`, the one `DateRangePicker` (presets 7, 30 and 90 days and custom dates, not "today, 7, 28, 90" as P7-AD-01 first said; the ad reports now open on 30 days), the analytics reports (also categories, devices and traffic sources) and the game Analytics tab. The sidebar gains Insights › Analytics and System › Feature flags, Jobs, Storage, Audit log. |
+| 2026-12-17 | P7-AD-06, 07 and 08 built and tested: the audit log viewer, the remaining settings screens with the top-bar Maintenance mode chip, and feature flags. Branding speaks media ids through a new contract (`AdminBrandingSettingsSchema`, `/v1/admin/branding/settings`); its API route is not built yet (backend to add). The Games settings form now sends the loaded `playerDefaults` back. |

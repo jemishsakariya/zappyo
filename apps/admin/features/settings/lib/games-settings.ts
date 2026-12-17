@@ -91,10 +91,15 @@ export function gamesSettingsValuesOf(
   };
 }
 
-/** The save body: every field of the group, from the version the form loaded (`null`: never saved). */
+/**
+ * The save body: every field of the group, from the version the form loaded (`null`: never saved). The
+ * player defaults are edited on their own screen (P7-AD-07) and are sent back as loaded: left out, the API
+ * would store the defaults in their place.
+ */
 export function gamesSettingsBody(
   values: GamesSettingsOutput,
+  loaded: Pick<GamesSettings, 'playerDefaults'>,
   updatedAt: string | null,
 ): SaveSettingsBody {
-  return { values, updatedAt };
+  return { values: { ...values, playerDefaults: loaded.playerDefaults }, updatedAt };
 }

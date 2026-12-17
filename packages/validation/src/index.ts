@@ -10,6 +10,7 @@ export * from './player-library/progress.schemas.js';
 export * from './player-library/ratings.schemas.js';
 export * from './jobs/index.js';
 export * from './settings/settings.schemas.js';
+export * from './settings/branding.schemas.js';
 export * from './web-cache/cache-tags.js';
 export * from './web-cache/web-cache.schemas.js';
 export * from './categories/categories.schemas.js';

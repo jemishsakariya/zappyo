@@ -30,6 +30,19 @@ const api = vi.hoisted(() => ({
   getContactSettings: vi.fn(),
   saveContactSettings: vi.fn(),
   getDeveloperTermsPage: vi.fn(),
+  // The Phase 7 groups (P7-AD-07, P7-AD-08), unused here.
+  getGeneralSettings: vi.fn(),
+  saveGeneralSettings: vi.fn(),
+  getBrandingSettings: vi.fn(),
+  saveBrandingSettings: vi.fn(),
+  getMaintenanceSettings: vi.fn(),
+  saveMaintenanceSettings: vi.fn(),
+  getUploadsSettings: vi.fn(),
+  saveUploadsSettings: vi.fn(),
+  getAnalyticsSettings: vi.fn(),
+  saveAnalyticsSettings: vi.fn(),
+  getFeaturesSettings: vi.fn(),
+  saveFeaturesSettings: vi.fn(),
 }));
 vi.mock('../api/settings.api', () => api);
 

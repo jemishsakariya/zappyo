@@ -26,6 +26,19 @@ const api = vi.hoisted(() => ({
   getContactSettings: vi.fn(),
   saveContactSettings: vi.fn(),
   getDeveloperTermsPage: vi.fn(),
+  // The Phase 7 groups (P7-AD-07, P7-AD-08), unused here.
+  getGeneralSettings: vi.fn(),
+  saveGeneralSettings: vi.fn(),
+  getBrandingSettings: vi.fn(),
+  saveBrandingSettings: vi.fn(),
+  getMaintenanceSettings: vi.fn(),
+  saveMaintenanceSettings: vi.fn(),
+  getUploadsSettings: vi.fn(),
+  saveUploadsSettings: vi.fn(),
+  getAnalyticsSettings: vi.fn(),
+  saveAnalyticsSettings: vi.fn(),
+  getFeaturesSettings: vi.fn(),
+  saveFeaturesSettings: vi.fn(),
 }));
 vi.mock('../api/settings.api', () => api);
 
@@ -87,12 +100,13 @@ describe('the Games settings screen', () => {
         trustedExternalDomains: ['gamezop.com', 'play.example.org'],
         keptInactiveBuilds: 3,
         inactiveBuildMinAgeDays: 7,
+        playerDefaults: SETTINGS_DEFAULTS.games.playerDefaults,
       },
       updatedAt: null,
     });
     // The form shows what was saved: the domains lowercased, one per line. The cache holds the saved group.
     expect(domainsBox()).toHaveProperty('value', 'gamezop.com\nplay.example.org');
-    // This screen does not edit the player defaults (Phase 7): the API answers them as saved.
+    // This screen does not edit the player defaults (P7-AD-07): it sends them back as loaded.
     expect(client.getQueryData(settingsKeys.group('games'))).toEqual({
       values: {
         trustedExternalDomains: ['gamezop.com', 'play.example.org'],
@@ -114,7 +128,33 @@ describe('the Games settings screen', () => {
         trustedExternalDomains: ['gamezop.com', 'play.example.org'],
         keptInactiveBuilds: 3,
         inactiveBuildMinAgeDays: 0,
+        playerDefaults: SETTINGS_DEFAULTS.games.playerDefaults,
       },
+      updatedAt: SAVED_AT,
+    });
+  });
+
+  it('sends the stored player defaults back unchanged, so a save never resets them', async () => {
+    const playerDefaults = {
+      aspectRatio: '9:16',
+      orientation: 'PORTRAIT',
+      isFullscreenAllowed: false,
+      loadingTimeoutSeconds: 120,
+    } as const;
+    api.getGamesSettings.mockResolvedValue({
+      values: { ...SETTINGS_DEFAULTS.games, playerDefaults },
+      updatedAt: SAVED_AT,
+    });
+    const user = renderScreen();
+    await screen.findByRole('form', { name: 'Games settings' });
+    await user.clear(keptBox());
+    await user.type(keptBox(), '4');
+    await user.click(within(form()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.saveGamesSettings).toHaveBeenCalledTimes(1);
+    });
+    expect(api.saveGamesSettings.mock.lastCall?.[0]).toEqual({
+      values: { ...SETTINGS_DEFAULTS.games, keptInactiveBuilds: 4, playerDefaults },
       updatedAt: SAVED_AT,
     });
   });

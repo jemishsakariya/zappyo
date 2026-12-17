@@ -9,6 +9,8 @@ import { z } from 'zod';
 import type { FieldOption } from '@/components/form';
 import { GAME_TYPE_LABELS } from '@/lib/game-type-labels';
 
+import { wholeNumber } from './settings-form';
+
 /*
  * The Submissions settings screen (P6-AD-10, settings group `submissions`; decision 0028 section 3): whether
  * developers can send games, what they may send and how long unfinished submissions are kept. Submissions
@@ -20,16 +22,6 @@ export const SubmissionsSettingsGroupSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
 });
 export type SubmissionsSettingsGroup = z.infer<typeof SubmissionsSettingsGroupSchema>;
-
-/** A whole number from `min` to `max`, with messages that name the unit and the range. */
-function wholeNumber(unit: string, min: number, max: number) {
-  const range = `Use a number from ${min.toLocaleString('en-GB')} to ${max.toLocaleString('en-GB')}.`;
-  return z
-    .number({ message: `Enter a number of ${unit}.` })
-    .int(`Enter a whole number of ${unit}.`)
-    .min(min, range)
-    .max(max, range);
-}
 
 export const SubmissionsFormSchema = z.object({
   isOpen: z.boolean(),

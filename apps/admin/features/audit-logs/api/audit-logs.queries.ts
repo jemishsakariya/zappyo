@@ -32,3 +32,26 @@ export function useAuditLog(auditLogId: string | null): UseQueryResult<AuditLogE
     staleTime: Infinity,
   });
 }
+
+/** What the newest entry of a kind is looked up by: an action on one entity. */
+export type LatestEntryFilter = Pick<ListAuditLogsQuery, 'action' | 'entityType' | 'entityId'>;
+
+/**
+ * The newest entry for an action on one entity ("who changed the feature flags last"), or `null` when
+ * there is none. `enabled` is false without `audit-logs.view`, so nothing is asked.
+ */
+export function useLatestAuditEntry(
+  filter: LatestEntryFilter,
+  enabled: boolean,
+): UseQueryResult<AuditLogListItem | null> {
+  const params: ListAuditLogsQuery = { page: 1, pageSize: 1, ...filter };
+  return useQuery({
+    queryKey: [...auditLogKeys.list(params), 'latest'],
+    queryFn: async ({ signal }) => {
+      const page = await listAuditLogs(params, signal);
+      return page.data[0] ?? null;
+    },
+    enabled,
+    retry: false,
+  });
+}

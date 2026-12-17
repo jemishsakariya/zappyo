@@ -24,13 +24,19 @@ import {
 } from '../lib/games-settings';
 import { withFormFieldNames } from '../lib/player-settings';
 
-/** The settings groups built so far, in the order of the sub-navigation (P7-AD-07 adds the others). */
+/** The settings sections, in the order of the sub-navigation (P7-AD-07 completes the list). */
 const SETTINGS_SECTIONS: readonly { group: SettingsGroup; label: string }[] = [
+  { group: 'general', label: 'General' },
+  { group: 'branding', label: 'Branding' },
+  { group: 'maintenance', label: 'Maintenance' },
   { group: 'games', label: 'Games' },
+  { group: 'player-defaults', label: 'Player defaults' },
+  { group: 'uploads', label: 'Game uploads' },
   { group: 'players', label: 'Players' },
   { group: 'submissions', label: 'Submissions' },
   { group: 'email', label: 'Email' },
   { group: 'contact', label: 'Contact form' },
+  { group: 'analytics', label: 'Analytics' },
 ];
 
 /** The settings sub-navigation: one link per group, the open one marked. */
@@ -71,7 +77,8 @@ const FIELD_LABELS = {
 /** The Games group's form, from the version it loaded. */
 function GamesSettingsForm({ loaded }: { loaded: GamesSettingsGroup }): JSX.Element {
   const form = useAppForm(GamesSettingsFormSchema, gamesSettingsValuesOf(loaded.values));
-  const [updatedAt, setUpdatedAt] = useState(loaded.updatedAt);
+  // The version the form started from, then each saved one: its `updatedAt` and player defaults go back.
+  const [current, setCurrent] = useState(loaded);
   const save = useSaveGamesSettings();
   const fetchLatest = useFetchLatestGamesSettings();
 
@@ -84,16 +91,16 @@ function GamesSettingsForm({ loaded }: { loaded: GamesSettingsGroup }): JSX.Elem
       fieldLabels={FIELD_LABELS}
       onSave={async (values) => {
         const saved = await save
-          .mutateAsync(gamesSettingsBody(values, updatedAt))
+          .mutateAsync(gamesSettingsBody(values, current.values, current.updatedAt))
           .catch((error: unknown) => {
             throw withFormFieldNames(error);
           });
-        setUpdatedAt(saved.updatedAt);
+        setCurrent(saved);
         return gamesSettingsValuesOf(saved.values);
       }}
       onReloadLatest={async () => {
         const latest = await fetchLatest();
-        setUpdatedAt(latest.updatedAt);
+        setCurrent(latest);
         form.reset(gamesSettingsValuesOf(latest.values));
       }}
     >

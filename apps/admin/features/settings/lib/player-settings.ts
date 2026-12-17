@@ -76,7 +76,10 @@ export function settingsBody(
  * The settings routes name a field `values.ratingMinimumVotes`; the form calls it `ratingMinimumVotes`. A
  * `400` is given back with the form's names, so its messages land on the fields.
  */
-export function withFormFieldNames(error: unknown): unknown {
+export function withFormFieldNames(
+  error: unknown,
+  renames: Readonly<Record<string, string>> = {},
+): unknown {
   if (!isApiError(error, 'VALIDATION_ERROR')) {
     return error;
   }
@@ -89,6 +92,9 @@ export function withFormFieldNames(error: unknown): unknown {
     code: error.code,
     message: error.message,
     requestId: error.requestId,
-    details: issues.data.map((issue) => ({ ...issue, path: issue.path.replace(/^values\./, '') })),
+    details: issues.data.map((issue) => {
+      const field = issue.path.replace(/^values\./, '');
+      return { ...issue, path: renames[field] ?? field };
+    }),
   });
 }

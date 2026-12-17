@@ -52,13 +52,22 @@ describe('the Games settings form', () => {
     inactiveBuildMinAgeDays: 7,
   });
 
-  it('shows the domains one per line and sends the whole group back', () => {
+  it('shows the domains one per line and sends the whole group back, player defaults as loaded', () => {
+    const playerDefaults = {
+      aspectRatio: '9:16',
+      orientation: 'PORTRAIT',
+      isFullscreenAllowed: false,
+      loadingTimeoutSeconds: 120,
+    } as const;
     expect(values.trustedExternalDomains).toBe('gamezop.com\nexample.org');
-    expect(gamesSettingsBody(GamesSettingsFormSchema.parse(values), null)).toEqual({
+    expect(
+      gamesSettingsBody(GamesSettingsFormSchema.parse(values), { playerDefaults }, null),
+    ).toEqual({
       values: {
         trustedExternalDomains: ['gamezop.com', 'example.org'],
         keptInactiveBuilds: 5,
         inactiveBuildMinAgeDays: 7,
+        playerDefaults,
       },
       updatedAt: null,
     });

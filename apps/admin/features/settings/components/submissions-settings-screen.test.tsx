@@ -30,6 +30,19 @@ const api = vi.hoisted(() => ({
   getContactSettings: vi.fn(),
   saveContactSettings: vi.fn(),
   getDeveloperTermsPage: vi.fn<() => Promise<DeveloperTermsPage | null>>(),
+  // The Phase 7 groups (P7-AD-07, P7-AD-08), unused here.
+  getGeneralSettings: vi.fn(),
+  saveGeneralSettings: vi.fn(),
+  getBrandingSettings: vi.fn(),
+  saveBrandingSettings: vi.fn(),
+  getMaintenanceSettings: vi.fn(),
+  saveMaintenanceSettings: vi.fn(),
+  getUploadsSettings: vi.fn(),
+  saveUploadsSettings: vi.fn(),
+  getAnalyticsSettings: vi.fn(),
+  saveAnalyticsSettings: vi.fn(),
+  getFeaturesSettings: vi.fn(),
+  saveFeaturesSettings: vi.fn(),
 }));
 vi.mock('../api/settings.api', () => api);
 
@@ -73,7 +86,19 @@ describe('the submissions settings screen', () => {
       within(nav)
         .getAllByRole('link')
         .map((each) => textOf(each)),
-    ).toEqual(['Games', 'Players', 'Submissions', 'Email', 'Contact form']);
+    ).toEqual([
+      'General',
+      'Branding',
+      'Maintenance',
+      'Games',
+      'Player defaults',
+      'Game uploads',
+      'Players',
+      'Submissions',
+      'Email',
+      'Contact form',
+      'Analytics',
+    ]);
     const open = within(form()).getByRole('switch', { name: 'Developers can send games' });
     expect(attributeOf(open, 'aria-checked')).toBe('true');
     expect(zipBox()).toHaveProperty('value', '500');

@@ -91,6 +91,10 @@ Notes:
 - The **Publication tab** opens with `games.view` and shows the checklist to every viewer. Its actions show
   only with their permission: Send for review with `games.edit`, every other status change and the
   disable switch with `games.publish`; with neither, the tab says so (P2-AD-21).
+- The **Maintenance mode** chip (P7-AD-07) reads the public `GET /v1/settings` (`maintenance.isEnabled`), so
+  every signed-in admin sees it while the website is in maintenance; it links to the setting only with
+  `settings.manage`. The Feature flags screen names who changed the flags last only with `audit-logs.view`
+  too (P7-AD-08).
 - The **ads status** (`GET /v1/admin/ads/status`: ads off and test mode) is read by every signed-in admin, so
   the top-bar chips **Ads off** and **Test mode** show for every role; a chip links to its screen only for an
   admin who may open it (P5-AD-01).

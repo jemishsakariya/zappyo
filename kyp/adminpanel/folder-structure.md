@@ -125,7 +125,13 @@ apps/admin/
 │   │                               lib/player-settings.ts), one form per group; Submissions, Email
 │   │                               (with the test send) and Contact form (P6-AD-10: lib/submission-,
 │   │                               email- and contact-settings.ts, inquiry-types-editor.tsx), all on
-│   │                               settings-group-body.tsx (loading, error, stale update, field errors)
+│   │                               settings-group-body.tsx (loading, error, stale update, field errors);
+│   │                               P7-AD-07: General (with the "Set on other screens" links), Branding
+│   │                               (media ids), Maintenance (typed confirmation, maintenance-chip.tsx
+│   │                               for the top bar from GET /v1/settings, api/public-settings.*), Game
+│   │                               uploads, Player defaults (games.playerDefaults) and Analytics, each
+│   │                               lib/<group>-settings.ts, settings-page.tsx and settings-form.ts;
+│   │                               P7-AD-08: feature-flags-screen.tsx and lib/feature-flags.ts
 │   ├── jobs/
 │   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
