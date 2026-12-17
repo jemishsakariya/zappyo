@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { csrfToken } from './support/categories';
 import { expect, test } from './support/fixtures';
+import { GALLERY_IS_REACHABLE } from './support/gallery';
 import {
   ADS_MANAGERS,
   ADS_VIEWERS,
@@ -414,7 +415,12 @@ test('a signed-out browser is sent to sign-in from every panel route, and the AP
   // on a busy CI runner.
   test.slow();
   const someId = UNKNOWN_ID;
-  for (const row of PANEL_ROUTES) {
+  // Behind the production proxy the development-only gallery is the proxy's 404, which
+  // `security-headers.spec.ts` checks (decision 0036).
+  const panelRoutes = PANEL_ROUTES.filter(
+    (row) => GALLERY_IS_REACHABLE || row.developmentOnly !== true,
+  );
+  for (const row of panelRoutes) {
     const route = withSeeded(row.route.replace(':me', someId).replace(':role', someId));
     await page.goto(route);
     // The dashboard is where sign-in goes anyway, so it needs no `next`.

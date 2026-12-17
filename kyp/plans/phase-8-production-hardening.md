@@ -665,8 +665,10 @@ Write each one into its step, or in a decision record where it is a real choice.
     the release stack. The read-only smoke set (`tests/e2e/smoke/`, `pnpm test:smoke` with `SMOKE_BASE_URL`)
     reads the API, the closed internal and health routes, the sitemap and `robots.txt`, the homepage, a
     category, the search and a game page's player; `deploy.yml` runs it after each staging deploy. The full
-    accessibility check is the website's P8-FE-04 (its manual review is Blocked there). Not ticked: the
-    nightly jobs have not run in CI yet, and the smoke set waits for staging (Blocked rows).
+    accessibility check is the website's P8-FE-04 (its manual review is Blocked there). The nightly
+    "scenarios on the release images" job passed on every browser and phone project on 2026-12-17 (run
+    50110265363, commit `1157940`, after the fixes in this plan's change log). Not ticked: the admin panel's
+    release-image jobs (P8-AD-10) are not green yet, and the smoke set waits for staging (Blocked rows).
   - **Tests (passed, 2026-12-17):** `scripts/src/release-stack/plan.test.ts` (11: the override's test
     settings and the production file's refusals, ports on `127.0.0.1` only, `deploy.sh` never using the
     override, the tests' settings); `docker compose -f docker-compose.prod.yml -f
@@ -805,3 +807,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | CI run 50097372650 on the proxy fix: the new outside check got Garage's `400` for the made-up signature, not `403`; it now accepts either and checks that the answer is Garage's S3 error, not the proxy's page. The scenario job stopped at its 25-minute limit with 3 tests not run (earlier green runs took 20 and 24 minutes): the limit is now 32 minutes and the job's 50. The role matrix's signed-out test (about 300 requests) is marked slow after it ran past 30 seconds on Firefox. |
 | 2026-12-17 | P8-PL-11: the third nightly run (50097391870, on the proxy fix) ran the scenarios on the release images with uploads working: 310 passed, 5 failed, all one test. Scenario 1's check that the API refuses a session without the permission asked the API at its own `127.0.0.1` door, where the browser does not send the admin's host-only, `Secure` cookie, so it got `401`, not `403`. It now asks through the admin origin's `/api` path, as the panel does. The 26 tests that did not run were the site-wide project, which waits for the browser projects. |
 | 2026-12-17 | P8-AD-10 and P8-PL-11: the admin suite's first nightly run on the release images found a production bug: the upload host let only `PUT` and `OPTIONS` through, so a reviewer's signed download of a submission file was refused with `405`. It now passes a `GET` or `HEAD` that carries a signature (Garage checks it), with `sandbox` and `no-store` added. The admin's gallery stays shut on the release stack, since the proxy refuses `/internal/*`, and its tests skip themselves there ([decision 0036](../decisions/0036-release-stack-gallery-and-signed-downloads.md), replacing 0035 point 1). |
+| 2026-12-17 | P8-PL-11: the nightly run 50110265363 (commit `1157940`) passed the scenarios on the release images on every project, and every nightly job against servers started from source. The admin panel's release-image jobs each had one failure left: the signed-out role-matrix test visited the development-only gallery, which the proxy answers with its own 404 there; it now leaves the gallery out where the gallery cannot be reached (decision 0036). |
