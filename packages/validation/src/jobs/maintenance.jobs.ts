@@ -5,7 +5,10 @@ import { defineJobSpec } from './job-spec.js';
 
 const MINUTE_MS = 60_000;
 
-/** Deletes sessions and sign-in tokens that ended or expired more than 30 days ago. Daily, 03:00 UTC. */
+/**
+ * Deletes the admin and player sessions that ended or expired, and the admin, player and developer tokens
+ * that were used or expired, more than 30 days ago. Daily, 03:00 UTC.
+ */
 export const CLEANUP_EXPIRED_SESSIONS = defineJobSpec({
   name: 'cleanup-expired-sessions',
   queue: 'maintenance',
@@ -108,3 +111,8 @@ export const MEASURE_STORAGE_USAGE = maintenanceJob('measure-storage-usage', 30)
  * Daily.
  */
 export const PURGE_SOFT_DELETED = maintenanceJob('purge-soft-deleted', 15);
+/**
+ * Deletes the contact messages and game reports that were received and closed (`RESOLVED` or `DISMISSED`)
+ * more than `INBOX_RETENTION_DAYS` ago, with their history; open items are kept (P7-BE-12). Daily.
+ */
+export const PURGE_OLD_INBOX_ITEMS = maintenanceJob('purge-old-inbox-items', 15);

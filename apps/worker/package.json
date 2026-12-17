@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
+    "run-job": "tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/run-job.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

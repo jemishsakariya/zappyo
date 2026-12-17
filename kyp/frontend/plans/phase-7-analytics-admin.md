@@ -258,7 +258,7 @@ settles them.
 
 ### Real data on the site
 
-- [ ] **P7-FE-07 — Lists and badges from real calculations**
+- [x] **P7-FE-07 — Lists and badges from real calculations**
   - **Do:** Point "Trending now", "Most played", "Popular right now", `/popular-games` and
     `/trending-games` at the calculated lists. Show the play count and rating exactly as the API returns
     them (hidden when absent). Take the NEW / HOT / TOP badge from the API. Remove any interim ordering
@@ -287,6 +287,25 @@ settles them.
   - **Tests (passed, 2026-12-17):** unit `ranking-rules.test.ts`, `game-surfaces.test.tsx` (one badge per
     card: HOT, TOP, NEW). **Still open:** the Playwright check that the most-played order follows seeded
     statistics needs the backend's calculations (P7-BE-06); the step is ticked with it.
+  - **Built (2026-12-17): the seeded-statistics browser test; the step is done.**
+    `apps/web/tests/site-wide/rankings.spec.ts` with `tests/support/rankings-state.ts`: six games of the
+    test's own get daily summary rows and all-time play counts, the badge counts are set to 2 (`HOT`) and
+    3 (`TOP`), and the worker's real `compute-trending` runs once (`pnpm --filter @zappyo/worker run-job`,
+    [BE-0034](../../backend/decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md));
+    the API's and website's caches are refreshed as the refresh route and the worker's revalidation would.
+    It runs in "Site-wide Chromium" because the job scores every public game and the test replaces the
+    homepage; every game's scores and badges, the homepage and the `analytics` settings are put back. The
+    test found that the homepage's `CATEGORY` section still used the Phase 3 manual order; fixed in the API
+    (P7-BE-06 note). The website code needed no change.
+  - **Tests (passed, 2026-12-17):** Playwright `site-wide/rankings.spec.ts` in "Site-wide Chromium" (Desktop
+    Chromium's device; `--project="Site-wide Chromium" --no-deps`): `/popular-games` follows the
+    popularity scores with `TOP`, `NEW` (a new game with `TOP`) and `HOT` (a game in both tops) and no badge
+    for the rest; `/trending-games` puts the two trending games first with `HOT`; the homepage's trending
+    tiles, "Most played" (order and "9.4M plays") and a category section follow the same orders and badges;
+    a Pixel 7 context (Phone Chromium's device) shows the same order and badges. A check run around it
+    confirmed a game's scores outside the test are put back, and no test game, statistic, homepage section
+    or setting is left. The file does not run in the "Phone Chromium" project itself (that project skips
+    `tests/site-wide/`), so its phone check is the Pixel 7 context.
 
 ## Testing summary
 
@@ -330,3 +349,4 @@ settles them.
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. P7-FE-05 (web vitals) dropped by the owner's answer. Status In progress. |
 | 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-FE-01 about the batch body and `entry`. The badge enum is in precedence order (`HOT`, `NEW`, `TOP`). |
 | 2026-12-17 | P7-FE-01 to P7-FE-04 and P7-FE-06 built and ticked ([FE-0031](../decisions/FE-0031-analytics-client-page-markers-and-public-ids.md)); the public game and category resources gained `id`; the player's `ready` carries its signal; `403 FEATURE_DISABLED` handled on votes and reports. P7-FE-07 checked (nothing to change) with a ranking-rules unit test; its seeded-order Playwright check waits for P7-BE-06. Plan change on P7-FE-03: timeout and unsupported unit-tested, leaving tested with the page's own `pagehide`. |
+| 2026-12-17 | P7-FE-07 ticked: the seeded-statistics browser test (`site-wide/rankings.spec.ts`) runs the worker's `compute-trending` through `run-job` (BE-0034) and checks the list pages, the homepage sections and the badges; it found the homepage category section's old order, fixed in the API. Every step of this plan is ticked; the plan stays In progress until CI runs the new test. |

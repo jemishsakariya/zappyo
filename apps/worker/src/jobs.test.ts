@@ -17,6 +17,7 @@ import {
   MEASURE_STORAGE_USAGE,
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
+  PURGE_OLD_INBOX_ITEMS,
   PURGE_SOFT_DELETED,
   PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
@@ -25,7 +26,7 @@ import {
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
-import { JOBS, SCHEDULES } from './jobs.js';
+import { JOBS, repeatableJobNamed, SCHEDULES } from './jobs.js';
 
 describe('job registry', () => {
   it('has a job for every schedule', () => {
@@ -105,5 +106,15 @@ describe('job registry', () => {
       SCHEDULES.find((schedule) => schedule.spec === spec)?.pattern;
     expect(patternOf(PURGE_SOFT_DELETED)).toBe('45 3 * * *');
     expect(patternOf(MEASURE_STORAGE_USAGE)).toBe('15 4 * * *');
+    expect(patternOf(PURGE_OLD_INBOX_ITEMS)).toBe('45 4 * * *');
+  });
+
+  it('lets run-job start only a repeatable job, by its name', () => {
+    expect(repeatableJobNamed('compute-trending')?.spec).toBe(COMPUTE_TRENDING);
+    expect(repeatableJobNamed('purge-old-inbox-items')?.spec).toBe(PURGE_OLD_INBOX_ITEMS);
+    // A job with a payload of its own is only ever queued.
+    expect(repeatableJobNamed(SCAN_SUBMISSION_FILE.name)).toBeNull();
+    expect(repeatableJobNamed('no-such-job')).toBeNull();
+    expect(repeatableJobNamed('')).toBeNull();
   });
 });

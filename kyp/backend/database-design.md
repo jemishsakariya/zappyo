@@ -424,8 +424,8 @@ Most periods are settings, with these defaults; the few kept in code are named (
 |---|---|---|
 | Raw `analytics.analytics_events` | `analytics.rawEventRetentionDays` (90 days) | `purge-old-analytics-events` (daily 04:30 UTC) drops the day partitions older than that whole, but never a day whose rollup is not final (it logs a warning and keeps it); it also makes the partitions of the next 7 days |
 | Daily statistics tables | Kept | — |
-| Expired or revoked sessions | 30 days after expiry | Delete |
-| Used or expired tokens | 7 days after expiry | Delete |
+| Expired or revoked sessions (admin and player) | 30 days after expiry or revocation (in code, BE-0031) | Delete (`cleanup-expired-sessions`, daily 03:00 UTC); an open session is never touched |
+| Used or expired tokens (admin sign-in, player and submission tokens) | 30 days after use or expiry (in code; one period with the sessions, [BE-0034](./decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)) | Delete (`cleanup-expired-sessions`); a token that still works is never touched |
 | Open upload sessions that were never completed | `uploads.sessionLifetimeHours` (24 hours) | Abort the multipart upload, delete files, mark `EXPIRED` (`cleanup-upload-sessions`, hourly). A completed submission upload without a build is left for the submission's own expiry and retention (P6-BE-05) |
 | Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
 | Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
@@ -435,7 +435,7 @@ Most periods are settings, with these defaults; the few kept in code are named (
 | Rejected submissions and their files | `submissions.rejectedRetentionDays` (90 days) after the `REJECTED` history row | Delete the files (quarantine uploads, `submissions/{id}/` in quarantine and games) and the upload session rows; keep the submission, file rows, reviews and history as the minimal record (`purge-submission-files`, daily, P6-BE-16). Converted submissions are never touched: the converted game's first build keeps `game_builds.upload_session_id` pointing at the submission's upload session (no `ON DELETE` action), so any future deletion of a converted submission must clear that link first |
 | Submissions not verified and finished in time | `submissions.unverifiedExpiryHours` (72 hours); after a change request, `submissions.changesRequestedExpiryDays` (30 days) | Mark `EXPIRED` with a history row and delete the files at once (`expire-submissions`, hourly); `purge-submission-files` deletes anything an expired submission still has (decision 0028 section 1, P6-BE-04) |
 | Submission status history, reviews and inbox events | With their submission, message or report | Deleted by `ON DELETE CASCADE`; never updated (trigger) |
-| Contact messages and game reports | 2 years | Delete |
+| Contact messages and game reports | `INBOX_RETENTION_DAYS` (2 years, in code) after they were received and closed | Delete a `RESOLVED` or `DISMISSED` item received and closed (`resolved_at`, or its last change) more than 2 years ago, with its history (`purge-old-inbox-items`, daily 04:45 UTC, [BE-0034](./decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)). An open item (`NEW`, `IN_PROGRESS`) is never deleted |
 | Audit logs | Kept (at least 2 years) | — (append-only: the trigger refuses updates; deletes stay possible) |
 
 ## 15. Seed data

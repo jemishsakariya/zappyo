@@ -349,13 +349,14 @@ export function createHomepageRepository(): HomepageRepository {
         return result;
       }
       // One query for every category section: number each category's public games in the Popular order
-      // (BE-0013) and keep the first `limit` of each.
+      // (`PUBLIC_GAME_ORDERS.popular`: the popularity score, then the manual order; BE-0013, P7-BE-06) and
+      // keep the first `limit` of each.
       const rows = await client.$queryRaw<{ category_id: string; game_id: string }[]>(sql`
         SELECT category_id, game_id FROM (
           SELECT gc.category_id, g.id AS game_id,
             row_number() OVER (
               PARTITION BY gc.category_id
-              ORDER BY g.sort_order ASC, g.published_at DESC, g.id DESC
+              ORDER BY g.popularity_score DESC, g.sort_order ASC, g.published_at DESC, g.id DESC
             ) AS position
           FROM game_categories gc
           JOIN games g ON g.id = gc.game_id

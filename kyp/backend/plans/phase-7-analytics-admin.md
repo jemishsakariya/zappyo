@@ -287,6 +287,11 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     manual order breaking ties, with the badges) and `reports.routes.integration.test.ts` (the internal
     route needs the secret; it clears the cached lists and refreshes the website). One visitor reloading:
     the rollup test (unique visitors).
+  - **Fixed (2026-12-17, found by P7-FE-07's browser test):** the homepage's `CATEGORY` section still
+    numbered a category's games in the Phase 3 manual order; it now puts `popularity_score` first, as the
+    Popular order does (`homepage.repository.ts`, `categoryGameIds`). Tests (passed, 2026-12-17): API
+    `homepage.integration.test.ts` ("lists a category section in the Popular order", which fails without
+    the fix) and the website's `site-wide/rankings.spec.ts`.
 
 ### Reports and dashboard
 
@@ -553,7 +558,7 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `favorites` and `gameReports` off); worker `settings.integration.test.ts` (flags default on, a saved flag,
     an unknown flag refused).
 
-- [ ] **P7-BE-12 — Retention jobs**
+- [x] **P7-BE-12 — Retention jobs**
   - **Do:** `purge-old-analytics-events` (drop partitions past retention, never before that date's rollup is
     final), `purge-soft-deleted` (hard delete binned rows and their files after retention). Periods from
     settings. A binned game is deleted through the games service's `deleteForever` (P2-BE-29), which queues
@@ -598,6 +603,20 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     day not final and keeps it. Tests (passed, 2026-12-17): worker `analytics.integration.test.ts`
     ("purge-old-analytics-events": the 8 days ahead created, the old final day dropped with its events, the
     old day not final kept with a warning, a second run creates and drops nothing).
+  - **Built (2026-12-17): the rest of the retention table; the step is done.** Every row of database-design.md
+    section 14 now has a job or a "kept" rule ([BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)):
+    `apps/worker/src/maintenance/purge-old-inbox-items.job.ts` (daily 04:45 UTC, a plain delete in the
+    worker) deletes contact messages and game reports that are `RESOLVED` or `DISMISSED` and were received
+    and closed more than `INBOX_RETENTION_DAYS` (730, `@zappyo/validation`) ago, with their history; open
+    items are never deleted. `cleanup-expired-sessions` also deletes player sessions and player and
+    submission tokens 30 days after they ended, as it did for the admin ones; the table's token row said
+    7 days and now says 30, the period the job always used (BE-0031, BE-0034). Tests (passed, 2026-12-17):
+    worker `purge-old-inbox-items.integration.test.ts` (only the closed items received and closed over two
+    years ago go, with their history; open, recently closed and younger items and the reported game stay;
+    a second run deletes nothing), `cleanup-expired-sessions.integration.test.ts` (the admin case as
+    before, and ended player sessions and used or expired player and developer tokens deleted, open ones and
+    the 180-day status link kept, the player and submission kept, a second run deletes nothing) and
+    `jobs.test.ts` (the 04:45 schedule).
 
 ## Testing summary
 
@@ -642,3 +661,6 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-17 | Administration built: P7-BE-09 (audit-log reads, append-only trigger), P7-BE-10 (player defaults read everywhere, one worker settings reader, the `games` save refreshes `games`) and P7-BE-11 (feature flags on the rating, favorite and report routes) ticked; P7-BE-08 system routes and `measure-storage-usage`, and P7-BE-12 `purge-soft-deleted`, built with notes, not ticked. [BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md). |
 | 2026-12-17 | Analytics pipeline built: P7-BE-01 (raw events partitioned by day in the `analytics` schema; "by month" corrected), P7-BE-02, P7-BE-03 (`ANALYTICS_TEST_TRAFFIC`), P7-BE-04, P7-BE-05 (hourly rollup and the nightly final run), P7-BE-06 (stored scores, `HOT`/`TOP`, the internal refresh route) and P7-BE-07 ticked; P7-BE-12 `purge-old-analytics-events` built, the step still open. [BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md). |
 | 2026-12-17 | P7-BE-08 ticked: the dashboard's six Phase 7 parts are filled from the readers of their detail screens, with a date range, and a part that cannot be read is `null` and named in `unavailable` ([BE-0033](../decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)). |
+| 2026-12-17 | P7-BE-12 ticked: `purge-old-inbox-items` (closed contact messages and game reports after 2 years) and `cleanup-expired-sessions` for player sessions and player and submission tokens; the retention table's token period corrected to the 30 days the job uses. `run-job` runs one repeatable job by hand (used by the website's rankings test). [BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md). |
+| 2026-12-17 | P7-BE-06 fix: the homepage `CATEGORY` section follows the popularity score (it still used the Phase 3 manual order), found by the website's rankings browser test (P7-FE-07). |
+| 2026-12-17 | Merge note: two agents both took BE-0033; the dashboard record keeps BE-0033 and the retention record became [BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md). |

@@ -13,6 +13,7 @@ import {
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
   PURGE_OLD_ANALYTICS_EVENTS,
+  PURGE_OLD_INBOX_ITEMS,
   PURGE_SOFT_DELETED,
   PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
@@ -46,6 +47,7 @@ import { expireSubmissionsJob } from './maintenance/expire-submissions.job.js';
 import { measureStorageUsageJob } from './maintenance/measure-storage-usage.job.js';
 import { publishScheduledContentJob } from './maintenance/publish-scheduled-content.job.js';
 import { purgeInactiveBuildsJob } from './maintenance/purge-inactive-builds.job.js';
+import { purgeOldInboxItemsJob } from './maintenance/purge-old-inbox-items.job.js';
 import { purgeSoftDeletedJob } from './maintenance/purge-soft-deleted.job.js';
 import { purgeSubmissionFilesJob } from './maintenance/purge-submission-files.job.js';
 import { requeueStuckBuildsJob } from './maintenance/requeue-stuck-builds.job.js';
@@ -79,6 +81,7 @@ export const JOBS: readonly JobDefinition[] = [
   requeueStuckSubmissionScansJob,
   measureStorageUsageJob,
   purgeSoftDeletedJob,
+  purgeOldInboxItemsJob,
   flushEventBufferJob,
   rollupDailyStatisticsJob,
   finaliseDailyStatisticsJob,
@@ -100,6 +103,7 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: REQUEUE_STUCK_SUBMISSION_SCANS, pattern: '*/5 * * * *' },
   { spec: PURGE_SOFT_DELETED, pattern: '45 3 * * *' },
   { spec: MEASURE_STORAGE_USAGE, pattern: '15 4 * * *' },
+  { spec: PURGE_OLD_INBOX_ITEMS, pattern: '45 4 * * *' },
   // Analytics (P7-BE-04 to P7-BE-06, P7-BE-12): one queue, one job at a time.
   { spec: FLUSH_EVENT_BUFFER, pattern: '* * * * *' },
   { spec: ROLLUP_DAILY_STATISTICS, pattern: '5 * * * *' },
@@ -107,3 +111,14 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: COMPUTE_TRENDING, pattern: '10,40 * * * *' },
   { spec: PURGE_OLD_ANALYTICS_EVENTS, pattern: '30 4 * * *' },
 ];
+
+/**
+ * The repeatable job of this name, or `null`: the only jobs `run-job.ts` starts by hand. Their payload is
+ * empty, and each is safe to run late, twice, or beside the scheduled run (section 5 of jobs-and-worker.md).
+ */
+export function repeatableJobNamed(name: string): JobDefinition | null {
+  if (!SCHEDULES.some((schedule) => schedule.spec.name === name)) {
+    return null;
+  }
+  return JOBS.find((job) => job.spec.name === name) ?? null;
+}

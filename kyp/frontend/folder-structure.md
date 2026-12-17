@@ -262,7 +262,8 @@ apps/web/
 │   │                             submissions-closed.spec.ts (the developer blocks and footer links, P6-FE-06)
 │   │                             and submit-game.spec.ts (the form, uploads, limits, resume, P6-FE-01 to 04),
 │   │                             analytics-settings.spec.ts (collecting off, Google Analytics and consent,
-│   │                             feature switches, P7-FE-01, 04, 06)
+│   │                             feature switches, P7-FE-01, 04, 06), rankings.spec.ts (seeded statistics,
+│   │                             the worker's compute-trending, list orders and badges, P7-FE-07)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
@@ -275,6 +276,8 @@ apps/web/
 │                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back;
 │                                 analytics-state.ts answers the analytics route and keeps each batch,
 │                                 and sets and puts back the analytics and features settings;
+│                                 rankings-state.ts seeds daily statistics and play counts, runs the
+│                                 worker's compute-trending (`pnpm run-job`) and puts every score back;
 │                                 bot-check-fake.ts fakes Turnstile with page.route (pass, fail, unreachable)
 │                                 and stops anything else bound for Cloudflare; submissions-state.ts opens
 │                                 and closes developer submissions, sets their limits and puts them back;
