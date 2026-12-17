@@ -154,8 +154,8 @@ test('without games.edit the editor shows the game read only and says why', asyn
         'You can look at this game but not change it: that needs the Edit games permission.',
       ),
     ).toBeVisible();
-    // Every tab, the Advertising tab (P5-AD-07) included.
-    await expect(tabBar(page).getByRole('link')).toHaveCount(8);
+    // Every tab, the Advertising (P5-AD-07) and Analytics (P7-AD-05, analytics.view) tabs included.
+    await expect(tabBar(page).getByRole('link')).toHaveCount(9);
     await expectNoAxeViolations(page);
   } finally {
     // The super admin bins it after the test, even when the test fails.
