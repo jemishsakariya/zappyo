@@ -46,6 +46,16 @@ upstream garage_s3 {
 # The game-origin cache and the maps that read game and preview requests (shared with the local proxy).
 include /etc/nginx/conf.d/game-maps.inc;
 
+# What the upload host lets through to Garage: a PUT (a signed upload part or file) or its CORS preflight,
+# and a GET or HEAD only when the address carries a signature (a reviewer's five-minute download of a clean
+# submission file, P6-BE). Garage checks every signature and refuses a read signed for an upload; anything
+# else gets 405 here.
+map "$request_method:$args" $upload_host_allows {
+  "~^(PUT|OPTIONS):" 1;
+  "~^(GET|HEAD):(.*&)?X-Amz-Signature=[0-9a-f]{64}(&|$)" 1;
+  default 0;
+}
+
 # Plain HTTP: known hosts go to HTTPS (Cloudflare normally does this before a request reaches us).
 map $host $zappyo_known_host {
   "${ZAPPYO_DOMAIN}" 1;
@@ -153,7 +163,8 @@ server {
 }
 
 # The upload host: browsers PUT the parts of a signed multipart upload (and single signed files) to the
-# quarantine bucket, and nothing else. Garage checks every signature; its CORS rule for the bucket allows
+# quarantine bucket, and a reviewer's browser GETs a clean submission file through a signed download link
+# (an attachment); nothing else. Garage checks every signature; its CORS rule for the bucket allows
 # only the website and admin origins (written by the migrate image). The URL holds the signature, so it
 # stays out of the log (only the path is logged) and nothing here is cached.
 server {
@@ -161,7 +172,9 @@ server {
   server_name uploads.${ZAPPYO_DOMAIN};
   include /etc/nginx/snippets/hsts.conf;
   add_header X-Content-Type-Options "nosniff" always;
-  add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+  # A downloaded file can run nothing, even if a browser shows it in place of saving it.
+  add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; sandbox" always;
+  add_header Cache-Control "private, no-store" always;
 
   include /etc/nginx/snippets/refused-paths.conf;
 
@@ -172,7 +185,7 @@ server {
 
   # A part is at most 64 MiB (MULTIPART_MAX_PART_SIZE_BYTES), under Cloudflare's 100 MB request limit.
   location /${STORAGE_BUCKET_QUARANTINE}/ {
-    if ($request_method !~ ^(PUT|OPTIONS)$) {
+    if ($upload_host_allows = 0) {
       return 405;
     }
     if ($unsafe_path) {

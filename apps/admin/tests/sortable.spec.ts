@@ -8,6 +8,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
 import { waitForHydration } from './support/hydration';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
+
+test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
 
 const list = (page: Page) => page.getByRole('list', { name: 'Homepage sections' });
 const tree = (page: Page) => page.getByRole('list', { name: 'Categories' });

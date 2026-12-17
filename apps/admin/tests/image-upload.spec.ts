@@ -15,6 +15,9 @@ import { AxeBuilder } from './support/axe';
 import { watchForViolations } from './support/csp-watch';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
 import { requiredEnv } from './support/test-env';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
+
+test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
 
 /** Uploading, processing by the worker and the first image load can take a while on a busy machine. */
 const PROCESSED_TIMEOUT_MS = 45_000;

@@ -17,6 +17,9 @@ import { typeInEditor } from './support/rich-text-typing';
 import { watchForViolations } from './support/csp-watch';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil } from './support/hydration';
 import { openLibrary, uniqueName, uploadInLibrary } from './support/media-library';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
+
+test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
 
 test.beforeEach(async ({ context }) => {
   await signInThroughApi(context, await createTestAdmin());

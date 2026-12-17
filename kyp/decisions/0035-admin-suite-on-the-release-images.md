@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; point 1 replaced by [0036](./0036-release-stack-gallery-and-signed-downloads.md) |
 | **Date** | 2026-12-17 |
 | **Phase** | 8 (P8-AD-10) |
 | **Related** | [0031](./0031-phase-8-production-rules.md) section 3, [0034](./0034-scenarios-on-the-release-images.md), [adminpanel/testing.md](../adminpanel/testing.md) section 8, [testing.md](../testing.md) sections 6 and 8 |

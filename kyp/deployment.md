@@ -144,7 +144,7 @@ images no longer carry npm, and `.trivyignore` lists nothing.
 The proxy does five jobs:
 
 1. **Routes by host:** main site → `web`; admin host → `admin`; `/api/*` on either → `api`; assets host and
-   game hosts → Garage. An upload host passes signed multipart uploads from browsers to Garage's S3 API
+   game hosts → Garage. An upload host passes signed multipart uploads from browsers, and a reviewer's signed download of a clean submission file, to Garage's S3 API
    ([AD-0005](./adminpanel/decisions/AD-0005-uploads-go-from-browser-to-storage.md); its address is
    `STORAGE_PUBLIC_ENDPOINT`, `https://uploads.zappyo.games`); the quarantine bucket's CORS rule allows only
    the admin and main site origins.
@@ -195,7 +195,7 @@ production configuration from it.
 | `zappyo.games` | `web:3000`; `/api/*` → `api:4000` without the `/api` prefix | `www.` redirects here (308) |
 | `admin.zappyo.games` | `admin:3001`; `/api/*` → `api:4000` | |
 | `assets.zappyo.games` | Garage's web endpoint, media bucket, `/media/<key>` only | Never an `original.*` file; `Content-Security-Policy: default-src 'none'; …; sandbox` so a file opened alone runs nothing |
-| `uploads.zappyo.games` | Garage's S3 API, quarantine bucket, `PUT` and `OPTIONS` only | Garage checks the signature (the Host header is passed unchanged) and its CORS rule; parts up to 65 MB; nothing can be read or listed |
+| `uploads.zappyo.games` | Garage's S3 API, quarantine bucket, `PUT` and `OPTIONS`, and `GET`/`HEAD` only with a signature ([decision 0036](./decisions/0036-release-stack-gallery-and-signed-downloads.md)) | Garage checks the signature (the Host header is passed unchanged) and its CORS rule; parts up to 65 MB; nothing is read without a signed link, nothing can be listed, nothing is cached |
 | `{key}.play.zappyo.games`, `preview-{key}.play.zappyo.games` | Garage's web endpoint, games bucket | The local rules, from the shared include templates (`infrastructure/proxy/templates/game-host.inc.template`, `preview-host.inc.template`, `game-maps.inc.template`, `media-locations.inc.template`) |
 
 - **TLS.** Port 8443 (published as 443) serves every host with the Cloudflare origin certificate in

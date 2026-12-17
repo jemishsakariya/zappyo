@@ -282,9 +282,10 @@ from `dist/`; with no server to start, nothing builds those, so they are built f
 --filter=@zappyo/e2e^... --filter=@zappyo/web^... --filter=@zappyo/admin^...`). The nightly job does all
 three; on a computer, follow what `pnpm release-stack up` prints.
 `E2E_GLOBAL_TIMEOUT_MINUTES` raises the CI time limit for the longer run.
-The admin panel's own suite runs on the same stack every night, one job per browser engine, with the
-admin's building-blocks gallery open (`apps/admin/playwright.config.ts` reads the same switch; [decisions/0035](./decisions/0035-admin-suite-on-the-release-images.md),
-P8-AD-10). Both jobs share the composite action `.github/actions/release-stack`.
+The admin panel's own suite runs on the same stack every night, one job per browser engine
+(`apps/admin/playwright.config.ts` reads the same switch; [decisions/0035](./decisions/0035-admin-suite-on-the-release-images.md),
+P8-AD-10). The proxy refuses `/internal/*` there, so the tests that open the building-blocks gallery skip
+themselves ([decision 0036](./decisions/0036-release-stack-gallery-and-signed-downloads.md)). Both jobs share the composite action `.github/actions/release-stack`.
 The **read-only smoke set** (`tests/e2e/smoke/`, `tests/e2e/smoke.config.ts`, `pnpm test:smoke` with
 `SMOKE_BASE_URL`) checks a running site without changing anything: the API answers and its internal and
 health routes are closed at the proxy, the sitemap and `robots.txt`, the homepage lists games, a category

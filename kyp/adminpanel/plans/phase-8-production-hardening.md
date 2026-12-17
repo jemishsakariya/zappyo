@@ -376,7 +376,8 @@ team choices for the phase are in
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
   - **Built (2026-12-17), not ticked:** [decision 0035](../../decisions/0035-admin-suite-on-the-release-images.md).
     `apps/admin/playwright.config.ts` starts no server with `E2E_EXTERNAL_SERVERS=true` and stops the run
-    after `E2E_GLOBAL_TIMEOUT_MINUTES`; `compose.e2e.yml` opens the admin's gallery; the preview and keyboard
+    after `E2E_GLOBAL_TIMEOUT_MINUTES`; the gallery tests skip themselves there ([decision
+    0036](../../decisions/0036-release-stack-gallery-and-signed-downloads.md)); the preview and keyboard
     tests take the game hosts' addresses from `tests/support/game-hosts.ts`; `nightly.yml` runs the whole
     suite on the release stack in three jobs (Chromium desktop, tablet and phone; Firefox; WebKit desktop,
     tablet and phone), sharing `.github/actions/release-stack` with the scenarios job. Cloudflare in front
@@ -384,6 +385,14 @@ team choices for the phase are in
   - **Tests:** the changed specs pass against servers started from source (`game-build-preview.spec.ts`,
     `submissions.spec.ts`, `keyboard.spec.ts`: 18 passed, Desktop Chromium, 2026-12-17); the release-stack
     plan tests (11 passed). The step is ticked when the nightly jobs are green.
+  - **First nightly run (50097391870, 2026-12-17):** Chromium 365 passed and 49 failed, Firefox 311 and 43,
+    WebKit 364 and 45 (one flaky). Fixed: the gallery tests (about 40 per engine) failed because the
+    production proxy refuses `/internal/*`, so they skip themselves there and `security-headers.spec.ts`
+    checks the refusal (decision 0036); a reviewer's Download of a submission file was refused with `405` by
+    the upload host, which let only uploads through: a production bug, fixed in the proxy (decision 0036);
+    the signed-out role-matrix test timed out at 30 s (given `test.slow()` earlier the same day). Run again
+    locally: `security-headers`, `media`, `form` and `security-review` (24 passed, 1 skipped, Desktop
+    Chromium).
 
 ## Testing summary
 
@@ -435,3 +444,4 @@ team choices for the phase are in
 | 2026-12-17 | Fixed a gap the docs pass found against [decision 0025](../../decisions/0025-phase-4-seo-and-content-rules.md) point 3: an SEO Manager now opens a blog post editor read only, with only the SEO card to change (no Revisions, Delete or Publishing; the author, category and tag lists are not asked for), and the API lets `seo.manage` read one post. Tests: `post-editor-screen.test.tsx`, the route guard test, `blogs.integration.test.ts` and the role matrix (its table now lets the SEO Manager into `/blog/posts/:post`). |
 | 2026-12-17 | Fixed a gap the docs pass found ([../security.md](../security.md) section 7): the developer screen showed the developer's website as a plain link with no scheme check. `OutsideLink` moved from the submission screen to `components/inbox/outside-link.tsx` and is used on both screens: the address as text, an **Open** button only for `http`/`https`, `rel="noopener noreferrer nofollow"`. Tests: `outside-link.test.tsx` (new), the developer and submission screen tests (72 passed). |
 | 2026-12-17 | P8-AD-10 built, not ticked: the admin suite runs against the release images every night ([decision 0035](../../decisions/0035-admin-suite-on-the-release-images.md)): the config's `E2E_EXTERNAL_SERVERS` switch, the gallery opened in `compose.e2e.yml`, the game hosts' addresses from `tests/support/game-hosts.ts`, three nightly jobs sharing `.github/actions/release-stack`. Waiting for the first nightly run. |
+| 2026-12-17 | P8-AD-10: the first nightly run on the release images failed on three causes, all fixed ([decision 0036](../../decisions/0036-release-stack-gallery-and-signed-downloads.md)): the gallery is unreachable behind the production proxy, so its tests skip themselves there; the upload host refused a reviewer's signed download (a production bug); the signed-out role-matrix test was too slow. Still not ticked: the next nightly run must be green. |

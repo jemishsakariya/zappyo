@@ -7,15 +7,19 @@ import { expect, test } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { watchForViolations } from './support/csp-watch';
+import { GALLERY_IS_REACHABLE } from './support/gallery';
 import { PANEL_ROUTES, SIGN_IN_ROUTES, withUnknownIds } from './support/panel-routes';
 
 /**
  * Screens checked, signed in as a Super Admin: every panel route of the role matrix (P8-AD-05; an id in the
  * route is one that finds nothing, which is enough for the headers and the policy), the sign-in screens and
- * an unknown URL (the 404 screen).
+ * an unknown URL (the 404 screen). The development-only gallery is left out where the production proxy
+ * refuses it (the release stack, decision 0036).
  */
 const SCREENS = [
-  ...PANEL_ROUTES.map((row) => withUnknownIds(row.route)),
+  ...PANEL_ROUTES.filter((row) => GALLERY_IS_REACHABLE || row.developmentOnly !== true).map((row) =>
+    withUnknownIds(row.route),
+  ),
   ...SIGN_IN_ROUTES,
   '/a-page-that-does-not-exist',
 ];
@@ -105,6 +109,17 @@ test('the screens run with no policy violation, including the theme script', asy
     await page.waitForLoadState('load');
   }
   expect(await violations()).toEqual([]);
+});
+
+test('the development-only gallery is refused behind the production proxy', async ({ page }) => {
+  test.skip(
+    GALLERY_IS_REACHABLE,
+    'Only the release stack runs the production proxy (decision 0036).',
+  );
+  for (const path of ['/internal/gallery', '/api/internal/health', '/internal/health']) {
+    const response = await page.request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+  }
 });
 
 test('another site cannot frame the panel', async ({ page, baseURL }) => {

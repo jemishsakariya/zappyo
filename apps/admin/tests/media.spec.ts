@@ -13,6 +13,7 @@ import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
 import { createTestCategory, deleteTestCategories } from './support/categories';
 import { watchForViolations } from './support/csp-watch';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
 import { openLibrary, uniqueName, uploadInLibrary } from './support/media-library';
 
@@ -104,6 +105,7 @@ test('an image a category uses lists the category and cannot be deleted', async 
 });
 
 test('the media field chooses a library image through the picker', async ({ page }) => {
+  test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
   await openLibrary(page);
   const name = uniqueName('picked');
   const id = await uploadInLibrary(page, name);
@@ -124,6 +126,7 @@ test('the media field chooses a library image through the picker', async ({ page
 });
 
 test('the library, the details panel and the picker pass axe in both themes', async ({ page }) => {
+  test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
   const name = uniqueName('axe');
   for (const theme of ['dark', 'light']) {
     await page.addInitScript((value) => {

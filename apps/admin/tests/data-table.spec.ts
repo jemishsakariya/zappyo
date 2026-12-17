@@ -8,6 +8,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
+
+test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
 
 const table = (page: Page) => page.getByRole('table', { name: 'Sample games' });
 

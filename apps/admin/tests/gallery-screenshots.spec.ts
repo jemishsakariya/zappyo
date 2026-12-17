@@ -9,6 +9,9 @@ import type { Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { expect, setTheme, test, THEMES } from './support/fixtures';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
+
+test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
 
 const ONLY_PROJECT = 'Desktop Chromium';
 

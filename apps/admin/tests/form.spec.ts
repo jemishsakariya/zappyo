@@ -9,6 +9,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
 import { waitForHydration } from './support/hydration';
+import { GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON } from './support/gallery';
+
+test.skip(!GALLERY_IS_REACHABLE, GALLERY_SKIP_REASON);
 
 async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() =>

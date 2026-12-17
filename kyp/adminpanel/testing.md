@@ -431,12 +431,15 @@ Every night every project above but the guide and the large catalogue also runs 
 images** (P8-AD-10, [decision 0035](../decisions/0035-admin-suite-on-the-release-images.md)): `pnpm
 release-stack up` starts the five release images in the production Compose stack behind the production
 proxy, with HTTPS on `zappyo.localhost` and the test settings of
-`infrastructure/production/check/compose.e2e.yml` (which also opens the building-blocks gallery), and
+`infrastructure/production/check/compose.e2e.yml`, and
 `apps/admin/playwright.config.ts` starts nothing when `E2E_EXTERNAL_SERVERS=true`: `E2E_ADMIN_ORIGIN`,
 `E2E_API_URL` and the usual variables point at the stack. The jobs "Browser tests (admin on the release
 images, …)" run Chromium (desktop, tablet, phone), Firefox (desktop) and WebKit (desktop, tablet, phone).
 A test that needs the game hosts' addresses takes them from `tests/support/game-hosts.ts`, never
-`games.localhost:8080` written in. On a computer: `pnpm release-stack up`, then the steps it prints, then
+`games.localhost:8080` written in. The proxy refuses `/internal/*` on every host there, so the tests that
+open the building-blocks gallery skip themselves (`tests/support/gallery.ts`, [decision
+0036](../decisions/0036-release-stack-gallery-and-signed-downloads.md)) and `security-headers.spec.ts`
+checks the refusal instead. On a computer: `pnpm release-stack up`, then the steps it prints, then
 `pnpm --filter @zappyo/admin exec playwright test` in the same shell.
 
 Firefox has no phone emulation, so it runs at desktop width only. The admin-driven scenarios of section 3 run

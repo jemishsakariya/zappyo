@@ -1,7 +1,7 @@
 /**
  * P8-BE-03: files that are not public stay out of reach from the internet. A build that is not live is
  * refused by the game-origin check, quarantine (uploads waiting for their scan) has no public address at
- * all, and the upload host takes only signed uploads.
+ * all, and the upload host takes only signed uploads and signed downloads.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -92,6 +92,19 @@ describe('quarantine', () => {
     expect([400, 403]).toContain(answer.status);
     expect(answer.body).toContain('<Error>');
     expect(answer.body).toContain('<Code>');
+  });
+
+  // A reviewer downloads a clean submission file through a five-minute signed link on the upload host
+  // (P6-BE), so a signed read reaches storage, which checks the signature; an unsigned one never does.
+  it('passes a signed download to storage, which checks its signature', async () => {
+    for (const method of ['GET', 'HEAD']) {
+      const answer = await send(target, hosts.uploads, signedPath, { method });
+
+      expect([400, 403]).toContain(answer.status);
+      if (method === 'GET') {
+        expect(answer.body).toContain('<Error>');
+      }
+    }
   });
 
   it('cannot be reached through the assets or game hosts', async () => {
