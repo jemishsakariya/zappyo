@@ -102,6 +102,7 @@ new decision record.
 | Three.js, PlayCanvas | The engines of the Three.js and PlayCanvas test samples; copied into those test builds, shipped by no Zappyo app | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) | Phase 2 |
 | Godot editor (downloaded) | Exports the Godot test sample (the official Pong demo) in tests; downloaded from the Godot release on GitHub and checked against pinned hashes, never installed in an app | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) | Phase 2 |
 | Unity WebGL sample build (downloaded) | The Unity WebGL test sample (the MIT `UnityWebGL-LoadingTest` project's published Unity 6 build); downloaded in tests from its author's site and checked against pinned hashes, never committed or shipped | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) | Phase 2 |
+| k6 (`grafana/k6:2.4.0` Docker image, development and staging only; installed 2026-12-17) | Load tests: the scripts in `tests/load/` (P8-BE-08, P8-PL-10), run with `docker run grafana/k6:2.4.0 run …`; never part of an app or image we ship | [decisions/0031](./decisions/0031-phase-8-production-rules.md) section 3, [backend/performance.md](./backend/performance.md) section 6 | Phase 8 |
 
 ## Version rules
 

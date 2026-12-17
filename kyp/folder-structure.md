@@ -15,7 +15,7 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > 2026-12-17) added `docker-compose.prod.yml`, `infrastructure/migrate`, `infrastructure/production`,
 > `infrastructure/proxy/production` and `tests/outside-access`; P8-PL-05 and P8-PL-06 added
 > `infrastructure/cloudflare`, `.github/actions/deploy` and `scripts/src/deploy` (the deploy script's tests);
-> P8-PL-07 added `infrastructure/backup` and `scripts/src/backup-check`.
+> P8-PL-07 added `infrastructure/backup` and `scripts/src/backup-check`; P8-BE-08 added `tests/load`.
 
 ## Top level
 
@@ -71,7 +71,9 @@ zappyo/
 │   │                        website, P3-AD-09), analytics-and-settings/ (a play reaching the
 │   │                        reports, the settings screens reaching the website, P7-PL-03),
 │   │                        fixtures/ (test data helpers)
-│   ├── load/                Load-test scripts (added in Phase 8)
+│   ├── load/                k6 load-test scripts (P8-BE-08, P8-PL-10): public-reads.js, analytics-events.js,
+│   │                        origin-check.js, admin.js and lib/ (settings, catalogue); plain JavaScript run
+│   │                        by k6, not a workspace ([backend/performance.md](./backend/performance.md) §6)
 │   ├── outside-access/      Checks from the internet's side against any stack (workspace
 │   │                        @zappyo/outside-access, P8-BE-03): refused paths, quarantine, security headers,
 │   │                        players; `*.outside.test.ts`, run by `pnpm prod:check` or against staging

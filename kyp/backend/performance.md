@@ -176,3 +176,77 @@ The threshold sits well above the slowest hot public read (section 4.1) and belo
 so a year-long report shows in the log and a public read only does when something is wrong. Read the log
 with `docker compose logs postgres | grep duration:` (locally the setting takes effect when the container is
 next created; [../runbooks.md](../runbooks.md) has the production steps).
+
+## 6. Load tests (k6)
+
+The scripts are in `tests/load/` and run with k6 2.4.0 from its pinned Docker image (no install; row in
+[../tech-stack.md](../tech-stack.md)). Settings are k6 `-e` options, never files: `API_URL`, `WEBSITE_SECRET`,
+`INTERNAL_SECRET`, `ADMIN_SESSION_TOKEN`, `GAME_HOST`, `WEB_ORIGIN`, `RATE` (arrivals a second) and
+`DURATION` (`tests/load/lib/settings.js`). Each script reads what it picks from in `setup()`
+(`lib/catalogue.js`) and sends at a constant arrival rate, so a slow API shows as longer times and dropped
+iterations, not as fewer requests.
+
+| Script | What one iteration is | Pass rule (threshold) |
+|---|---|---|
+| `public-reads.js` | One page render by the website's server, with `X-Website-Secret` (not rate-limited per address, BE-0025): game page 45 % (the game, related games, `/play`), homepage 15 %, category 15 % (the category and a page of its games), a game list 10 %, search 10 % (suggestions and results), tag 5 %. Popular games are picked far more often | under 1 % errors; p95 under 300 ms for each page type |
+| `analytics-events.js` | A visitor's browser sending 1 to 5 events (`POST /v1/analytics/events`), from one of 50,000 addresses in `X-Forwarded-For` and a new tab id, with a browser user agent and `Origin` | under 1 % errors; p95 under 100 ms |
+| `origin-check.js` | The proxy asking `GET /internal/game-origin-check` for a file of a popular uploaded game | under 1 % errors (every answer `204`); p95 under 50 ms |
+| `admin.js` | One admin read: the game table (orders, search, status), the dashboard, the analytics overview and games report for 30 days and the overview for a year, as the load-test admin (`--admin-session`). At most 8 a second: `global-admin` allows 600 a minute per session | under 1 % errors; p95 under 500 ms (table), 1 s (dashboard), 2 s (reports) |
+
+Run locally against an API on the large catalogue (section 2), with its own Redis database and
+`API_TRUSTED_PROXIES=127.0.0.1` so the API believes the visitors' addresses, for example:
+
+```bash
+# in apps/api: the API from its source, on the scratch database and Redis database 7
+API_TRUSTED_PROXIES=127.0.0.1 API_PORT=4610 LOG_LEVEL=warn REDIS_URL=redis://localhost:6379/7 \
+  DATABASE_URL=postgresql://…/zappyo_perf \
+  node --conditions=@zappyo/source --import tsx --env-file-if-exists=../../.env src/main.ts
+# from the repository root
+docker run --rm --network host -v "$PWD/tests/load:/load:ro" -w /load grafana/k6:2.4.0 run \
+  -e API_URL=http://127.0.0.1:4610 -e WEBSITE_SECRET=… -e RATE=50 -e DURATION=1m public-reads.js
+```
+
+On staging the same scripts run from a machine outside the server; the analytics script then needs the
+visitors' addresses to come from the proxy (or its limit raised for the run), and the origin check is asked
+of the API directly over the private network.
+
+### 6.1 Local baseline (2026-12-17)
+
+One API process (`NODE_ENV=development`, `LOG_LEVEL=warn`, run with tsx, pool of 10 connections) on the
+default large catalogue, Redis and PostgreSQL in the development containers, k6 on the same 4-CPU machine,
+which other work shared: **these are lower bounds, not the server's capacity.** One minute per step; Redis
+database 7 emptied before the first step; the 75-a-second step ran last, with CPU samples every 5 seconds.
+
+| Load | Requests a second | p95 | p99 | Errors | Result |
+|---|---|---|---|---|---|
+| Public page renders, 25 a second | 55 | 21 ms (game page 22 ms, homepage 6 ms) | 30 ms | 0 | pass |
+| Public page renders, 50 a second | 111 | 42 ms (game page 47 ms, homepage 10 ms) | 68 ms | 0 | pass |
+| Public page renders, 75 a second | 164 | 106 ms (game page 120 ms, category 96 ms, search 96 ms, list 84 ms, homepage 18 ms) | 207 ms | 0 | pass |
+| Public page renders, 100 a second | 173 (916 iterations dropped) | 4.0 s (game page 4.2 s, category 3.7 s, list 1.9 s, homepage 30 ms) | 4.5 s | 0 | **fail**: the API fell behind |
+| Public page renders, 200 a second | 184 (6,543 dropped) | 8.4 s | 8.9 s | 0 | fail |
+| Analytics batches, 100 a second | 101 | 4 ms | 8 ms | 0 | pass |
+| Analytics batches, 400 a second | 397 | 3 ms | 8 ms | 0 | pass |
+| Game-origin checks, 200 a second | 198 | 2 ms | 7 ms | 0 | pass |
+| Game-origin checks, 800 a second | 790 | 3 ms | 7 ms | 0 | pass |
+| Admin reads, 5 a second | 5 | 127 ms (table 27 ms, dashboard 29 ms, reports 144 ms) | 150 ms | 0 | pass |
+| Together: renders 50 + analytics 100 + admin 5 a second | 108 + 100 + 5 | renders 44 ms, analytics 15 ms, admin 180 ms (reports 265 ms) | renders 105 ms | 0 | pass |
+
+**The first bottleneck** is the database work of the reads Redis does not keep: game pages (the game,
+related games and `/play`), category and tag pages and filtered or later list pages (each counts its public
+games, section 4.3). At 75 renders a second PostgreSQL used 80 to 106 % of one CPU, the API process 40 to
+70 % of one and Redis under 7 %; between 75 and 100 a second the requests started to queue for the 10
+pooled connections and times grew to seconds, with no errors. The homepage, read whole from Redis, kept a
+p95 under 31 ms at every rate. Analytics ingestion (one Redis write per batch) and the origin check (cached
+10 seconds per game) are far from their limits.
+
+What it means for production: the website caches every page by tag (`revalidate`), so the API sees one
+render per page per cache period, not one per visit; 75 uncached renders a second is well above what a
+launch-sized catalogue asks for. **The next scaling steps, in order:** keep the public game count per filter
+in Redis or answer it as an estimate (section 4.3); cache the game page answer in Redis under its
+`game:{slug}` tag; run two API processes (the pool budget allows it: 10 connections each, BE-0038).
+
+**Not done locally:** the parallel upload-and-process test (several large builds processed while the
+public load runs) needs the worker, ClamAV and gigabytes of builds, more disk than this machine had free; it
+runs on staging with P8-PL-10. The staging run and the agreed traffic level are Blocked (the plans' Blocked
+items).
+

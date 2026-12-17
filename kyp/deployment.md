@@ -467,6 +467,12 @@ the signals are listed in [architecture.md](./architecture.md#11-growing-later).
 S3 is a configuration change plus one copy, because the database stores keys and not URLs
 ([decision 0004](./decisions/0004-garage-storage-with-keys-only.md)).
 
+**Measured capacity (P8-PL-10).** The load-test scripts (`tests/load/`, k6) and their results are in
+[backend/performance.md](./backend/performance.md) section 6. Locally (one API process, a 5,000-game
+catalogue, a shared 4-CPU machine) the API served 75 uncached page renders a second (164 requests a second,
+p95 106 ms) and fell behind at 100; the first limit is PostgreSQL on the reads Redis does not keep, and the
+next steps are listed there. The run on staging, with the agreed traffic level, is still to come.
+
 ## 14. Launch checklist
 
 Completed in Phase 8.

@@ -341,6 +341,20 @@ questions and team choices for the phase are in
     summaries answers quickly" to this step.
   - **Decided (P8-PL-01, 2026-12-17):** the tool is k6 ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), not ticked:** `tests/load/`: `public-reads.js` (the website's page renders: game
+    page with related games and `/play`, homepage, category, lists, search, tag), `analytics-events.js`
+    (batches from 50,000 addresses and new tabs), `origin-check.js`, `admin.js` (game table, dashboard,
+    reports), sharing `lib/settings.js` and `lib/catalogue.js`; k6 2.4.0 runs from its pinned image (row in
+    [../../tech-stack.md](../../tech-stack.md)). How to run them, the local baseline and the first
+    bottleneck are in [../performance.md](../performance.md) section 6.
+  - **Tests (passed, 2026-12-17):** the local series on the large catalogue (5,000 games), one minute per
+    step: public renders pass at 25, 50 and 75 a second (164 requests a second, p95 106 ms, no errors) and
+    fall behind at 100 (p95 4.0 s, no errors); analytics at 100 and 400 batches a second (p95 4 ms and 3 ms);
+    origin check at 200 and 800 a second (p95 2 ms and 3 ms); admin reads at 5 a second (p95 127 ms); renders
+    50 + analytics 100 + admin 5 together pass. First bottleneck: PostgreSQL on the reads Redis does not keep
+    (game pages, counts of filtered lists). Not yet: the targets (owner question 9, P8-PL-10), the run on
+    staging, and the parallel upload-and-process test (needs staging's disk and the worker); see Blocked
+    items.
 
 - [x] **P8-BE-09 — Cache review**
   - **Do:** For every Redis cache entry and website tag, confirm the TTL, the invalidation path and the
@@ -361,7 +375,7 @@ questions and team choices for the phase are in
     lockouts are in PostgreSQL) and an old rate-limit key shape; section 4's `settings` line; and section 8
     left out most routes (now every public route with its `max-age` or `no-store`). Added "When Redis is
     down" (section 4): what each use does, as the code does it. No cache was removed: each one is read on a
-    hot path.
+    hot path (the load test, P8-BE-08).
   - **Tests (passed, 2026-12-17):** unit `cached-reads.test.ts` (3; now also the games settings' TTL and
     group); integration `cached-reads.integration.test.ts` (9; new: a saved rating minimum shows at once on
     the cached game lists, through the player settings read), with `cache.integration.test.ts` and
@@ -543,6 +557,7 @@ questions and team choices for the phase are in
 | P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
 | P8-BE-03 (the staging run) | The real server; the script passes against the production-stack check (BE-0037) | 2026-12-17 |
 | P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
+| P8-BE-08 | The target traffic (owner question 9 in the root plan, P8-PL-10), the run against staging and the parallel upload-and-process test there (local scripts and baseline done; this machine has no disk for large builds) | 2026-12-17 |
 
 ## Change log
 
@@ -561,3 +576,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-11 built and rehearsed locally, not ticked: the migration safety check with its reviewed list (`packages/database/src/migration-safety.ts`, `migration-review.ts`), `migrate deploy` timed on an empty database and on a copy of the development database, and the whole restore timed by `pnpm backup:check` ([decision 0033](../../decisions/0033-backups-from-one-container.md)). Blocked row added for the staging-data rehearsal and the restore onto a clean server. |
 | 2026-12-17 | P8-BE-06 ticked: the large catalogue (`pnpm db:seed:large`, scratch database only), every endpoint's plan read before and after, related games rewritten, three indexes (migration `20261217140000_add_performance_indexes`), slow-query log at 250 ms without parameter values, the seeded-data integration test; numbers in `kyp/backend/performance.md`, choices in BE-0042. |
 | 2026-12-17 | P8-BE-09 ticked: `caching.md` sections 3 to 8 match the code (stale key areas removed from the doc and `RedisArea`, section 8 lists every route, "When Redis is down" added); two tests added. |
+| 2026-12-17 | P8-BE-08 built locally, not ticked: k6 scripts in `tests/load/` with a local baseline and the first bottleneck (`performance.md` section 6). The staging run, the targets and the upload-and-process test are Blocked. |
