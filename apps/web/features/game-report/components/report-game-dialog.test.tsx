@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@zappyo/ui';
 
 import type { BotCheckControl } from '@/features/bot-check';
-import { ApiNotFoundError, ApiRateLimitedError } from '@/services/api-errors';
+import { ApiForbiddenError, ApiNotFoundError, ApiRateLimitedError } from '@/services/api-errors';
 import { sendGameReport } from '@/services/game-reports.service';
 
 import { REPORT_REASON_LABELS } from '../lib/report-details';
@@ -206,6 +206,26 @@ describe('ReportGameDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Report from the player' }));
     await user.click(screen.getByRole('button', { name: 'Send report' }));
     expect((await screen.findByRole('alert')).textContent).toBe(GAME_NOT_REPORTABLE_MESSAGE);
+  });
+
+  it('says so when an admin switched reports off after the page was drawn', async () => {
+    const user = userEvent.setup();
+    vi.mocked(sendGameReport).mockRejectedValue(
+      new ApiForbiddenError({
+        status: 403,
+        code: 'FEATURE_DISABLED',
+        message: 'API text',
+        requestId: null,
+        details: null,
+        retryAfterSeconds: null,
+      }),
+    );
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Report from the player' }));
+    await user.click(screen.getByRole('button', { name: 'Send report' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Reporting problems is switched off right now.',
+    );
   });
 });
 

@@ -99,10 +99,24 @@ describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
     vi.mocked(fetchCspSettings).mockResolvedValue({
       trustedDomains: [],
       adSources: { providers: ['adsense_display'], consentTool: 'STUB' },
+      googleAnalyticsMeasurementId: null,
     });
     const policy = policyOf(await runProxy('/'));
     expect(policy).toMatch(/script-src [^;]*https:\/\/pagead2\.googlesyndication\.com/);
     expect(policy).toMatch(/frame-src [^;]*https:\/\/googleads\.g\.doubleclick\.net/);
+  });
+
+  it('allows Google Analytics’ hosts only while a measurement id is set (P7-FE-06)', async () => {
+    expect(policyOf(await runProxy('/'))).not.toMatch(/google-analytics|googletagmanager/);
+    vi.mocked(fetchCspSettings).mockResolvedValue({
+      ...NO_CSP_SETTINGS,
+      googleAnalyticsMeasurementId: 'G-AB12CD34EF',
+    });
+    const policy = policyOf(await runProxy('/'));
+    expect(policy).toMatch(/script-src [^;]*https:\/\/\*\.googletagmanager\.com/);
+    expect(policy).toMatch(/connect-src [^;]*https:\/\/\*\.google-analytics\.com/);
+    expect(policy).toMatch(/img-src [^;]*https:\/\/\*\.google-analytics\.com/);
+    expect(policy).not.toMatch(/frame-src [^;]*google/);
   });
 });
 

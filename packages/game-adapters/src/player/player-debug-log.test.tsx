@@ -155,9 +155,9 @@ describe('usePlayerDebugLog', () => {
 
 describe('the log lines', () => {
   it('describes every player event with the state after it', () => {
-    expect(describePlayerEvent({ type: 'ready', loadMs: 1234 }, SNAPSHOT)).toBe(
-      'Ready after 1.2 s → playing',
-    );
+    expect(
+      describePlayerEvent({ type: 'ready', loadMs: 1234, signal: 'sdk-ready' }, SNAPSHOT),
+    ).toBe('Ready after 1.2 s → playing');
     expect(
       describePlayerEvent(
         { type: 'unsupported', reason: 'no-webgl' },

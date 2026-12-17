@@ -81,7 +81,9 @@ apps/api/
 │       ├── contact/               `GET /v1/contact/config`, `POST /v1/contact` and the contact inbox (P6-BE-13)
 │       ├── game-reports/          `POST /v1/games/{slug}/reports` and the game reports inbox (P6-BE-14)
 │       ├── inbox/                 `GET /v1/admin/inbox-counts`: the counts the caller may see
-│       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); events and reports in Phase 7
+│       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); event ingestion (`events.*`,
+│       │                          enrichment, bot rules, visitor hash, Redis buffer), the reports (`reports.*`) and
+│       │                          the internal rankings refresh (`rankings.internal-routes.ts`) (Phase 7)
 │       ├── system/                Queues, jobs, failed builds and storage usage for admins (P7-BE-08)
 │       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
 │                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15);
@@ -179,10 +181,15 @@ apps/worker/
 │   │   └── transport.ts                    Nodemailer through SMTP, or the log in development; the
 │   │                                       sender name and reply-to of the job
 │   │
-│   ├── analytics/
-│   │   ├── flush-event-buffer.job.ts
-│   │   ├── rollup-daily-statistics.job.ts
-│   │   └── compute-trending.job.ts
+│   ├── analytics/                          The `analytics` queue (P7-BE-04 to P7-BE-06, P7-BE-12)
+│   │   ├── analytics-buffer.ts             The Redis list the API fills: take (LPOP count), put back
+│   │   ├── event-partitions.ts             Typed calls of the day-partition SQL functions (BE-0032)
+│   │   ├── flush-event-buffer.job.ts       Every minute: buffer → analytics.analytics_events
+│   │   ├── daily-rollup.ts                 Rebuilds one day's summary rows; the final run adds plays once
+│   │   ├── rollup-daily-statistics.job.ts  Hourly rollup of today, and the nightly finalise job
+│   │   ├── scores.ts                       Trending and popularity formulas, top-N for the badges
+│   │   ├── compute-trending.job.ts         Every 30 minutes: scores and HOT/TOP badges, then the API refresh
+│   │   └── purge-old-analytics-events.job.ts  Daily: partitions ahead, old final days dropped
 │   │
 │   └── maintenance/
 │       ├── publish-scheduled-content.job.ts   Asks the API to publish what is due (BE-0010)
@@ -194,8 +201,7 @@ apps/worker/
 │       ├── purge-inactive-builds.job.ts       Daily: asks the API to delete builds beyond the retention (BE-0010)
 │       ├── requeue-stuck-builds.job.ts        Every 5 minutes: asks the API to queue builds left QUEUED (BE-0010)
 │       ├── purge-soft-deleted.job.ts          Daily: asks the API to delete forever the games binned 30+ days (P7-BE-12)
-│       ├── measure-storage-usage.job.ts       Daily: the storage snapshot (storage-usage.ts measures, P7-BE-08)
-│       └── purge-old-analytics-events.job.ts
+│       └── measure-storage-usage.job.ts       Daily: the storage snapshot (storage-usage.ts measures, P7-BE-08)
 │
 ├── test/
 └── package.json

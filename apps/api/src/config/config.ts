@@ -12,6 +12,8 @@ import { z } from 'zod';
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 /** `turnstile` asks Cloudflare; `test` never does and accepts only the dummy token (decision 0029). */
 const BOT_CHECK_MODES = ['turnstile', 'test'] as const;
+/** `allow`: test servers only, lifts the headless-browser analytics rule (decision 0030 section 6). */
+const ANALYTICS_TEST_TRAFFIC_VALUES = ['allow'] as const;
 
 /** "a, b ,c" → ["a", "b", "c"]; an empty value gives an empty list. */
 const commaSeparatedList = z
@@ -100,6 +102,10 @@ const EnvironmentSchema = z.object({
     .min(1)
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  ANALYTICS_TEST_TRAFFIC: z
+    .enum(ANALYTICS_TEST_TRAFFIC_VALUES)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -149,6 +155,12 @@ export interface Config {
   readonly storage: StorageConfig;
   /** The bot check of public forms (`BOT_CHECK_*`, decision 0029). */
   readonly botCheck: BotCheckConfig;
+  /**
+   * Our own analytics (kyp/backend/analytics.md section 5). `countsAutomatedBrowsers` is true only with
+   * `ANALYTICS_TEST_TRAFFIC=allow`, which the test servers set and production refuses: headless and automated
+   * browsers then count as people, so the end-to-end tests can check the numbers through the real path.
+   */
+  readonly analytics: { readonly countsAutomatedBrowsers: boolean };
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -201,6 +213,9 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
         ...(env.BOT_CHECK_MODE === 'test'
           ? [{ variable: 'BOT_CHECK_MODE', message: 'cannot be test in production' }]
           : []),
+        ...(env.ANALYTICS_TEST_TRAFFIC === undefined
+          ? []
+          : [{ variable: 'ANALYTICS_TEST_TRAFFIC', message: 'cannot be set in production' }]),
       ]
     : [];
   const botCheckProblems =
@@ -241,6 +256,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     },
     storage: storage.config,
     botCheck,
+    analytics: { countsAutomatedBrowsers: env.ANALYTICS_TEST_TRAFFIC === 'allow' },
   });
 }
 

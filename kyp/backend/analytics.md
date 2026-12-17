@@ -4,9 +4,12 @@ First-party analytics for Zappyo: what we record, how it is stored cheaply, and 
 are calculated. We use PostgreSQL with daily summary tables, not a separate analytics system
 ([BE-0006](./decisions/BE-0006-analytics-buffer-and-daily-summaries.md)).
 
-> **Status:** planned. Built in Phase 7. A small part (counting successful game loads for popularity) is
-> needed earlier; Phase 3 uses simple placeholders described in section 8. The owner's answers and the team
-> choices for Phase 7 are in [decision 0030](../decisions/0030-phase-7-analytics-and-administration-rules.md).
+> **Status:** the pipeline is built (Phase 7, P7-BE-01 to P7-BE-07 and the raw-event purge of P7-BE-12):
+> ingestion, the Redis buffer, the flush, the daily rollup, the scores and badges, and the reports. The code
+> is in `apps/api/src/modules/analytics/` and `apps/worker/src/analytics/`; how the raw events live beside
+> Prisma is [BE-0032](./decisions/BE-0032-analytics-raw-events-and-day-partitions.md). The owner's answers
+> and the team choices for Phase 7 are in
+> [decision 0030](../decisions/0030-phase-7-analytics-and-administration-rules.md).
 
 ## 1. Principles
 
@@ -60,8 +63,8 @@ Notes:
 flowchart LR
     B[Browser] -- small batch --> A[POST /v1/analytics/events]
     A -- validate, filter, enrich --> R[(Redis list: analytics buffer)]
-    R -- every 10 s --> W[flush-event-buffer job]
-    W -- bulk insert --> E[(analytics_events)]
+    R -- every minute --> W[flush-event-buffer job]
+    W -- bulk insert --> E[(analytics.analytics_events)]
     E -- hourly and nightly --> D[rollup-daily-statistics job]
     D --> S[(daily statistics tables)]
     S -- every 30 min --> T[compute-trending job] --> G[(games.trending_score, popularity_score)]
@@ -84,27 +87,41 @@ flowchart LR
   the user agent), country (from the CDN's country header when present, else `UNKNOWN`), traffic source
   (`DIRECT`, `SEARCH_ENGINE`, `SOCIAL`, `REFERRAL`, `CAMPAIGN`, from `entry`), the visitor hash and the bot
   flag (`analytics/analytics-dimensions.ts`).
-- It pushes the events onto a Redis list and answers `202` with an empty body. It does not touch Postgres.
-- It is rate limited per visitor and per IP.
+- It gives each event an id (a UUID, so storing it twice keeps one row), pushes the events onto the Redis
+  list `zappyo:{env}:analytics:buffer` (`BufferedAnalyticsEventSchema`) and answers `202` with an empty
+  body and `Cache-Control: no-store`. It does not touch Postgres. The list keeps at most 200,000 events
+  (`EVENT_BUFFER_MAX_EVENTS`): if the worker is down for long, the oldest are trimmed.
+- It is rate limited per IP (the route's `analytics-ingest` bucket, 120 a minute, fails open) and per tab
+  id (the same bucket, keyed by the tab id, which the limiter hashes). Over either limit: `429`.
+- While `analytics.isCollecting` is off, the endpoint answers `202` and keeps nothing. The API reads the
+  switch at most every 15 seconds (`COLLECTING_SWITCH_TTL_MS`); a read that fails counts as off.
+- Maintenance mode closes the route like every other public route.
 - The website sends events with `navigator.sendBeacon` or a keep-alive fetch, so leaving the page does not
   lose the last event.
-- If Redis is unavailable, events are dropped and a counter is logged. Analytics never breaks the site.
+- If Redis is unavailable, events are dropped and a counter is logged (`analytics events dropped: the buffer
+  could not be reached`, with `droppedEvents`, at most once a minute). Analytics never breaks the site.
+- `rating_set` and `game_report_submitted` are recorded by the API after the vote or report is saved
+  (`recordEvent`, the analytics module's export). They carry no visitor hash and `DIRECT` as the source;
+  recording them never fails the request.
 
-`flush-event-buffer` takes up to a few thousand events from the list and bulk-inserts them. If the insert
-fails, the batch goes back to the list.
+`flush-event-buffer` (every minute) takes batches of 2,000 events from the head of the list (`LPOP` with a
+count, so two runs never take the same events), at most 25 batches a run, and inserts each batch in one
+statement (`ON CONFLICT (occurred_at, id) DO NOTHING`). It creates a missing day partition first. If the
+insert fails, the batch goes back to the head of the list in its order and the job fails, to be retried. A
+record that is not a valid event is dropped and counted in the log.
 
 ## 4. Visitor identity and privacy
 
 | Topic | Rule |
 |---|---|
 | IP address | Used in memory for rate limiting and bot checks. **Never stored.** Where a trace is needed (audit, abuse) we store a salted hash. |
-| Visitor hash | The browser keeps a random **per-tab id in memory only** (no cookie, no local or session storage) and sends it with each batch. The API hashes it with a salt that changes every day. It lets us estimate unique visitors per day but cannot follow a person across days; two tabs count as two visitors, so reports say "estimated". |
+| Visitor hash | The browser keeps a random **per-tab id in memory only** (no cookie, no local or session storage) and sends it with each batch. The API hashes it (HMAC-SHA-256) with a salt that changes every UTC day: a random 32-byte value made by the first API instance that needs it and kept in Redis (`analytics:salt:{date}`) for two days only, so after that no one can compute a hash again. It lets us estimate unique visitors per day but cannot follow a person across days; two tabs count as two visitors, so reports say "estimated". The tab id itself is never stored. |
 | Player accounts | Analytics events are **not** linked to a player account id. |
-| Country | Country code only, from the CDN header. No city, no coordinates. |
+| Country | Country code only, from the CDN header (`cf-ipcountry` or `cloudfront-viewer-country`; `XX`, `T1` and anything not two letters read as `UNKNOWN`). No city, no coordinates. The header is taken as sent: until the API runs only behind the CDN, a client can set it. |
 | Search queries | Stored with spaces collapsed, trimmed, lower-cased and cut to 100 characters (`normaliseSearchQuery`); an empty search is not counted. Queries that look like an email address or a long number are not stored. |
 | Consent | Nothing is stored on the device, so first-party counting needs no consent (decision 0030). `analytics.isCollecting` turns it off entirely. Only Google Analytics waits for consent. |
 | Do Not Track / Global Privacy Control | Respected: the browser sends no tab id. Events are still counted, not as visitors. |
-| Retention | Raw events 90 days (`analytics.rawEventRetentionDays`; old day partitions are dropped whole). Daily summaries are kept. |
+| Retention | Raw events 90 days (`analytics.rawEventRetentionDays`): `purge-old-analytics-events` drops old day partitions whole, but never a day whose rollup is not final. Daily summaries are kept. |
 | Google Analytics | Optional, loaded by the website only after consent and only when `analytics.googleAnalyticsMeasurementId` is set. The backend only stores the id as a setting. |
 
 ## 5. Bot and abuse filtering
@@ -116,40 +133,54 @@ Basic and honest, not perfect.
 | Known bot and crawler user agents; headless browser markers | Event stored with `is_suspected_bot = true`, left out of every summary. Test servers only: `ANALYTICS_TEST_TRAFFIC=allow` lifts the headless rule (refused in production) |
 | Bot signal from the CDN, where our plan provides one | Same |
 | No plausible browser headers | Dropped |
-| More than a set number of launches of the same game by one visitor per hour | Extra events ignored for popularity |
-| More than a set number of events per visitor per minute | Rate limited (`429`) |
-| Events older than 24 hours or dated in the future | Dropped |
-| One visitor's share of a game's daily plays above a cap | Counted up to the cap only |
+| More than 120 requests a minute from one address or one tab | Rate limited (`429`) |
+| Events older than 24 hours or dated more than 5 minutes ahead | Dropped |
+| One visitor's successful loads of one game in a day above 10 (`MAX_LOADS_PER_VISITOR_PER_GAME`) | Counted up to the cap only, in `successful_loads` and so in `plays_count` |
 
-All thresholds are settings. Rankings count **unique visitors per game per day**, not raw events, so reloading
-a page does not push a game up.
+The rules are in `apps/api/src/modules/analytics/bot-rules.ts`: a user agent shorter than 10 characters (or
+none) is "no plausible browser headers"; known bots and crawlers match `KNOWN_BOT_PATTERN`; headless and
+automated browsers match `AUTOMATED_BROWSER_PATTERN` in the user agent or the `sec-ch-ua` brands. The CDN bot
+signal is not read yet (no CDN in front of the API). The thresholds are named constants, not settings:
+decision 0030 section 4 lists the `analytics` group's fields, and none is a bot threshold. Rankings count
+**unique visitors per game per day**, not raw events, so reloading a page does not push a game up.
 
 ## 6. Daily summary tables
 
 `rollup-daily-statistics` rebuilds one date at a time from raw events, in one transaction that deletes and
-re-inserts that date's rows. It can be rerun safely.
+re-inserts that date's rows. It can be rerun safely. The code is `apps/worker/src/analytics/daily-rollup.ts`.
 
 | Table | One row per | Measures |
 |---|---|---|
-| `game_daily_statistics` | date × game × device × country × traffic source | page views, player loads, launch attempts, successful loads, failed loads, load time sum and count, sessions, session seconds, SDK game starts, SDK game overs, favorites added, likes, dislikes, unique visitors |
-| `site_daily_statistics` | date × device × country × traffic source | page views, unique visitors, searches, game launches, new player accounts |
+| `game_daily_statistics` | date × game × device × country × traffic source | page views, unique visitors, visitors with a successful load (`loaded_visitors`), player loads, launch attempts, successful loads (capped per visitor) and those with `SDK_READY`, failed loads in all and per reason, load time sum and count, sessions, session seconds, SDK game starts, SDK game overs, favorites added and removed, likes, dislikes, reports |
+| `site_daily_statistics` | date × device × country × traffic source | page views, unique visitors, searches, zero-result searches, game launches |
+| `category_daily_statistics` | date × category × device × country × traffic source | category views, unique visitors |
 | `search_query_daily_statistics` | date × normalised query | searches, searches with zero results |
+| `analytics_rollup_days` | date | when the date was last rebuilt, when it was finalised, raw events read |
 
-- "Today so far" is refreshed every hour. Yesterday is finalised shortly after midnight UTC.
-- The final run for a date adds that date's successful loads to `games.plays_count`. A marker per date makes
-  sure this happens exactly once.
+- "Today so far" is rebuilt every hour at :05 (`rollup-daily-statistics`). At 00:20 UTC
+  `finalise-daily-statistics` makes the final run for every earlier day not final yet (oldest first, at most
+  31 a run, so a worker that was down catches up); it never finalises a day that has not ended.
+- The final run for a date adds that date's successful loads to `games.plays_count`.
+  `analytics_rollup_days.finalized_at` is the marker: the row is locked for the run, and a day already final
+  is skipped, so the plays are added exactly once. Later rebuilds of the day (by hand, with a `date`) never
+  add plays. Events that arrive after the final run (up to 24 hours late are accepted) are therefore not in
+  `plays_count`; they appear in the day's rows only if the day is rebuilt.
+- A like is a `rating_set` to `1` from anything else; a dislike likewise for `-1`. Taking a vote back counts
+  nothing. Only games and categories that still exist get rows.
+- New player accounts are not counted: the API records no event for them.
 - Reports read only the summary tables, never raw events, so they stay fast as traffic grows.
 - Averages are calculated from sums and counts at read time (average load time = `load_time_ms_sum /
   load_time_count`).
-- Low-volume country rows are grouped as `OTHER` to keep the tables small.
-- The report contracts (section 7) also need, per game and day: successful loads with `SDK_READY` apart from
-  the total, failed loads per reason (`TIMEOUT`, `FRAME_FAILED`, `GAME_ERROR`) and the game's page views
-  (`page_view` with `gameId`); and per category and day, `category_view` counts. P7-BE-01 and P7-BE-05 add
-  their columns or table.
+- A country with fewer than 20 events on the day (`MIN_COUNTRY_EVENTS`) is summed as `OTHER`, to keep the
+  tables small and rare countries anonymous.
 
 ## 7. Reports
 
-All report endpoints need `analytics.view`, take a date range (maximum 366 days) and read summaries.
+All report endpoints need `analytics.view`, take a date range (maximum 366 days) and read summaries only
+(`reports.repository.ts`; no query reads `analytics.analytics_events`). They are listed in
+[api-design.md](./api-design.md) (analytics reports). Page views and visitors come from
+`site_daily_statistics` unless a game, category or game type filter is set; then they come from the games'
+rows, and searches are `null` (a search belongs to no game).
 
 | Filter | Supported |
 |---|---|
@@ -195,21 +226,27 @@ For each of the last W days (W = 7 by default), d = 0 for today:
 ```
 
 - `P`, `W`, the half-life and the minimum visitors are settings in the `analytics` group (decision 0030);
-  changing them needs no deploy. The three weights are named constants in the job for now.
+  changing them needs no deploy. The three weights are named constants (`apps/worker/src/analytics/scores.ts`).
+- `compute-trending` runs at :10 and :40 every hour. A score never goes below zero. Only rows that change
+  are written, and `updated_at` is not touched (a score is not an edit). The badges are stored as
+  `games.has_hot_badge` and `games.has_top_badge`; the API's `badgeOf` picks the one a card shows.
 - The `HOT` badge goes to the top `hotBadgeTopCount` games by trending score and `TOP` to the top
   `topBadgeTopCount` by popularity score (both 12 by default). A card shows one badge: `HOT`, then `NEW`,
   then `TOP`.
 - After `compute-trending` the worker asks the API (an `/internal/*` route) to clear its cached lists and
   refresh the website; the worker never clears the API's caches itself.
-- A game needs a minimum number of unique visitors in the window to appear in Trending, so one visitor cannot
-  put a new game on the homepage.
-- Only `PUBLISHED`, not disabled games are scored.
+- A game needs a minimum number of unique visitors in the trending window, or its trending score is 0, so
+  one visitor cannot put a new game on the homepage. Popularity has no minimum.
+- Only `PUBLISHED`, not disabled games outside the bin are scored; every other game is set back to 0 and no
+  badge.
+- `sort=popular` orders by `popularity_score`, `sort=trending` by `trending_score`, each then by the manual
+  order (`sort_order`, `published_at`); `sort=rated` breaks ties with `popularity_score`, and related games
+  too. The homepage sections that use these orders follow.
 - Admins can still pin games by hand through homepage sections and `sort_order`; that is separate from the
   scores.
 
-**Before Phase 7 exists**, Phase 3 lists use: `published_at` for New, and manual `sort_order` then
-`published_at` for Popular and Trending. This is stated in the Phase 3 plan so nobody mistakes it for real
-ranking.
+**Before Phase 7**, Phase 3 lists used `published_at` for New, and manual `sort_order` then `published_at`
+for Popular and Trending. That manual order is now only the tie-break after the scores.
 
 ## 9. Dashboard numbers
 

@@ -8,6 +8,7 @@ import type { SessionCookie } from '../../common/auth/session-cookie.js';
 import type { VoterHasher } from '../../common/crypto/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { ApiEventRecorder } from '../analytics/index.js';
 import type { PublicGamesService } from '../games/games.public-service.js';
 import { createFavoritesRepository } from './favorites.repository.js';
 import { createFavoritesService } from './favorites.service.js';
@@ -33,6 +34,8 @@ export interface PlayerLibraryModuleDependencies {
   /** The anonymous voter cookie and its keyed hash (decision BE-0022). */
   voterCookie: SessionCookie;
   hashVoter: VoterHasher;
+  /** Records `rating_set` for analytics (P7-BE-02). */
+  recordEvent: ApiEventRecorder;
 }
 
 export function playerLibraryModule(
@@ -45,6 +48,7 @@ export function playerLibraryModule(
     readProgressLimit,
     voterCookie,
     hashVoter,
+    recordEvent,
   }: PlayerLibraryModuleDependencies,
 ): void {
   const games = createLibraryGamesRepository(database);
@@ -67,6 +71,7 @@ export function playerLibraryModule(
       repository: createRatingsRepository(database),
       games,
       readRatingMinimum,
+      recordEvent,
     }),
     voterCookie,
     hashVoter,

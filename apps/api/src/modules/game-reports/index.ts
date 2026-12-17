@@ -8,6 +8,7 @@ import type { IpHasher } from '../../common/crypto/index.js';
 import type { EmailNotifier } from '../../common/email/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { ApiEventRecorder } from '../analytics/index.js';
 import { registerGameReportsAdminRoutes } from './game-reports.admin-routes.js';
 import { createGameReportsRepository } from './game-reports.repository.js';
 import { registerPublicGameReportsRoutes } from './game-reports.routes.js';
@@ -19,6 +20,8 @@ export interface GameReportsModuleDependencies {
   hashIp: IpHasher;
   clock: Clock;
   adminOrigin: string;
+  /** Records `game_report_submitted` for analytics (P7-BE-02). */
+  recordEvent: ApiEventRecorder;
 }
 
 /** What other modules may use: the open count, for the inbox counts. */

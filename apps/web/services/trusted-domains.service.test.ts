@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiContractError, ApiUnavailableError } from './api-errors';
 import { fetchCspSettings } from './trusted-domains.service';
 
-function settingsBody(trustedExternalDomains: unknown, adSources?: unknown) {
+function settingsBody(
+  trustedExternalDomains: unknown,
+  adSources?: unknown,
+  googleAnalyticsMeasurementId?: string,
+) {
   return {
     data: {
       siteName: 'Zappyo',
@@ -14,6 +18,7 @@ function settingsBody(trustedExternalDomains: unknown, adSources?: unknown) {
       maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
       trustedExternalDomains,
       ...(adSources === undefined ? {} : { adSources }),
+      ...(googleAnalyticsMeasurementId === undefined ? {} : { googleAnalyticsMeasurementId }),
     },
   };
 }
@@ -27,7 +32,11 @@ describe('fetchCspSettings', () => {
     const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(
         Response.json(
-          settingsBody(['gamezop.com'], { providers: ['adsense_display'], consentTool: 'STUB' }),
+          settingsBody(
+            ['gamezop.com'],
+            { providers: ['adsense_display'], consentTool: 'STUB' },
+            'G-AB12CD34EF',
+          ),
         ),
       ),
     );
@@ -36,6 +45,7 @@ describe('fetchCspSettings', () => {
     await expect(fetchCspSettings('http://api:4000')).resolves.toEqual({
       trustedDomains: ['gamezop.com'],
       adSources: { providers: ['adsense_display'], consentTool: 'STUB' },
+      googleAnalyticsMeasurementId: 'G-AB12CD34EF',
     });
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
@@ -52,6 +62,7 @@ describe('fetchCspSettings', () => {
     await expect(fetchCspSettings('http://api:4000')).resolves.toEqual({
       trustedDomains: [],
       adSources: { providers: [], consentTool: 'NONE' },
+      googleAnalyticsMeasurementId: null,
     });
   });
 

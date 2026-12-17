@@ -487,6 +487,40 @@ describe('GET /v1/games', () => {
     ]);
   });
 
+  it('follows the stored trending and popularity scores (P7-BE-06), the manual order breaking ties', async () => {
+    const category = await createCategory();
+    const now = Date.now();
+    const { game: placedFirst } = await createGame({ categoryId: category.id, sortOrder: 0 });
+    const { game: trending } = await createGame({ categoryId: category.id, sortOrder: 5 });
+    const { game: popular } = await createGame({
+      categoryId: category.id,
+      sortOrder: 5,
+      publishedAt: new Date(now - 30 * DAY_MS),
+    });
+    await database.client.game.update({
+      where: { id: trending.id },
+      data: { trendingScore: 9, popularityScore: 1, hasHotBadge: true },
+    });
+    await database.client.game.update({
+      where: { id: popular.id },
+      data: { trendingScore: 2, popularityScore: 50, hasTopBadge: true },
+    });
+    const base = `/v1/games?category=${category.slug}`;
+
+    expect(await listedSlugs(`${base}&sort=trending`)).toEqual([
+      trending.slug,
+      popular.slug,
+      placedFirst.slug,
+    ]);
+    expect(await listedSlugs(`${base}&sort=popular`)).toEqual([
+      popular.slug,
+      trending.slug,
+      placedFirst.slug,
+    ]);
+    const cards = ListBody.parse((await get(`${base}&sort=popular`)).json()).data;
+    expect(cards.map((card) => card.badge)).toEqual(['TOP', 'HOT', 'NEW']);
+  });
+
   it('pages through a list with the right meta', async () => {
     const category = await createCategory();
     const now = Date.now();

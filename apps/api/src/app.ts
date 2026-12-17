@@ -356,7 +356,19 @@ export async function buildApp({
     faqs: faqs.publicFaqs,
   });
   tagsModule(app, { database, audit, clock, cacheInvalidator, seo: seo.resolver });
-  analyticsModule(app, { database });
+  const analytics = analyticsModule(app, {
+    database,
+    redis,
+    redisKeys,
+    rateLimiter,
+    cacheInvalidator,
+    clock,
+    logger,
+    readCollecting: async () => (await settings.publicSettings()).analyticsCollecting,
+    countsAutomatedBrowsers: config.analytics.countsAutomatedBrowsers,
+    webOrigin: config.sites.webOrigin,
+    internalSecret: config.internal.secret,
+  });
   const games = gamesModule(app, {
     database,
     publicUrls: fileStorage.publicUrls,
@@ -388,6 +400,7 @@ export async function buildApp({
     readProgressLimit: async () => (await readPlayerSettings()).progressMaxBytes,
     voterCookie: ratingVoterCookie(config.cookies.webSecure),
     hashVoter: createVoterHasher(config.encryption.current.keyHex),
+    recordEvent: analytics.recordEvent,
   });
   collectionsModule(app, {
     database,
@@ -525,6 +538,7 @@ export async function buildApp({
     hashIp,
     clock,
     adminOrigin: config.sites.adminOrigin,
+    recordEvent: analytics.recordEvent,
   });
   inboxModule(app, {
     database,

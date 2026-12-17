@@ -67,6 +67,11 @@ const EnvironmentSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]+$/, 'must be a Turnstile site key')
     .default(BOT_CHECK_TEST_SITE_KEY),
+  /**
+   * Automated browsers (`navigator.webdriver`) send no analytics events unless this is `true` (decision 0030
+   * section 6): only the Playwright website servers set it, to check the events end to end.
+   */
+  ANALYTICS_COUNT_AUTOMATED_BROWSERS: BooleanText,
 });
 
 export interface WebConfig {
@@ -91,6 +96,8 @@ export interface WebConfig {
   readonly storageUploadOrigin: string;
   /** The bot-check widget's public site key. */
   readonly botCheckSiteKey: string;
+  /** Whether automated browsers send analytics events (tests only; decision 0030 section 6). */
+  readonly analyticsCountsAutomatedBrowsers: boolean;
 }
 
 export class WebConfigError extends Error {
@@ -136,6 +143,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     gameFrameSource: `${env.GAME_DOMAIN_PROTOCOL}://*.${env.GAME_DOMAIN}`,
     storageUploadOrigin: new URL(uploadAddress).origin,
     botCheckSiteKey: env.BOT_CHECK_SITE_KEY,
+    analyticsCountsAutomatedBrowsers: env.ANALYTICS_COUNT_AUTOMATED_BROWSERS,
   };
 }
 

@@ -91,6 +91,7 @@ describe('parseConfig', () => {
         gameDomainProtocol: 'https',
       },
       botCheck: { mode: 'turnstile', secretKey: 'production-turnstile-secret' },
+      analytics: { countsAutomatedBrowsers: false },
     });
   });
 
@@ -130,6 +131,30 @@ describe('parseConfig', () => {
         BOT_CHECK_MODE: 'test',
       }),
     ).toThrow(/BOT_CHECK_MODE: cannot be test in production/);
+  });
+
+  it('counts automated browsers only with ANALYTICS_TEST_TRAFFIC=allow, never in production', () => {
+    expect(parseConfig(REQUIRED).analytics).toEqual({ countsAutomatedBrowsers: false });
+    expect(parseConfig({ ...REQUIRED, ANALYTICS_TEST_TRAFFIC: '' }).analytics).toEqual({
+      countsAutomatedBrowsers: false,
+    });
+    expect(parseConfig({ ...REQUIRED, ANALYTICS_TEST_TRAFFIC: 'allow' }).analytics).toEqual({
+      countsAutomatedBrowsers: true,
+    });
+    expect(() => parseConfig({ ...REQUIRED, ANALYTICS_TEST_TRAFFIC: 'yes' })).toThrow(
+      /ANALYTICS_TEST_TRAFFIC/,
+    );
+    const production = {
+      ...REQUIRED,
+      NODE_ENV: 'production',
+      WEB_ORIGIN: 'https://zappyo.games',
+      ADMIN_ORIGIN: 'https://admin.zappyo.games',
+      API_WEBSITE_SECRET: 'production-website-secret-0123456789',
+    };
+    expect(parseConfig(production).analytics.countsAutomatedBrowsers).toBe(false);
+    expect(() => parseConfig({ ...production, ANALYTICS_TEST_TRAFFIC: 'allow' })).toThrow(
+      /ANALYTICS_TEST_TRAFFIC: cannot be set in production/,
+    );
   });
 
   it('returns a frozen object', () => {

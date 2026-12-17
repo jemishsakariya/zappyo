@@ -5,16 +5,28 @@ import {
   CLEANUP_EXPIRED_SESSIONS,
   CLEANUP_TEMP_FILES,
   CLEANUP_UPLOAD_SESSIONS,
+  COMPUTE_TRENDING,
   EXPIRE_SUBMISSIONS,
+  FINALISE_DAILY_STATISTICS,
+  FLUSH_EVENT_BUFFER,
   MEASURE_STORAGE_USAGE,
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
+  PURGE_OLD_ANALYTICS_EVENTS,
   PURGE_SOFT_DELETED,
   PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
   REQUEUE_STUCK_SUBMISSION_SCANS,
+  ROLLUP_DAILY_STATISTICS,
 } from '@zappyo/validation';
 
+import { computeTrendingJob } from './analytics/compute-trending.job.js';
+import { flushEventBufferJob } from './analytics/flush-event-buffer.job.js';
+import { purgeOldAnalyticsEventsJob } from './analytics/purge-old-analytics-events.job.js';
+import {
+  finaliseDailyStatisticsJob,
+  rollupDailyStatisticsJob,
+} from './analytics/rollup-daily-statistics.job.js';
 import type { JobDefinition } from './common/define-job.js';
 import type { Schedule } from './common/scheduler.js';
 import { sendEmailJob } from './email/send-email.job.js';
@@ -67,6 +79,11 @@ export const JOBS: readonly JobDefinition[] = [
   requeueStuckSubmissionScansJob,
   measureStorageUsageJob,
   purgeSoftDeletedJob,
+  flushEventBufferJob,
+  rollupDailyStatisticsJob,
+  finaliseDailyStatisticsJob,
+  computeTrendingJob,
+  purgeOldAnalyticsEventsJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [
@@ -83,4 +100,10 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: REQUEUE_STUCK_SUBMISSION_SCANS, pattern: '*/5 * * * *' },
   { spec: PURGE_SOFT_DELETED, pattern: '45 3 * * *' },
   { spec: MEASURE_STORAGE_USAGE, pattern: '15 4 * * *' },
+  // Analytics (P7-BE-04 to P7-BE-06, P7-BE-12): one queue, one job at a time.
+  { spec: FLUSH_EVENT_BUFFER, pattern: '* * * * *' },
+  { spec: ROLLUP_DAILY_STATISTICS, pattern: '5 * * * *' },
+  { spec: FINALISE_DAILY_STATISTICS, pattern: '20 0 * * *' },
+  { spec: COMPUTE_TRENDING, pattern: '10,40 * * * *' },
+  { spec: PURGE_OLD_ANALYTICS_EVENTS, pattern: '30 4 * * *' },
 ];

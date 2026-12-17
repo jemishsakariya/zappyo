@@ -23,6 +23,7 @@ const COMMON = {
 
 function publicGame(play: PublicGame['play']): PublicGame {
   return {
+    id: '0190f0f0-0000-7000-8000-0000000000aa',
     slug: 'car-racing',
     title: 'Car Racing',
     shortDescription: 'Race cars.',

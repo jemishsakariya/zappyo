@@ -41,7 +41,7 @@ const INPUTS: readonly PlayerInput[] = [
   { type: 'CHECKS_FAILED', reason: 'needs-keyboard' },
   { type: 'ROTATE_NEEDED' },
   { type: 'ROTATED' },
-  { type: 'READY' },
+  { type: 'READY', signal: 'sdk-ready' },
   { type: 'FAILED', reason: 'frame-failed' },
   { type: 'RESTART' },
   { type: 'RETRY' },
@@ -68,7 +68,7 @@ const PATHS: Record<Exclude<PlayerState, 'timeout'>, PlayerInput[]> = {
   rotate: [{ type: 'PLAY' }, { type: 'ROTATE_NEEDED' }],
   advert: [{ type: 'PLAY' }, { type: 'PRE_GAME_AD' }],
   loading: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }],
-  playing: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }, { type: 'READY' }],
+  playing: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }, { type: 'READY', signal: 'sdk-ready' }],
   error: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }, { type: 'FAILED', reason: 'frame-failed' }],
 };
 
@@ -149,11 +149,11 @@ describe('createPlayerMachine', () => {
     machine.send({ type: 'ROTATED' });
     machine.send({ type: 'CHECKS_PASSED' });
     advance(400);
-    machine.send({ type: 'READY' });
+    machine.send({ type: 'READY', signal: 'sdk-ready' });
     advance(60_000);
     machine.send({ type: 'RESTART' });
     advance(300);
-    machine.send({ type: 'READY' });
+    machine.send({ type: 'READY', signal: 'frame-load' });
     advance(5_000);
     machine.send({ type: 'FAILED', reason: 'game-error' });
     machine.send({ type: 'RETRY' });
@@ -163,10 +163,10 @@ describe('createPlayerMachine', () => {
       { type: 'rotate-needed' },
       { type: 'rotated' },
       { type: 'load-start', loadCount: 1, cause: 'play' },
-      { type: 'ready', loadMs: 400 },
+      { type: 'ready', loadMs: 400, signal: 'sdk-ready' },
       { type: 'session-end', durationMs: 60_000, cause: 'restart' },
       { type: 'load-start', loadCount: 2, cause: 'restart' },
-      { type: 'ready', loadMs: 300 },
+      { type: 'ready', loadMs: 300, signal: 'frame-load' },
       { type: 'session-end', durationMs: 5_000, cause: 'error' },
       { type: 'error', reason: 'game-error', during: 'playing' },
       { type: 'load-start', loadCount: 3, cause: 'retry' },
@@ -247,7 +247,7 @@ describe('createPlayerMachine', () => {
 
     it('stops once the game is ready or has failed', () => {
       for (const input of [
-        { type: 'READY' },
+        { type: 'READY', signal: 'sdk-ready' },
         { type: 'FAILED', reason: 'frame-failed' },
       ] as const) {
         const { machine, advance, liveTimers } = reach('loading');
@@ -283,10 +283,10 @@ describe('createPlayerMachine', () => {
 
       machine.send({ type: 'RETRY' });
       vi.advanceTimersByTime(250);
-      machine.send({ type: 'READY' });
+      machine.send({ type: 'READY', signal: 'sdk-ready' });
       vi.advanceTimersByTime(10_000);
       expect(stateAfter(machine)).toBe('playing');
-      expect(events.at(-1)).toEqual({ type: 'ready', loadMs: 250 });
+      expect(events.at(-1)).toEqual({ type: 'ready', loadMs: 250, signal: 'sdk-ready' });
     });
   });
 
@@ -320,7 +320,7 @@ describe('createPlayerMachine', () => {
       const { machine } = reach('error');
       machine.send({ type: 'RETRY' });
       expect(machine.getSnapshot().retriesLeft).toBe(2);
-      machine.send({ type: 'READY' });
+      machine.send({ type: 'READY', signal: 'sdk-ready' });
       expect(machine.getSnapshot().retriesLeft).toBe(DEFAULT_MAX_RETRIES);
     });
 

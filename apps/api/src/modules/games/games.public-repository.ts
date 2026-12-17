@@ -63,6 +63,8 @@ const SUMMARY_SELECT = {
   likesCount: true,
   dislikesCount: true,
   publishedAt: true,
+  hasHotBadge: true,
+  hasTopBadge: true,
   primaryCategory: { select: CATEGORY_REF_SELECT },
   runtimeConfig: { select: { isDesktopOnly: true } },
   media: {
@@ -96,6 +98,8 @@ const PAGE_SELECT = {
   playsCount: true,
   likesCount: true,
   dislikesCount: true,
+  hasHotBadge: true,
+  hasTopBadge: true,
   gameKey: true,
   integrationMethod: true,
   gameType: true,
@@ -125,20 +129,21 @@ const PAGE_SELECT = {
 } satisfies GameSelect;
 
 /**
- * The public orders (decision BE-0013). Until Phase 7 calculates popularity, trending and ratings, Popular
- * and Trending follow the admins' manual order (`sort_order`, then newest first) and Top rated puts the most
- * liked first, then the Popular order. The id ends every order, so pages never overlap.
+ * The public orders (decision BE-0013, P7-BE-06). Popular and Trending follow the scores `compute-trending`
+ * stores (kyp/backend/analytics.md section 8), and the admins' manual order (`sort_order`, then newest
+ * first) breaks ties, so a new site without analytics keeps that order. Top rated puts the most liked first,
+ * then the Popular order. The id ends every order, so pages never overlap.
  */
+const MANUAL_ORDER = [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { id: 'desc' }] as const;
 export const PUBLIC_GAME_ORDERS = {
-  popular: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { id: 'desc' }],
-  trending: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { id: 'desc' }],
+  popular: [{ popularityScore: 'desc' }, ...MANUAL_ORDER],
+  trending: [{ trendingScore: 'desc' }, ...MANUAL_ORDER],
   new: [{ publishedAt: 'desc' }, { id: 'desc' }],
   rated: [
     { likesCount: 'desc' },
     { dislikesCount: 'asc' },
-    { sortOrder: 'asc' },
-    { publishedAt: 'desc' },
-    { id: 'desc' },
+    { popularityScore: 'desc' },
+    ...MANUAL_ORDER,
   ],
 } as const;
 
@@ -214,7 +219,7 @@ async function findRelated(database: DatabaseClient, slug: string, limit: number
       WHERE g.slug = ${slug} AND g.deleted_at IS NULL
     ),
     scored AS (
-      SELECT g.id, g.sort_order, g.published_at,
+      SELECT g.id, g.popularity_score, g.sort_order, g.published_at,
         (CASE WHEN g.primary_category_id = s.primary_category_id THEN 1 ELSE 0 END)
           + (SELECT count(*) FROM game_tags gt WHERE gt.game_id = g.id AND gt.tag_id = ANY(s.tag_ids))
           AS score
@@ -222,7 +227,7 @@ async function findRelated(database: DatabaseClient, slug: string, limit: number
       WHERE g.id <> s.id AND ${PUBLIC_GAME_SQL}
     )
     SELECT id FROM scored WHERE score > 0
-    ORDER BY score DESC, sort_order ASC, published_at DESC, id DESC
+    ORDER BY score DESC, popularity_score DESC, sort_order ASC, published_at DESC, id DESC
     LIMIT ${limit}`);
   return findSummariesByIds(
     database,

@@ -20,6 +20,7 @@ import {
 } from '../../common/auth/session-cookie.js';
 import { generateToken, type VoterHasher } from '../../common/crypto/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
+import { requestContextOf } from '../../common/http/request-context.js';
 import type { Voter } from './ratings.repository.js';
 import type { RatingsService } from './ratings.service.js';
 
@@ -73,12 +74,19 @@ export function registerRatingsRoutes(
       const { slug } = request.params;
       const voter = await voterOf(request, reply);
       if (voter !== null && 'playerUserId' in voter) {
-        return { data: await ratings.set(slug, voter, request.body.value) };
+        return {
+          data: await ratings.set(slug, voter, request.body.value, requestContextOf(request)),
+        };
       }
       // A visitor: the voter cookie is created with their first vote, and set again on every vote so a
       // visitor who keeps voting keeps their votes. Only after the vote is saved (not for a missing game).
       const token = readSessionToken(request, voterCookie) ?? generateToken();
-      const data = await ratings.set(slug, { visitorHash: hashVoter(token) }, request.body.value);
+      const data = await ratings.set(
+        slug,
+        { visitorHash: hashVoter(token) },
+        request.body.value,
+        requestContextOf(request),
+      );
       setSessionCookie(reply, voterCookie, token, RATING_VOTER_MAX_AGE_SECONDS);
       return { data };
     },
@@ -93,7 +101,11 @@ export function registerRatingsRoutes(
       response: { 200: dataOf(GameRatingSchema) },
     },
     handler: async (request, reply) => ({
-      data: await ratings.remove(request.params.slug, await voterOf(request, reply)),
+      data: await ratings.remove(
+        request.params.slug,
+        await voterOf(request, reply),
+        requestContextOf(request),
+      ),
     }),
   });
 }

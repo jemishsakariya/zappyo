@@ -86,7 +86,7 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `password-reset` | The "forgot password" routes (admin and player), which send an email | 5 / hour | IP; the player route also per email |
 | `search` | `/v1/search`, suggestions | 60 / minute | IP |
 | `rating` | Rating routes (`PUT` and `DELETE …/rating`) | 30 / minute | IP |
-| `analytics-ingest` | `POST /v1/analytics/events` | 120 / minute | Visitor and IP |
+| `analytics-ingest` | `POST /v1/analytics/events` | 120 / minute | IP (the route) and per-tab id (the service; the limiter hashes it) |
 | `contact` | `POST /v1/contact` | 5 / hour | IP |
 | `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
 | `submission-create` | `POST /v1/submissions` | 3 / day | IP. Beside it, one email may send `submissions.maxPerEmailPerDay` submissions in 24 hours, counted in Postgres (`429 SUBMISSION_LIMIT_REACHED`, P6-BE-03) |
@@ -126,6 +126,9 @@ built in P6-PL-03 (`apps/api/src/common/bot-check/`). A route turns it on with o
 - Routes with the check: `POST /v1/auth/register` (P6-PL-03); the submission, contact and game report forms as
   they are built (P6-BE-03, P6-BE-13, P6-BE-14).
 - The secret key is an environment variable read only by the API config.
+- Analytics bot rules (P7-BE-03, [analytics.md](./analytics.md) section 5): headless and automated browsers are
+  stored as suspected bots. `ANALYTICS_TEST_TRAFFIC=allow` lifts that one rule for the Playwright servers
+  (set in their configs); the API refuses to start with it in production. Known crawlers stay bots.
 
 ## 3. Authentication and sessions
 

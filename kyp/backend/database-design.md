@@ -342,10 +342,15 @@ group.
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `analytics_events` | `event_name`, `occurred_at`, `visitor_hash`, `session_id`, `game_id`, `category_id`, `path`, `device` (`DESKTOP`, `TABLET`, `MOBILE`), `country`, `traffic_source`, `properties` (jsonb), `is_suspected_bot` | Partitioned by month on `occurred_at`. Index `(event_name, occurred_at)`; index `(game_id, occurred_at)`. Raw rows are deleted after the retention period. |
-| `game_daily_statistics` | `stat_date`, `game_id`, `device`, `country`, `traffic_source`, `page_views`, `player_loads`, `launch_attempts`, `successful_loads`, `failed_loads`, `load_time_ms_sum`, `load_time_count`, `sessions`, `session_seconds_sum`, `completions`, `favorites_added`, `likes`, `dislikes`, `unique_visitors` | Unique `(stat_date, game_id, device, country, traffic_source)`; index `(game_id, stat_date)` |
-| `site_daily_statistics` | `stat_date`, `device`, `country`, `traffic_source`, `page_views`, `unique_visitors`, `searches`, `game_launches`, `new_player_accounts` | Unique `(stat_date, device, country, traffic_source)` |
-| `search_query_daily_statistics` | `stat_date`, `normalized_query`, `searches`, `zero_result_searches` | Unique `(stat_date, normalized_query)` |
+| `analytics.analytics_events` | `id`, `occurred_at`, `received_at`, `event_name`, `visitor_hash` (64 hex or `NULL`), `game_id`, `category_id`, `device` (`DESKTOP`, `MOBILE`, `TABLET`, `UNKNOWN`), `country` (two letters or `UNKNOWN`), `traffic_source`, `is_suspected_bot`, `properties` (jsonb object) | In the `analytics` PostgreSQL schema, not a Prisma model ([BE-0032](./decisions/BE-0032-analytics-raw-events-and-day-partitions.md)). Partitioned **by UTC day** on `occurred_at` (`analytics_events_YYYYMMDD`), made 7 days ahead. Primary key `(occurred_at, id)`; index `(event_name, occurred_at)`; index `(game_id, occurred_at)`; checks on every enum-like column. No foreign keys: an event may name a game deleted since. Old day partitions are dropped whole (section 14). |
+| `game_daily_statistics` | `stat_date`, `game_id`, `device`, `country`, `traffic_source`, `page_views`, `unique_visitors`, `loaded_visitors`, `player_loads`, `launch_attempts`, `successful_loads`, `successful_loads_sdk_ready`, `failed_loads` and per reason (`_timeout`, `_frame_failed`, `_game_error`), `load_time_ms_sum` (bigint), `load_time_count`, `sessions`, `session_seconds_sum` (bigint), `game_starts`, `game_overs`, `favorites_added`, `favorites_removed`, `likes`, `dislikes`, `reports` | Unique `(stat_date, game_id, device, country, traffic_source)`; index `(game_id, stat_date)`; country check; `ON DELETE CASCADE` from the game |
+| `site_daily_statistics` | `stat_date`, `device`, `country`, `traffic_source`, `page_views`, `unique_visitors`, `searches`, `zero_result_searches`, `game_launches` | Unique `(stat_date, device, country, traffic_source)`; country check |
+| `category_daily_statistics` | `stat_date`, `category_id`, `device`, `country`, `traffic_source`, `category_views`, `unique_visitors` | Unique `(stat_date, category_id, device, country, traffic_source)`; index `(category_id, stat_date)`; country check; `ON DELETE CASCADE` from the category |
+| `search_query_daily_statistics` | `stat_date`, `normalized_query`, `searches`, `zero_result_searches` | Unique `(stat_date, normalized_query)`; the query is 1 to 100 characters (check) |
+| `analytics_rollup_days` | `stat_date` (primary key), `rolled_up_at`, `finalized_at`, `events_read` | One row per rolled-up day; `finalized_at` marks the final run that added the day's plays to `games.plays_count` |
+
+The device and traffic source of the summary tables are the enums `analytics_device` and `traffic_source`.
+`games` gains `has_hot_badge` and `has_top_badge`, written by `compute-trending` with the two scores.
 
 Details and formulas: [analytics.md](./analytics.md).
 
@@ -405,6 +410,9 @@ Details and formulas: [analytics.md](./analytics.md).
    preview feature, `@@unique([column], where: raw("deleted_at IS NULL"))`, so `migrate dev` sees no drift
    ([BE-0008](./decisions/BE-0008-lowercase-emails-and-prisma-partial-indexes.md)). Check constraints are
    added by hand in the migration SQL; Prisma does not compare them.
+   The raw analytics events are a partitioned table, which Prisma cannot declare: they live in their own
+   PostgreSQL schema, `analytics`, which Prisma does not read, and change only through hand-written
+   migrations ([BE-0032](./decisions/BE-0032-analytics-raw-events-and-day-partitions.md)).
 10. Timestamps are `@db.Timestamptz(3)` (Prisma's default would be `timestamp` without time zone).
 
 ## 14. Data retention
@@ -414,7 +422,7 @@ Most periods are settings, with these defaults; the few kept in code are named (
 
 | Data | Default | Action |
 |---|---|---|
-| Raw `analytics_events` | 90 days | Drop old monthly partitions |
+| Raw `analytics.analytics_events` | `analytics.rawEventRetentionDays` (90 days) | `purge-old-analytics-events` (daily 04:30 UTC) drops the day partitions older than that whole, but never a day whose rollup is not final (it logs a warning and keeps it); it also makes the partitions of the next 7 days |
 | Daily statistics tables | Kept | — |
 | Expired or revoked sessions | 30 days after expiry | Delete |
 | Used or expired tokens | 7 days after expiry | Delete |

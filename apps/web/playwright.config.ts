@@ -114,8 +114,9 @@ export default defineConfig({
       command:
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../api',
-      // The bot check never calls Cloudflare in tests (decision 0029).
-      env: { WEB_ORIGIN, BOT_CHECK_MODE: 'test' },
+      // The bot check never calls Cloudflare in tests (decision 0029); the headless test browser counts
+      // as a visitor in analytics (ANALYTICS_TEST_TRAFFIC, never in production).
+      env: { WEB_ORIGIN, BOT_CHECK_MODE: 'test', ANALYTICS_TEST_TRAFFIC: 'allow' },
       url: 'http://localhost:4000/health/live',
       reuseExistingServer: !isCi,
       timeout: 60_000,
@@ -125,8 +126,9 @@ export default defineConfig({
       // a new server would otherwise serve what an earlier run left there (another test's ad settings).
       command: `rm -rf .next/cache/fetch-cache && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
       url: `http://localhost:${PORT}/internal/health`,
-      // The component gallery shows only when this is on (never in production).
-      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN },
+      // The component gallery shows only when this is on (never in production). Analytics events are sent
+      // from this automated browser too, so the tests can check them (decision 0030 section 6).
+      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN, ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true' },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

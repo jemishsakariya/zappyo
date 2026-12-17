@@ -3,6 +3,7 @@ import type { PublicGame } from '@zappyo/validation';
 /** A published game as its page receives it, with no optional content; override what a test needs. */
 export function publicGame(overrides: Partial<PublicGame> = {}): PublicGame {
   return {
+    id: '0190f0f0-0000-7000-8000-0000000000aa',
     slug: 'car-racing',
     title: 'Car Racing',
     shortDescription: 'Race cars.',

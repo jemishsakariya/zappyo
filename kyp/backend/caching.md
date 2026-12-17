@@ -48,7 +48,7 @@ zappyo:{env}:{area}:{rest}
 | `idem` | `zappyo:prod:idem:{routeHash}:{key}` | Stored response for an idempotency key (`routeHash`: the first 24 hex characters of the SHA-256 of method and route) |
 | `cache` | `zappyo:prod:cache:homepage` | A cached query result |
 | `origin` | `zappyo:prod:origin:{gameKey}` | Game-origin gate and headers |
-| `analytics` | `zappyo:prod:analytics:buffer` | Event buffer list |
+| `analytics` | `zappyo:prod:analytics:buffer`, `zappyo:prod:analytics:salt:{date}` | Event buffer list (at most 200,000 events); the day's visitor-hash salt (kept 2 days) |
 | `bull` | `zappyo:prod:bull:…` | BullMQ's own keys (prefix set in config) |
 
 `{env}` keeps development, test and production apart even on a shared Redis.
@@ -154,7 +154,7 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Tag created, edited, merged, deleted | `tags`, `tag:{slug}`; when a tag is renamed, hidden, merged or deleted, also `game:{slug}` of each public game with it; when a public address moved (a new slug; a visible tag merged), also `seo` |
 | Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home`, `navigation` (a menu may link to it, P4-BE-11); a published collection's new slug also `seo` |
 | Homepage section changed | `home` |
-| Trending or popularity recomputed | `games`, `home` |
+| Trending or popularity recomputed (`compute-trending`), or a day's plays added (`finalise-daily-statistics`) | `games`, `home`, through `POST /internal/analytics/refresh-rankings`: the API clears its cached reads and queues the website refresh (P7-BE-06) |
 | Navigation menu or its items changed (P4-BE-11, `navigation.cache-tags.ts`) | `navigation` |
 | CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing. The `developer-terms` page appearing or leaving (published, unpublished, deleted, a slug change to or from it) also refreshes `settings`: it opens or closes submissions (`submissionsOpen`, P6-BE-15) |
 | Blog post created, published, unpublished, edited, restored, deleted (P4-BE-08, `blogs.cache-tags.ts`) | While the public sees the post before or after: `blog`, `blog-post:{slug}` (old and new slug), `blog-category:{slug}` (old and new category); also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public post changes slug, index switch or category. A draft changes nothing |
@@ -217,8 +217,9 @@ sequenceDiagram
 - The worker finds the website at `WEB_INTERNAL_URL` with `REVALIDATE_SECRET`. Both are required in
   production; elsewhere, without `WEB_INTERNAL_URL` the job only logs a warning, so the API and worker run
   without the website.
-- Scheduled publishing and the trending job use the same function, so the website updates without anyone
-  clicking.
+- Scheduled publishing and the trending job use the same function (the API's cache invalidator, which the
+  trending job reaches through `POST /internal/analytics/refresh-rankings`), so the website updates without
+  anyone clicking.
 
 ## 8. HTTP cache headers the API sends
 

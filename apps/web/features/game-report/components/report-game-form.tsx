@@ -18,7 +18,7 @@ import { BotCheck, useBotCheck } from '@/features/bot-check';
 import { useIdempotencyKey } from '@/hooks/use-idempotency-key';
 import { fieldError, inputErrorProps } from '@/lib/field-props';
 import { BOT_CHECK_PENDING_MESSAGE, publicFormErrorMessage } from '@/lib/form-messages';
-import { ApiNotFoundError } from '@/services/api-errors';
+import { ApiNotFoundError, isFeatureDisabled } from '@/services/api-errors';
 import { sendGameReport } from '@/services/game-reports.service';
 
 import { REPORT_REASON_LABELS, reportPageFacts, type ReportedGame } from '../lib/report-details';
@@ -48,6 +48,10 @@ export type ReportGameFormProps = {
 };
 
 function messageFor(error: unknown): string {
+  if (isFeatureDisabled(error)) {
+    // An admin switched reports off after the page was drawn (decision 0030 section 7).
+    return 'Reporting problems is switched off right now.';
+  }
   return error instanceof ApiNotFoundError
     ? GAME_NOT_REPORTABLE_MESSAGE
     : publicFormErrorMessage(error);

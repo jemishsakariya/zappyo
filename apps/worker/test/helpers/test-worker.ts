@@ -66,6 +66,7 @@ export function unusedInternalApi(): InternalApi {
     submissionScanFinished: () => Promise.reject(new Error('This test does not call the API.')),
     requeueStuckSubmissionScans: () =>
       Promise.reject(new Error('This test does not call the API.')),
+    refreshGameRankings: () => Promise.reject(new Error('This test does not call the API.')),
   };
 }
 

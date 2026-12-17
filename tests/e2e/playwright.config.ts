@@ -104,6 +104,8 @@ export default defineConfig({
         WEB_ORIGIN: WEB_TEST_ORIGIN,
         // The bot check never calls Cloudflare in tests (decision 0029).
         BOT_CHECK_MODE: 'test',
+        // The headless test browser counts as a visitor in analytics (never in production).
+        ANALYTICS_TEST_TRAFFIC: 'allow',
       },
       reuseExistingServer: !isCi,
       timeout: 60_000,
@@ -156,6 +158,8 @@ export default defineConfig({
         // Indexing on, as in production, so the SEO checks see the real robots rules (P4-PL-03); the
         // website's own tests keep it off.
         WEB_ALLOW_INDEXING: 'true',
+        // Analytics events are sent from this automated browser too (decision 0030 section 6).
+        ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true',
       },
       reuseExistingServer: !isCi,
       timeout: 240_000,

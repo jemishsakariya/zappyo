@@ -66,6 +66,8 @@ export function toPublicCategory(
     current = byId.get(current.id)?.parent ?? null;
   }
   return {
+    // Public since Phase 7: the website's `category_view` names the category by id (decision 0030).
+    id: entry.row.id,
     ...toPublicCategoryListItem(entry, publicUrls),
     descriptionHtml: page.descriptionHtml,
     bannerUrl: readyImageUrlOf(page.bannerMedia, publicUrls),

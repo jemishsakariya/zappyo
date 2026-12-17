@@ -205,7 +205,7 @@ describe('GamePlayer', () => {
       const { user, frames, advance } = setUp({
         onPlayClick: () => calls.push('play-click'),
         onLoadStart: (event) => calls.push(`load-start ${event.cause}`),
-        onReady: () => calls.push('ready'),
+        onReady: (event) => calls.push(`ready ${event.signal}`),
         onTimeout: (event) => calls.push(`timeout ${event.seconds}`),
         onSessionEnd: (event) => calls.push(`session-end ${event.cause}`),
       });
@@ -216,7 +216,7 @@ describe('GamePlayer', () => {
       expect(calls).toEqual([
         'play-click',
         'load-start play',
-        'ready',
+        'ready frame-load',
         'session-end restart',
         'load-start restart',
         'timeout 60',

@@ -8,6 +8,7 @@ import {
   ReorderCategoriesBodySchema,
   UpdateCategoryBodySchema,
 } from './categories.schemas.js';
+import { PublicCategorySchema } from './public-category.schemas.js';
 
 const ID_A = '0190f0f0-0000-7000-8000-00000000000a';
 const ID_B = '0190f0f0-0000-7000-8000-00000000000b';
@@ -73,5 +74,32 @@ describe('category contracts', () => {
   it('takes the delete target from the query string', () => {
     expect(DeleteCategoryQuerySchema.parse({})).toEqual({});
     expect(DeleteCategoryQuerySchema.safeParse({ targetCategoryId: 'x' }).success).toBe(false);
+  });
+});
+
+describe('the public category page', () => {
+  const page = {
+    id: ID_A,
+    slug: 'racing',
+    name: 'Racing',
+    parentSlug: null,
+    depth: 1,
+    colorHue: null,
+    iconUrl: null,
+    isFeatured: false,
+    isIndexable: true,
+    gamesCount: 3,
+    descriptionHtml: '',
+    bannerUrl: null,
+    ancestors: [],
+    seo: null,
+    faqs: [],
+  };
+
+  it('gives the id `category_view` names, and reads an older answer without it as none', () => {
+    expect(PublicCategorySchema.parse(page).id).toBe(page.id);
+    const { id: _id, ...withoutId } = page;
+    expect(PublicCategorySchema.parse(withoutId).id).toBeNull();
+    expect(PublicCategorySchema.safeParse({ ...page, id: 'racing' }).success).toBe(false);
   });
 });
