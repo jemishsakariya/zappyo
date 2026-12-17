@@ -227,7 +227,10 @@ submission and the advertising screens, every read and every write (an allowed w
 to a `4xx` that is not `401` or `403`; a forbidden one gets `403`). A **custom role with only
 `tags.manage`** is made through the API before the file and deleted after it. Two checks keep the table
 whole: one fails when a `page.tsx` folder of `apps/admin/app` has no row (or a row has no folder), the other
-when a permission that changes something (every key but `*.view`) has no state-changing call.
+when a permission that changes something (every key but `*.view`) has no state-changing call. A role's
+session opens every screen before its API calls, which can pass the real limit of 600 admin calls a minute
+per session in a slower browser (Firefox in CI): a call answered `429` waits the `Retry-After` time and is
+sent again, at most three times. The limit itself is tested by `rate-limiter.integration.test.ts`.
 
 For each role and each route in [screens.md](./screens.md):
 
@@ -346,7 +349,10 @@ looked at. Change a budget only with the reason in the change log of the plan th
 - **TipTap (ProseMirror, 145 KiB) and Recharts (121 KiB) are separate chunks** loaded through `next/dynamic`.
   The test walks every screen and reads which scripts the page fetched: ProseMirror only on screens with a
   rich-text editor (seen on a game's Basic and Content tabs), Recharts only on the analytics screens (seen on
-  the Categories, Devices and Traffic sources reports with the demo data).
+  the Categories, Devices and Traffic sources reports with the demo data). To be sure both are really
+  measured on an empty database too (CI's), the test makes its own game with one day of numbers: the
+  editor on that game's Content tab must fetch TipTap and the Devices report's chart must fetch Recharts;
+  the game and its numbers are removed after the test.
 - The shared part is large: every panel screen loads about 445 KiB before its own code (the website loads
   279). The framework is about 155 KiB of it; the rest is our shell, Radix, the data table, Zod and the
   schemas. The budgets hold it where it is; making it smaller is not part of P8-AD-07.
@@ -368,6 +374,9 @@ while the pictures are taken. A difference above 1% of the pixels fails.
   drawn screenshots" writes each drawn image into the job log as base64 between `=== SCREENSHOT <path>` and
   `=== END SCREENSHOT`. Take the image from the log, look at it, and commit it in place of the approved one
   (the same procedure as the website). Accept new images from a CI run, not from another local browser.
+- **Replaced from CI (2026-12-17, run 50037061028):** the four status-badge and confirm-dialog images (dark
+  and light) drawn by CI's Chromium, whose text is a little narrower; the other twelve matched. In the
+  development container these four now differ by about 3% of their pixels: a known local-only failure.
 - A change to a building block that changes its look updates its images on purpose, in the same commit:
   run the spec with `--update-snapshots`, look at every new image, commit them.
 

@@ -9,9 +9,12 @@
 import { gzipSync } from 'node:zlib';
 
 import type { APIRequestContext, Page } from '@playwright/test';
+import pg from 'pg';
 
 import { expect, test } from './support/fixtures';
+import { createTestGame, deleteTestGames } from './support/games';
 import { PANEL_ROUTES, SIGN_IN_ROUTES } from './support/panel-routes';
+import { requiredEnv } from './support/test-env';
 
 const KIB = 1024;
 
@@ -186,12 +189,59 @@ test('every screen’s JavaScript stays within its budget', async ({ page, signI
   expect(overBudget, 'screens over their JavaScript budget').toEqual({});
 });
 
+/** Runs SQL on the test database. */
+async function withDatabase(work: (client: pg.Client) => Promise<void>): Promise<void> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The game whose day of numbers the chart check wrote, removed after the test. */
+let chartGameId: string | null = null;
+
+test.afterEach(async () => {
+  const gameId = chartGameId;
+  chartGameId = null;
+  if (gameId !== null) {
+    await withDatabase(async (client) => {
+      await client.query('delete from game_daily_statistics where game_id = $1', [gameId]);
+    });
+  }
+});
+
+test.afterEach(deleteTestGames);
+
+/**
+ * A test game with one day of numbers three days ago, so the game's content tab draws the rich-text
+ * editor and the device report draws its chart even on an empty database (CI's has no demo data).
+ */
+async function seedChartGame(page: Page): Promise<void> {
+  const game = await createTestGame(page, `Budget Game ${String(Date.now())}`, []);
+  chartGameId = game.id;
+  const statDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await withDatabase(async (client) => {
+    await client.query(
+      `insert into game_daily_statistics (id, stat_date, game_id, device, country, traffic_source,
+         page_views, unique_visitors, loaded_visitors, player_loads, launch_attempts, successful_loads,
+         failed_loads, failed_loads_timeout, load_time_ms_sum, load_time_count, sessions,
+         session_seconds_sum, favorites_added, likes)
+       values (uuidv7(), $1, $2, 'MOBILE', 'GB', 'DIRECT', 12, 8, 4, 5, 5, 5, 0, 0, 7500, 5, 4, 360, 0, 0)`,
+      [statDate, game.id],
+    );
+  });
+}
+
 test('TipTap loads only on screens with a rich-text editor, Recharts only on screens with charts', async ({
   page,
   signInAs,
 }) => {
   test.setTimeout(300_000);
   await signInAs({ roles: ['super-admin'] });
+  await seedChartGame(page);
   const libraries = new Map<string, Library[]>();
   const misplaced: string[] = [];
   const seen = new Map<Library, string[]>([
@@ -214,12 +264,9 @@ test('TipTap loads only on screens with a rich-text editor, Recharts only on scr
   expect(misplaced, 'a heavy library fetched by a screen that does not use it').toEqual([]);
 
   // And both really are measured: the editor and a chart fetch theirs once they are drawn.
-  const gameTab = (await screensToMeasure(page)).find((path) => path.endsWith('/content'));
-  if (gameTab !== undefined) {
-    await page.goto(gameTab);
-    await expect(page.locator('.ProseMirror').first()).toBeVisible();
-    expect(await librariesLoaded(page, libraries)).toContain('tiptap');
-  }
+  await page.goto(`/games/${chartGameId ?? ''}/content`);
+  await expect(page.locator('.ProseMirror').first()).toBeVisible();
+  expect(await librariesLoaded(page, libraries)).toContain('tiptap');
   await page.goto('/analytics/devices');
   await expect(page.locator('.recharts-wrapper, .recharts-surface').first()).toBeVisible();
   expect(await librariesLoaded(page, libraries)).toContain('recharts');
