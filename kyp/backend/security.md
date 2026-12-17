@@ -91,7 +91,7 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
 | `submission-create` | `POST /v1/submissions` | 3 / day | IP. Beside it, one email may send `submissions.maxPerEmailPerDay` submissions in 24 hours, counted in Postgres (`429 SUBMISSION_LIMIT_REACHED`, P6-BE-03) |
 | `submission-upload` | Every `/v1/submissions/{submissionId}/…` upload route, file removal and `uploads-finished` (P6-BE-05) | 30 / hour | IP; the upload token is checked on every call |
-| `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
+| `upload-sign` | `POST /v1/admin/upload-sessions/{uploadSessionId}/parts`, the admin's part and file signing (applied since P8-BE-01) | 2,000 / hour | IP |
 | `email-resend` | `POST /v1/auth/verify-email/resend`; `POST /v1/submissions/resend-verification` (P6-BE-04) | 3 / hour | IP |
 | `submission-status` | `POST /v1/submissions/status`, `…/status/upload-token` (P6-BE-07) and `POST /v1/submissions/verify-email` (P6-BE-04) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
 

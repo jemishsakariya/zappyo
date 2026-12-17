@@ -158,6 +158,21 @@ For **each route**:
 - [ ] State-changing routes: missing CSRF token or wrong `Origin` → `403`.
 - [ ] Lists: pagination meta is right; unknown sort field → `400`.
 
+Four generic tests walk **every registered route**, so a new route is covered without a new test (P8-BE-01):
+
+- `test/integration/admin-route-guard.integration.test.ts`: every admin route refuses a caller without a
+  session (`401`), a session before two-factor (`401 TOTP_REQUIRED`) and a session without the route's
+  permission (`403`).
+- `src/route-catalogue.test.ts`: the registered routes, the OpenAPI document and the route rows of
+  [api-design.md](./api-design.md) are the same list, both ways; each admin row names the route's
+  permission and each row names the route's rate-limit bucket (and no other); every bucket is used; every
+  error code is named in an API document.
+- `src/route-contracts.test.ts`: every request body is strict at every level, every public read declares
+  its response, and no response schema can carry a secret, a hash, a storage key, a raw address or, on a
+  public route, an admin-only field or a database `id` outside a short list with reasons. Answers are
+  serialised through their Zod schema, so the schema is the whole answer.
+- The route list comes from `app.registeredRoutes` (`common/http/route-list.ts`).
+
 For **each service**:
 
 - [ ] Every business rule has a unit test for the allowed and the refused case.

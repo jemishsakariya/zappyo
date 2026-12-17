@@ -52,6 +52,7 @@ import { registerErrorHandling } from './common/errors/index.js';
 import { createHtmlSanitizer } from './common/html/sanitize.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
+import { registerRouteList } from './common/http/route-list.js';
 import { registerResponseHeaders } from './common/http/security-headers.js';
 import { createProxyTrust } from './common/http/trusted-proxies.js';
 import { registerOpenApi } from './common/openapi/openapi.js';
@@ -161,6 +162,8 @@ export async function buildApp({
     trustProxy: (address) => isTrustedProxy(address),
   }).withTypeProvider<ZodTypeProvider>();
 
+  // First, so it sees every route registered after it.
+  registerRouteList(app);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);

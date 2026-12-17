@@ -45,7 +45,7 @@ questions and team choices for the phase are in
 
 ### Security
 
-- [ ] **P8-BE-01 — Route-by-route review**
+- [x] **P8-BE-01 — Route-by-route review**
   - **Do:** Walk every route in the generated OpenAPI document. For each: schema is strict, permission is
     right, rate-limit bucket chosen, error codes documented, response has no internal fields. Fix gaps.
   - **Where:** all of `apps/api/src/modules/`; a checklist file attached to the pull request.
@@ -64,6 +64,30 @@ questions and team choices for the phase are in
     (`apps/api/src/common/openapi/openapi.ts`) and Swagger UI is off in production. Internal fields are
     checked per module (for example `INTERNAL_FIELDS` in `categories.public-mapper.test.ts`), not for every
     route: the Tests line is corrected to say the generic tests are written here.
+  - **Built (2026-12-17):** the app keeps every route it registers with its schemas and bucket
+    (`app.registeredRoutes`, `apps/api/src/common/http/route-list.ts`). The review is automated, so it is
+    the checklist and runs on every pull request: `apps/api/src/route-catalogue.test.ts` compares the 316
+    registered routes, the OpenAPI document (every route but `/internal/*`, which is hidden) and the 317
+    method-and-path entries of [../api-design.md](../api-design.md) both ways (Swagger UI's own pages left
+    out), checks each admin row names the route's permission, each row names the route's own rate-limit
+    bucket and no other, every bucket is used by a route, and every error code is named in an API document;
+    `apps/api/src/route-contracts.test.ts` checks every request body is strict at every level, every public
+    read declares its response, and no response schema can carry a hash, an encrypted value, a password,
+    a storage key, a raw address or a secret (only two-factor enrolment answers its secret), nor on a public
+    route an admin-only field or a database `id` outside a listed few with reasons. The generic permission
+    test already existed (`test/integration/admin-route-guard.integration.test.ts`, every admin route `401`
+    without a session, `401 TOTP_REQUIRED`, `403` without the permission). Gaps found and fixed: the
+    `upload-sign` bucket was defined but used by no route (now on
+    `POST /v1/admin/upload-sessions/{uploadSessionId}/parts`, counted per IP like every route bucket;
+    [../security.md](../security.md) said per session); eight admin-auth rows did not name their bucket;
+    five error codes (`ROUTE_NOT_FOUND`, `IDEMPOTENCY_KEY_IN_PROGRESS`, `RATE_LIMITED`, `INTERNAL_ERROR`,
+    `BOT_CHECK_UNAVAILABLE`) were in no document ([../../api-design.md](../../api-design.md) section 5).
+    Found and kept on purpose: query strings ignore unknown keys (tracking parameters must not break a
+    page; bodies stay strict), and 44 state-changing routes take no body at all.
+  - **Tests (passed, 2026-12-17):** `pnpm --filter @zappyo/api test` (726 tests, with the 10 of
+    `route-catalogue.test.ts` and the 7 of `route-contracts.test.ts`); `pnpm --filter @zappyo/api
+    test:integration -- test/integration/admin-route-guard.integration.test.ts src/modules/uploads` (with
+    the new "limits part signing with the upload-sign bucket").
 
 - [ ] **P8-BE-02 — Pipeline abuse tests**
   - **Do:** Run every malicious fixture, plus new ones written for this review (deep nesting, huge file
@@ -345,3 +369,4 @@ questions and team choices for the phase are in
 | 2026-12-04 | Plan created. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-BE-01's generic permission and public-field tests are written here (today the checks are per module); P8-BE-02 no longer lists mixed-case duplicates as new (the fixture exists); P8-BE-03 also tries `/api/internal/…` and `/api/health/…`; P8-BE-04 writes the missing re-encryption script and rotates the shared secrets, as there are no separate session or preview secrets (keys derived from `ENCRYPTION_KEY`); P8-BE-05 also trims the Prisma CLI out of the images. No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
+| 2026-12-17 | P8-BE-01 done: the route list, the route-to-document comparison and the generic schema checks; `upload-sign` applied to admin part signing; admin-auth rows name their buckets; five error codes documented. |

@@ -13,6 +13,8 @@ apps/api/
 ├── src/
 │   ├── main.ts                    Starts the server. Nothing else.
 │   ├── app.ts                     Builds the Fastify app: plugins, modules, error handler. Used by main.ts and by tests.
+│   ├── route-catalogue.test.ts    Registered routes = OpenAPI document = api-design.md rows; permissions, buckets, error codes (P8-BE-01)
+│   ├── route-contracts.test.ts    Every route's schemas: strict bodies, no secret or internal field in any answer (P8-BE-01)
 │   │
 │   ├── config/
 │   │   ├── config.ts              Reads and validates every environment variable once (Zod)
@@ -20,7 +22,7 @@ apps/api/
 │   │
 │   ├── common/                    Code shared by all modules. No business rules here.
 │   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
-│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms)
+│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms), route-list.ts (`app.registeredRoutes`, every route with its schemas, for the generic route tests)
 │   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
 │   │   │                          (player-session.ts, `config.player`), the CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
@@ -93,7 +95,8 @@ apps/api/
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
-│   ├── helpers/                   buildTestApp() (real app, test config, readable log lines), loginAsAdmin(), factories
+│   ├── helpers/                   buildTestApp() (real app, test config, readable log lines), loginAsAdmin(), factories,
+│   │                              api-design-doc.ts (reads the route rows of kyp/backend/api-design.md)
 │   └── integration/               Tests that cross several modules
 ├── package.json
 ├── tsconfig.json                  Type-checks src and test; tsconfig.build.json compiles src to dist
