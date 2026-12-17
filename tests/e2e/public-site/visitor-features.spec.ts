@@ -132,8 +132,14 @@ test('each page type has no accessibility problems axe can find', async ({ page,
       await expect(site.getByRole('heading', { level: 1 })).toBeAttached();
     });
     const results = await new AxeBuilder({ page: site }).analyze();
+    // Each problem names its elements, so a failure in CI says what to fix.
     expect(
-      results.violations.map((violation) => `${path} ${violation.id}: ${violation.help}`),
+      results.violations.map(
+        (violation) =>
+          `${path} ${violation.id}: ${violation.help} (${violation.nodes
+            .map((node) => `${node.target.join(' ')}: ${node.failureSummary ?? ''}`)
+            .join('; ')})`,
+      ),
     ).toEqual([]);
   }
 });
