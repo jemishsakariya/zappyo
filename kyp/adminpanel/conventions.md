@@ -2,9 +2,9 @@
 
 Admin-specific code rules. They add to the root [../conventions.md](../conventions.md) and never replace it.
 
-The admin panel has about sixty screens. They must all feel like one product and be built the same way.
-So there is **one pattern for lists, one for forms and one for destructive actions.** Learn these three and
-you can read any screen.
+The admin panel has 98 routes (`page.tsx` files, 2026-12-17). They must all feel like one product and be
+built the same way. So there is **one pattern for lists, one for forms and one for destructive actions.**
+Learn these three and you can read any screen.
 
 ## 1. Data fetching
 
@@ -28,20 +28,25 @@ you can read any screen.
 - **Query keys** are built by one small factory per feature, so invalidation is predictable:
 
 ```ts
+// features/categories/api/categories.queries.ts
 export const categoryKeys = {
   all: ['categories'] as const,
-  list: (params: CategoryListParams) => ['categories', 'list', params] as const,
-  detail: (categoryId: string) => ['categories', 'detail', categoryId] as const,
+  tree: () => [...categoryKeys.all, 'tree'] as const,
+  detail: (categoryId: string) => [...categoryKeys.all, 'detail', categoryId] as const,
 };
 ```
 
-- After a successful change, invalidate the keys the change affects. Do not patch the cache by hand unless a
-  plan step asks for an optimistic update.
+- After a successful change, put the item the API returned in its detail key (`setQueryData`), or invalidate
+  the keys the change affects; most hooks do both. Never change the cache before the API has answered (an
+  optimistic update) unless a plan step asks for it: the sortable lists, which save a new order and snap
+  back if refused, are the one case (`components/sortable/use-saved-order.ts`).
 - The UI switches on `error.code`, never on `error.message`.
 
 ## 2. The list-screen pattern
 
-Every list screen uses the shared `DataTable` from `components/data-table`.
+Every table screen uses the shared `DataTable` from `components/data-table`. Ordered lists use
+`SortableList` or `SortableTree` instead (the categories tree, the homepage sections, menus, FAQs), and the
+media library its grid (`MediaBrowser`).
 
 Rules:
 
@@ -67,6 +72,9 @@ Rules:
    category); such an action resolves `false` when its dialog is cancelled, and the rows stay selected.
 8. Every list has the four states: skeleton rows while loading, the table, an empty state (different text
    for "nothing yet" and "no results for these filters"), and an error state with a Retry button.
+
+An illustration of the pattern (the real categories screen is a tree; `features/tags/components/tags-screen.tsx`
+and `features/collections/components/collections-screen.tsx` are real list screens):
 
 ```tsx
 /** Categories list screen. */
@@ -107,7 +115,7 @@ Every create and edit form uses React Hook Form with the **same Zod schema the A
 Rules:
 
 1. `useAppForm(schema, defaultValues)` makes the form with its resolver from the shared schema
-   (`CreateCategorySchema`, `UpdateCategorySchema`), and `<AppForm form label onSave>` wraps the fields.
+   (`CreateCategoryBodySchema`, `UpdateCategoryBodySchema`), and `<AppForm form label onSave>` wraps the fields.
    Never write a second set of validation rules in the admin app, and never call `useForm` directly.
 2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
    `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `RadioField` (a few choices that each
@@ -153,8 +161,9 @@ Rules:
    fields read only when `canEdit` is false, and after a save puts the returned game in
    `gameKeys.detail(id)` and marks `gameKeys.publishCheck(id)` out of date. The warning dots come from
    `GET …/publish-check` through `requirementTab`: change that map when a requirement moves to another tab.
-   **As built (P4-AD-02):** `canEdit` is decided per tab by `tabEditRule` (`editor-tabs.ts`): `games.edit`
-   for every tab, and `games.edit` or `seo.manage` for the SEO tab (decision 0025 point 3).
+   **As built (P4-AD-02, P5-AD-07):** `canEdit` is decided per tab by `tabEditRule` (`editor-tabs.ts`):
+   `games.edit` for every tab, `games.edit` or `seo.manage` for the SEO tab (decision 0025 point 3), and
+   `games.edit` or `ads.manage` for the Advertising tab.
    **As built (P2-AD-12):** the Basic tab (`GameBasicForm`) is the pattern for the next tabs: its schema
    takes each field from `UpdateGameBodySchema.shape`, an empty optional box is mapped to `null` before the
    shared schema checks it, the save sends every field of the tab with the `updatedAt` it loaded, and
@@ -184,8 +193,10 @@ Rules:
    ad disable, a robots rule that blocks the whole site. A form save that needs such a confirm asks from its
    `onSave` and throws `SaveCancelledError` (`components/form`) when the admin declines: the form keeps its
    changes, with no banner and no toast (P4-AD-05).
-4. **Soft delete where the data model allows.** Deleted games, pages and posts go to a Trash view and can be
-   restored. After a soft delete, the toast offers **Undo** for a few seconds.
+4. **Soft delete where the data model allows.** As built, only games have a bin in the panel: a game moved
+   to the bin can be restored from `/games/trash` (the **Bin**), and the toast offers **Undo** (P2-AD-22).
+   Pages and posts are soft-deleted by the API too, but the panel has no bin or Undo for them yet: their
+   Delete asks first and says what happens.
 5. Things that cannot be undone say so in the dialog: "This cannot be undone."
 6. If the API refuses (for example, a category still has games), show the reason and the way forward
    ("Move its 12 games to another category first"), not just "Error".
@@ -235,14 +246,15 @@ Every screen and every panel that loads data must build all four:
 
 | State | Component | Rule |
 |---|---|---|
-| Loading | `TableSkeleton`, `FormSkeleton`, `CardSkeleton` | Same shape as the real content, so nothing jumps |
+| Loading | `TableSkeleton`, `FormSkeleton`, `PageHeaderSkeleton` inside a `LoadingRegion` (`components/feedback/skeletons.tsx`) | Same shape as the real content, so nothing jumps |
 | Success | The real content | — |
-| Empty | `EmptyState` | Says what this is, why it is empty, and offers the next action if the user is allowed |
-| Error | `ErrorState` | Plain message, Retry button, request id |
+| Empty | `EmptyState` (`@zappyo/ui`) | Says what this is, why it is empty, and offers the next action if the user is allowed |
+| Error | `LoadErrorState` (`components/feedback`, over `ErrorState` of `@zappyo/ui`) | Plain message, Retry button, request id |
 
 ## 8. Other rules
 
-- **Routes are never typed as strings.** Use `routes.games.edit(gameId)` from `lib/routes.ts`.
+- **Routes are never typed as strings.** Use `routes.game(gameId)` or `routes.gameTab(gameId, 'builds')` from
+  `lib/routes.ts`.
 - **Status values are never typed as strings in JSX.** Use `<StatusBadge kind="game" value={game.status} />`.
 - **Dates** are shown in the admin's local time with the shared date formatter. The API always sends UTC.
 - **Polling** (build status) uses the query hook's refetch interval and stops at a final status
@@ -257,11 +269,13 @@ Every screen and every panel that loads data must build all four:
   the hook (`components/inbox-counts/counted-lists.ts`, P6-AD-08), as the website does.
 - **No third-party scripts** are ever added to the admin app. See [security.md](./security.md).
 - **Submitted or uploaded text** is rendered as plain text unless it passed the sanitiser. Never use
-  `dangerouslySetInnerHTML` outside the one sanitised rich-text viewer.
+  `dangerouslySetInnerHTML` outside the one sanitised rich-text viewer (the theme and sidebar scripts are the
+  only other files allowed, fixed strings with no outside input; [security.md](./security.md) section 7).
 
 ## 9. A short readable example
 
-One save hook, written the way all of them should be.
+One save hook, simplified (the real one is `useUpdateCategory` in `features/categories/api/categories.queries.ts`;
+the "Category saved" toast comes from the form's `savedMessage`, not the hook).
 
 ```ts
 /** Saves an existing category. Refreshes the list and the detail on success. */
@@ -270,9 +284,9 @@ export function useUpdateCategory(categoryId: string) {
 
   return useMutation({
     mutationFn: (input: UpdateCategoryInput) => updateCategory(categoryId, input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: categoryKeys.all });
-      toast.success('Category saved');
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(categoryKeys.detail(saved.id), saved);
+      await queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
     },
     // Errors are handled by the form: field errors, stale-update dialog or error banner.
   });

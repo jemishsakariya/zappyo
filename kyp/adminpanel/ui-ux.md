@@ -47,8 +47,7 @@ Every signed-in screen sits inside the same shell.
 - Items are grouped. Group titles are small uppercase labels. Groups and items come from `lib/navigation.ts`. Each item also has a one-line description, used by its shortcut card on the dashboard.
 - An item is shown only if the user has its permission. A group with no visible items is hidden.
 - The current item is highlighted with the surface-2 background and a bold label.
-- Items with waiting work show a small count badge (pending submissions, open reports, failed builds).
-  Built in P6-AD-08 for Submissions, Contact messages and Game reports (`components/inbox-counts/`): the
+- Items with waiting work show a small count badge. Built in P6-AD-08 for Submissions, Contact messages and Game reports (`components/inbox-counts/`): the
   number after the label in a small pill, "99+" past 99, nothing at zero or for a list the admin may not
   open; screen readers hear "Contact messages (3 waiting)". The counts come from
   `GET /v1/admin/inbox-counts`, read when the panel opens, every 60 seconds and on each page change, and
@@ -59,19 +58,21 @@ Every signed-in screen sits inside the same shell.
 | (top) | Dashboard |
 | Catalogue | Games, Categories, Tags, Collections, Media |
 | Submissions | Submissions, Developers |
-| Website | Homepage, Navigation, Pages, Blog, FAQs |
-| SEO | SEO settings, Redirects, Robots and sitemap, Metadata report, Broken links |
-| Advertising | Providers, Placements, Ad units, Campaigns, ads.txt, Consent, Reports |
+| Website | Homepage, Navigation, Pages, Blog posts, Blog categories, Blog tags, Blog authors, FAQs |
+| SEO | SEO settings, Redirects, Robots and sitemap, Missing metadata, Broken links |
+| Advertising | Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad rules, ads.txt, Consent, Ad reports |
 | Insights | Analytics |
 | Inbox | Contact messages, Game reports |
-| System | Admin users, Roles, Audit log, Settings, Feature flags, Jobs, Storage |
+| System | Admin users, Roles, Settings, Feature flags, Jobs, Storage, Audit log |
+
+The table is the sidebar as built (`NAVIGATION` in `lib/navigation.ts`, checked 2026-12-17), in its order.
 
 ### Top bar
 
 - Height 56 px, sticky.
 - Left: sidebar toggle, then breadcrumbs (`Games / Car Racing / Builds`). The last crumb is plain text.
 - Right: system status chips when relevant (**Ads off**, **Test mode**, **Maintenance mode** — each is a
-  coloured chip that links to the setting), theme toggle, user menu (name, email, roles, My account, Sign out).
+  coloured chip, shown to every admin, that links to the setting for an admin who may open it), theme toggle, user menu (name, email, roles, My account, Sign out).
 
 ### Page header
 
@@ -128,7 +129,8 @@ Use the spacing scale from the design system. These are the admin defaults:
 - **Character counters** on fields with a recommended length (meta title, meta description).
 - **The game editor uses tabs** because it is large:
 
-  `Basic` · `Media` · `Game configuration` · `Content` · `SEO` · `Publication` · `Builds` · `Advertising`
+  `Basic` · `Media` · `Game configuration` · `Content` · `SEO` · `Publication` · `Builds` · `Advertising` ·
+  `Analytics` (shown only with `analytics.view`)
 
   - Each tab is its own route and saves on its own.
   - A tab with errors or missing required data shows a small warning dot.
@@ -396,7 +398,8 @@ The admin panel is designed for desktop first, but must be usable on a tablet an
 These widths are the admin Tailwind breakpoints `md` (768), `lg` (1024) and `xl` (1280), set in
 `apps/admin/styles/globals.css`.
 
-Game upload and the game preview work on mobile but show a note that a desktop is recommended.
+Game upload and the game preview work on mobile. A note that a desktop is recommended was planned there and
+is **not built**.
 
 ## 15. Dark and light theme
 
