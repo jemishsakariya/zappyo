@@ -75,7 +75,7 @@ test('a game with a live build and every required line is published from the Pub
 
   await openPublication(page, game.id);
   await expect(requiredLines(page).filter({ hasText: 'Missing' })).toHaveCount(0);
-  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   await expect(page.getByText('Game published')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View on site (opens in a new tab)' })).toBeVisible();
 

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import type { JSX, ReactNode } from 'react';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
+import { LoadingRegion, PreviewSkeleton } from '@/components/feedback/skeletons';
 import { PageHeader } from '@/components/layout/page-header';
 import { GamePreviewFrame } from '@/features/game-builds';
 import { useFullPageLoad } from '@/hooks/use-full-page-load';
@@ -110,7 +111,11 @@ export function SubmissionPreview({
 
   function body(): JSX.Element {
     if (query.isPending) {
-      return <Notice>Loading the submission…</Notice>;
+      return (
+        <LoadingRegion label="Loading the submission">
+          <PreviewSkeleton />
+        </LoadingRegion>
+      );
     }
     if (query.isError) {
       if (isApiError(query.error, 'NOT_FOUND') || isApiError(query.error, 'VALIDATION_ERROR')) {

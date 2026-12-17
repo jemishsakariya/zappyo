@@ -250,6 +250,10 @@ describe('FullDashboard', () => {
         .map((cell) => cell.textContent),
     ).toEqual(['3', '0', '0']);
     expect(textOf(within(queues).getByRole('row', { name: /^Maintenance/ }))).toContain('Paused');
+    const paused = within(within(queues).getByRole('row', { name: /^Maintenance/ })).getByText(
+      'Paused',
+    );
+    expect(paused.getAttribute('data-tone')).toBe('warning');
     expect(within(queues).getByRole('link', { name: 'Open jobs' }).getAttribute('href')).toBe(
       '/system/jobs',
     );

@@ -86,3 +86,8 @@ export function FormSkeleton({ fields = 4 }: FormSkeletonProps): JSX.Element {
     </div>
   );
 }
+
+/** A game's preview while it loads: the frame's box, so the page does not jump when the game appears. */
+export function PreviewSkeleton(): JSX.Element {
+  return <Skeleton className="aspect-video w-full max-w-5xl rounded-lg" />;
+}

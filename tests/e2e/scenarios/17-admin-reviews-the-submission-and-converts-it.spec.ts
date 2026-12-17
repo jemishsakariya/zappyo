@@ -259,7 +259,7 @@ test('a reviewer reads the scan, previews the game in isolation, asks for change
     .getByRole('textbox', { name: 'Message to the developer (optional)' })
     .fill(APPROVAL_NOTE);
   await expectEmailPreview(approve, APPROVAL_NOTE);
-  await approve.getByRole('button', { name: 'Approve', exact: true }).click();
+  await approve.getByRole('button', { name: 'Approve submission', exact: true }).click();
   await expect(page.getByText('Submission approved. The developer is emailed.')).toBeVisible();
 
   const convert = page.getByRole('button', { name: 'Convert to draft game' });

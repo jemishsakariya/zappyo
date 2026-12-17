@@ -29,7 +29,7 @@ export const GAME_BULK_ACTIONS: readonly GameBulkActionSpec[] = [
       title: `Publish ${gamesText(count)}?`,
       description:
         'Each game goes live on the website now. A game that is not ready stays as it is, and the result says what it is missing.',
-      confirmLabel: 'Publish',
+      confirmLabel: `Publish ${gamesText(count)}`,
       tone: 'default',
     }),
   },
@@ -42,7 +42,7 @@ export const GAME_BULK_ACTIONS: readonly GameBulkActionSpec[] = [
     confirm: (count) => ({
       title: `Hide ${gamesText(count)}?`,
       description: 'They leave the website at once. You can publish them again later.',
-      confirmLabel: 'Hide',
+      confirmLabel: `Hide ${gamesText(count)}`,
       tone: 'default',
     }),
   },
@@ -55,7 +55,7 @@ export const GAME_BULK_ACTIONS: readonly GameBulkActionSpec[] = [
     confirm: (count) => ({
       title: `Archive ${gamesText(count)}?`,
       description: 'They leave the website and the active lists. You can publish them again later.',
-      confirmLabel: 'Archive',
+      confirmLabel: `Archive ${gamesText(count)}`,
       tone: 'danger',
     }),
   },
@@ -69,7 +69,7 @@ export const GAME_BULK_ACTIONS: readonly GameBulkActionSpec[] = [
       title: `Delete ${gamesText(count)}?`,
       description:
         'They leave the website and go to the bin, where they can be restored for a while.',
-      confirmLabel: 'Delete',
+      confirmLabel: `Delete ${gamesText(count)}`,
       tone: 'danger',
     }),
   },

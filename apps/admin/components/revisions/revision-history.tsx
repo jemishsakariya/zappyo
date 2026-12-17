@@ -144,7 +144,7 @@ function RevisionPanel({
           <ConfirmDialog
             title={`Restore revision ${String(revision.revisionNumber)}?`}
             description={`Its title and text replace the ${itemLabel}’s current ones and are saved as a new revision. The current version stays in the history, so you can go back to it.`}
-            confirmLabel="Restore"
+            confirmLabel="Restore revision"
             trigger={
               <Button variant="accent" size="sm">
                 <RotateCcw aria-hidden="true" />

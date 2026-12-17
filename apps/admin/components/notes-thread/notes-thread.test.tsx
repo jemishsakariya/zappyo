@@ -111,6 +111,13 @@ describe('NotesThread', () => {
     expect(container.querySelector('b, script, img')).toBeNull();
   });
 
+  it('adds with a secondary button, so the screen keeps its one primary action (P8-AD-08)', () => {
+    render(<Harness />);
+    const add = screen.getByRole('button', { name: 'Add note' });
+    expect(add.className).toContain('bg-surf2');
+    expect(add.className).not.toContain('bg-acc-fill');
+  });
+
   it('refuses an empty note and keeps the focus in the box', async () => {
     const user = userEvent.setup();
     render(<Harness />);

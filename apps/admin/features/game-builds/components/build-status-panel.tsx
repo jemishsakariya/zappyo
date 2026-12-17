@@ -6,10 +6,11 @@ import { Check, CircleX } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 
-import { Button, buttonVariants, cn } from '@zappyo/ui';
+import { Button, Skeleton, buttonVariants, cn } from '@zappyo/ui';
 
 import { toast } from '@/components/feedback/toast-store';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
+import { LoadingRegion } from '@/components/feedback/skeletons';
 import { StatusBadge } from '@/components/status-badge';
 import { formatFileSize } from '@/lib/format';
 import { GAME_TYPE_LABELS } from '@/lib/game-type-labels';
@@ -92,9 +93,10 @@ export function BuildStatusPanel({
   }
   if (build === undefined) {
     return (
-      <p role="status" className="text-body-sm text-mute">
-        Loading the build…
-      </p>
+      <LoadingRegion label="Loading the build">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-16 w-full rounded-md" />
+      </LoadingRegion>
     );
   }
   return (

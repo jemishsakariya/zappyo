@@ -78,7 +78,7 @@ function TwoFactorDetails({ status }: { status: TwoFactorStatus }): JSX.Element 
           code from an authenticator app on your phone each time you sign in.
         </p>
         <div>
-          <Button asChild variant="accent">
+          <Button asChild variant="soft">
             <Link href={routes.accountTwoFactor()}>Turn on two-factor</Link>
           </Button>
         </div>

@@ -247,7 +247,7 @@ test('a feature flag switched off turns its website route off, and on again', as
 
   await ratings.click();
   const dialog = page.getByRole('alertdialog', { name: 'Turn Ratings off?' });
-  await dialog.getByRole('button', { name: 'Turn off' }).click();
+  await dialog.getByRole('button', { name: 'Turn Ratings off' }).click();
   await expect(dialog).toBeHidden();
   await expect(ratings).not.toBeChecked();
   await expect.poll(ratingAnswer).toBe('403 FEATURE_DISABLED');
@@ -260,7 +260,7 @@ test('a feature flag switched off turns its website route off, and on again', as
   await ratings.click();
   await page
     .getByRole('alertdialog', { name: 'Turn Ratings on?' })
-    .getByRole('button', { name: 'Turn on' })
+    .getByRole('button', { name: 'Turn Ratings on' })
     .click();
   await expect(ratings).toBeChecked();
   await expect.poll(ratingAnswer).toBe('404');

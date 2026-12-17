@@ -112,6 +112,12 @@ Every create and edit form uses React Hook Form with the **same Zod schema the A
 ([decision 0006](../decisions/0006-zod-schemas-are-the-single-contract.md),
 [AD-0004](./decisions/AD-0004-one-form-pattern-with-stale-update-handling.md)).
 
+The sign-in and account-security forms (sign in, two-factor code, forgot and reset password, change
+password, turn two-factor on or off, new recovery codes; `features/auth`) are not create or edit forms: they
+have no saved item, no "Unsaved changes", no stale update and no guard. They use React Hook Form with the
+shared schema's `zodResolver` and the `Field` of `@zappyo/ui` directly; a failure that belongs to no field
+shows in one alert (checked in P8-AD-08). Every other form follows the rules below.
+
 Rules:
 
 1. `useAppForm(schema, defaultValues)` makes the form with its resolver from the shared schema
@@ -188,7 +194,9 @@ Rules:
 
 1. **Always confirm** with the shared `ConfirmDialog`. The dialog says exactly what will happen and to which
    item, in plain words: "Hide 'Car Racing'? It will disappear from the website right away."
-2. The confirm button names the action ("Hide game"), never just "OK". Dangerous confirms use the danger style.
+2. The confirm button names the action and what it acts on ("Hide game", "Delete 3 games", "Restore
+   revision", "Turn off two-factor"), never just "OK" or a bare verb ("Hide"). Dangerous confirms use the
+   danger style.
 3. **High-impact actions need typing** the item name or the word shown: permanent delete, merge, emergency
    ad disable, a robots rule that blocks the whole site. A form save that needs such a confirm asks from its
    `onSave` and throws `SaveCancelledError` (`components/form`) when the admin declines: the form keeps its
@@ -246,7 +254,7 @@ Every screen and every panel that loads data must build all four:
 
 | State | Component | Rule |
 |---|---|---|
-| Loading | `TableSkeleton`, `FormSkeleton`, `PageHeaderSkeleton` inside a `LoadingRegion` (`components/feedback/skeletons.tsx`) | Same shape as the real content, so nothing jumps |
+| Loading | `TableSkeleton`, `FormSkeleton`, `PageHeaderSkeleton`, `PreviewSkeleton` (a game frame) inside a `LoadingRegion` (`components/feedback/skeletons.tsx`) | Same shape as the real content, so nothing jumps. A line of text is only for a step of work the admin waits for ("Getting a private address…"), not for loading |
 | Success | The real content | — |
 | Empty | `EmptyState` (`@zappyo/ui`) | Says what this is, why it is empty, and offers the next action if the user is allowed |
 | Error | `LoadErrorState` (`components/feedback`, over `ErrorState` of `@zappyo/ui`) | Plain message, Retry button, request id |

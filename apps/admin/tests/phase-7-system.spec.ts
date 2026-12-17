@@ -152,7 +152,7 @@ test('a failed build is listed with its reason, retried from Failed uploads and 
   await menu.click();
   await page.getByRole('menuitem', { name: 'Retry' }).click();
   const dialog = page.getByRole('alertdialog', { name: `Retry ${title}, version 1?` });
-  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await dialog.getByRole('button', { name: 'Retry build' }).click();
   await expect(page.getByText(`${title}, version 1 queued again`)).toBeVisible();
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
   await expect

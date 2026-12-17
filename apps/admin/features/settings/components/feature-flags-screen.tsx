@@ -136,7 +136,7 @@ function FlagList({ loaded }: { loaded: FeaturesSettingsGroup }): JSX.Element {
             ? 'The feature shows on the website again within a few seconds.'
             : 'The feature disappears from the website within a few seconds and its requests are refused until you turn it back on.'
         }
-        confirmLabel={`Turn ${verb}`}
+        confirmLabel={`Turn ${pending?.row.label ?? ''} ${verb}`}
         tone={pending?.isOn === true ? 'default' : 'danger'}
         returnFocusTo={opener}
         onConfirm={async () => {

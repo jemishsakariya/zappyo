@@ -110,7 +110,7 @@ export function TurnOffTwoFactorDialog(): JSX.Element {
               </Button>
             </DialogClose>
             <Button type="submit" variant="danger" disabled={isSubmitting}>
-              {isSubmitting ? 'Working…' : 'Turn off'}
+              {isSubmitting ? 'Working…' : 'Turn off two-factor'}
             </Button>
           </div>
         </form>

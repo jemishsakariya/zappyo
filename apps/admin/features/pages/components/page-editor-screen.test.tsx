@@ -254,7 +254,7 @@ describe('the status actions', () => {
     const user = renderEdit();
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Publish 'About us'?" });
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish page' }));
     await waitFor(() => {
       expect(actionNames()).toEqual(['Preview', 'Unpublish']);
     });
@@ -277,7 +277,7 @@ describe('the status actions', () => {
     await user.click(screen.getByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/still marked “Needs legal review”/)).toBeDefined();
-    await user.click(within(dialog).getByRole('button', { name: 'Publish anyway' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish page anyway' }));
     await waitFor(() => {
       expect(api.publishPage).toHaveBeenCalledWith('about', {
         updatedAt: UPDATED_AT,
@@ -311,7 +311,7 @@ describe('the status actions', () => {
     const user = renderEdit();
     await user.click(await screen.findByRole('button', { name: 'Schedule…' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Schedule 'About us'?" });
-    const confirm = within(dialog).getByRole('button', { name: 'Schedule' });
+    const confirm = within(dialog).getByRole('button', { name: 'Schedule publishing' });
     const field = within(dialog).getByLabelText('Publish on');
     fireEvent.change(field, { target: { value: '2020-01-02T10:30' } });
     expect(within(dialog).getByText('Choose a time in the future.')).toBeDefined();
@@ -336,7 +336,7 @@ describe('the status actions', () => {
     await user.click(await screen.findByRole('button', { name: 'Unpublish' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Unpublish 'About us'?" });
     expect(within(dialog).getByText(/Visitors get “Page not found” at \/about/)).toBeDefined();
-    await user.click(within(dialog).getByRole('button', { name: 'Unpublish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Unpublish page' }));
     await waitFor(() => {
       expect(api.unpublishPage).toHaveBeenCalledWith('about', { updatedAt: UPDATED_AT });
     });
@@ -365,7 +365,7 @@ describe('the status actions', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish page' }));
     expect(
       await within(dialog).findByText(/Someone else changed this page meanwhile/),
     ).toBeDefined();

@@ -154,7 +154,7 @@ describe('the page revisions', () => {
     await user.click(await screen.findByRole('button', { name: 'Restore…' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Restore revision 2?' });
     expect(api.restorePageRevision).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Restore revision' }));
     await waitFor(() => {
       expect(api.restorePageRevision).toHaveBeenCalledWith('about', 'rev-2', {
         updatedAt: UPDATED_AT,
@@ -184,7 +184,7 @@ describe('the page revisions', () => {
     api.getPage.mockResolvedValue(
       samplePage({ revisionNumber: 5, updatedAt: '2026-12-05T10:00:00.000Z' }),
     );
-    await user.click(within(confirm).getByRole('button', { name: 'Restore' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Restore revision' }));
     const stale = await screen.findByRole('alertdialog', {
       name: 'Someone else saved this while you were editing',
     });

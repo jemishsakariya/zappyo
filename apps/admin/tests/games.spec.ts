@@ -87,7 +87,7 @@ test('publishing games that are not ready lists each one with what it is missing
   await expect(bar).toContainText('2 selected');
   await bar.getByRole('button', { name: 'Publish' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Publish 2 games?' });
-  await confirm.getByRole('button', { name: 'Publish' }).click();
+  await confirm.getByRole('button', { name: 'Publish 2 games' }).click();
 
   const results = page.getByRole('dialog', { name: '0 of 2 games published' });
   await expect(results).toBeVisible();

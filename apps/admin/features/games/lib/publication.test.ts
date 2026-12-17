@@ -173,16 +173,17 @@ describe('the confirm texts', () => {
     expect(actionConfirm('publish', 'Car Racing')).toEqual({
       title: "Publish 'Car Racing'?",
       description: 'It will be visible to everyone.',
-      confirmLabel: 'Publish',
+      confirmLabel: 'Publish game',
       tone: 'default',
     });
     expect(actionConfirm('unpublish', 'Car Racing').title).toBe("Hide 'Car Racing'?");
+    expect(actionConfirm('unpublish', 'Car Racing').confirmLabel).toBe('Hide game');
     expect(actionConfirm('unpublish', 'Car Racing').description).toContain(
       'It will disappear from the website right away.',
     );
     expect(actionConfirm('archive', 'Car Racing')).toMatchObject({
       title: "Archive 'Car Racing'?",
-      confirmLabel: 'Archive',
+      confirmLabel: 'Archive game',
       tone: 'danger',
     });
     expect(actionConfirm('cancel-schedule', 'Car Racing').confirmLabel).toBe('Cancel schedule');

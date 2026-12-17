@@ -167,6 +167,14 @@ export const JOB_STATE_LOOKS: Record<SystemJobState, StatusLook> = {
   COMPLETED: { label: 'Completed', tone: 'success' },
 };
 
+/**
+ * A background queue that an operator paused (P7-AD-09 and the dashboard's operations card). A running
+ * queue shows no badge, so only the paused state has a look (P8-AD-08).
+ */
+export const QUEUE_STATE_LOOKS: Record<'PAUSED', StatusLook> = {
+  PAUSED: { label: 'Paused', tone: 'warning' },
+};
+
 export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
@@ -185,6 +193,7 @@ export const STATUS_LOOKS = {
   campaign: CAMPAIGN_STATUS_LOOKS,
   adConnection: AD_CONNECTION_LOOKS,
   job: JOB_STATE_LOOKS,
+  queue: QUEUE_STATE_LOOKS,
 } as const;
 
 export type StatusKind = keyof typeof STATUS_LOOKS;

@@ -154,7 +154,7 @@ test('a title, a slug, a category name and a hidden game reach the cached websit
 
   // Hidden: the game page answers 404 as soon as the refresh lands.
   await openPublication(page, game.id);
-  await confirmStatusAction(page, 'Hide', `Hide '${newTitle}'?`, 'Hide');
+  await confirmStatusAction(page, 'Hide', `Hide '${newTitle}'?`, 'Hide game');
   await expect(page.getByText('Game hidden')).toBeVisible();
   await expect
     .poll(() => websiteStatus(`/games/${newSlug}`), { timeout: WEBSITE_CATCH_UP_MS })

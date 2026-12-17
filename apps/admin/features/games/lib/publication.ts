@@ -204,7 +204,7 @@ export function actionConfirm(
       return {
         title: `Publish '${title}'?`,
         description: 'It will be visible to everyone.',
-        confirmLabel: 'Publish',
+        confirmLabel: 'Publish game',
         tone: 'default',
       };
     case 'cancel-schedule':
@@ -226,14 +226,14 @@ export function actionConfirm(
         title: `Hide '${title}'?`,
         description:
           'It will disappear from the website right away. You can publish it again later.',
-        confirmLabel: 'Hide',
+        confirmLabel: 'Hide game',
         tone: 'default',
       };
     case 'archive':
       return {
         title: `Archive '${title}'?`,
         description: 'It will be removed from the website. You can publish it again later.',
-        confirmLabel: 'Archive',
+        confirmLabel: 'Archive game',
         tone: 'danger',
       };
   }

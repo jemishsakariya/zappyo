@@ -118,7 +118,7 @@ test('an external game is trusted, checked, published and loaded on the game pag
 
   // 3. Published from the Publication tab.
   await openPublication(page, game.id);
-  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   await expect(page.getByText('Game published')).toBeVisible();
   expect(await publicGameStatus(game.slug)).toBe(200);
 

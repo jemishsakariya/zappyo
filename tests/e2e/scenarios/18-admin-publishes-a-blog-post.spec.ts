@@ -120,7 +120,7 @@ test('a post written in the admin panel is previewed, scheduled, published and l
   await statusActions(page).getByRole('button', { name: 'Schedule…' }).click();
   const schedule = page.getByRole('alertdialog', { name: `Schedule '${title}'?` });
   await schedule.getByLabel('Publish on').fill(tomorrowAsLocalInput());
-  await schedule.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await schedule.getByRole('button', { name: 'Schedule publishing', exact: true }).click();
   await expect(page.getByText(/^Post scheduled for /)).toBeVisible();
   await expect(page.getByText(/^Scheduled for .+ Until then only admins see it\.$/)).toBeVisible();
   expect(await websiteFirstHop(`/blog/${slug}`)).toBe('404');
@@ -128,7 +128,7 @@ test('a post written in the admin panel is previewed, scheduled, published and l
   // Published now instead.
   await statusActions(page).getByRole('button', { name: 'Publish now' }).click();
   const publish = page.getByRole('alertdialog', { name: `Publish '${title}'?` });
-  await publish.getByRole('button', { name: 'Publish', exact: true }).click();
+  await publish.getByRole('button', { name: 'Publish post', exact: true }).click();
   await expect(
     page.getByText('Post published. The website updates within a few seconds.'),
   ).toBeVisible();

@@ -74,7 +74,7 @@ test('a hidden game leaves its page, the lists, the homepage and its game host',
     .toBe(200);
 
   // The admin's page is on the Publication tab after publishing.
-  await confirmStatusAction(page, 'Hide', `Hide '${game.title}'?`, 'Hide');
+  await confirmStatusAction(page, 'Hide', `Hide '${game.title}'?`, 'Hide game');
   await expect(page.getByText('Game hidden')).toBeVisible();
 
   await expect

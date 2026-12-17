@@ -79,6 +79,11 @@ The table is the sidebar as built (`NAVIGATION` in `lib/navigation.ts`, checked 
 - One `h1` per page. Under it, one optional line of help text.
 - **At most one primary action**, on the right ("New game", "Save"). Secondary actions are outline buttons or
   sit in a "More" menu.
+- The rule is per screen, not per section: a screen made of sections that each have their own button keeps
+  one filled (`accent`) button, and the others are `soft` (P8-AD-08). On **My account** the name's Save is
+  the primary, Change password and Turn on two-factor are soft; the internal notes' **Add note** is soft, so
+  the submission review keeps Convert to draft game as its primary. An empty state's action may repeat the
+  header's primary (section 7).
 - For an item being edited, the header also shows its status badge and a "View on site" link when published.
 
 ## 3. Density and spacing
@@ -228,8 +233,21 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Job | `DELAYED` | Delayed | warning |
 | Job | `FAILED` | Failed | danger |
 | Job | `COMPLETED` | Completed | success |
+| Queue (P7-AD-09, the dashboard's queues; P8-AD-08) | `PAUSED` | Paused | warning |
+| Switch (an ad provider, placement or unit, P5-AD-01 to P5-AD-04) | `ON` | On | success |
+| Switch | `OFF` | Off | muted |
+| Campaign (P5-AD-05) | `SCHEDULED` | Scheduled | accent |
+| Campaign | `RUNNING` | Running | success |
+| Campaign | `ENDED` | Ended | muted |
+| Campaign | `OFF` | Off | neutral |
+| Ad provider check (P5-AD-02) | `NOT_CHECKED` | Not checked | neutral |
+| Ad provider check | `OK` | Checked | success |
+| Ad provider check | `PROBLEM` | Needs attention | danger |
 
 The build that is live also carries an extra **Active** tag (solid accent). It is a tag, not a status.
+Other tags are not statuses either and keep their own small look: "Built-in" on a role, "This device" on a
+session, "Private preview" on a preview page. The On/Off or Shown/Hidden word next to a switch is the
+switch's own label, not a badge.
 
 Look: a 24 px pill on the raised surface (`bg-surf2`), 13 px/600 text in the tone's colour after a small
 dot in the same colour (a spinner instead for running work). `solid` fills the pill with the tone and uses

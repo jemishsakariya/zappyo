@@ -445,7 +445,7 @@ describe('bulk actions', () => {
     await user.click(within(bar).getByRole('button', { name: 'Hide' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Hide 2 games?' });
     const calls = api.listGames.mock.calls.length;
-    await user.click(within(dialog).getByRole('button', { name: 'Hide' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Hide 2 games' }));
 
     await waitFor(() => {
       expect(successToasts()).toEqual(['2 games hidden']);
@@ -482,7 +482,7 @@ describe('bulk actions', () => {
     const bar = await select(user, ['Car Racing', 'Puzzle Box', 'Space Run']);
     await user.click(within(bar).getByRole('button', { name: 'Publish' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Publish 3 games?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Publish' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Publish 3 games' }));
 
     const results = await screen.findByRole('dialog', { name: '1 of 3 games published' });
     expect(within(results).getByText('These games were not published:')).toBeDefined();
@@ -512,7 +512,7 @@ describe('bulk actions', () => {
     expect(within(bar).getByRole('button', { name: 'Delete' }).className).toContain('bg-danger');
     await user.click(within(bar).getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete 1 game?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Delete' });
+    const confirm = within(dialog).getByRole('button', { name: 'Delete 1 game' });
     expect(confirm.className).toContain('bg-danger');
     await user.click(confirm);
     await waitFor(() => {

@@ -185,7 +185,7 @@ function NoteComposer({ maxLength, onAdd, onPendingChange }: NoteComposerProps):
         <p role="status" className="sr-only">
           {announcement}
         </p>
-        <Button type="submit" variant="accent" disabled={isSaving}>
+        <Button type="submit" variant="soft" disabled={isSaving}>
           {isSaving ? (
             <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
           ) : null}

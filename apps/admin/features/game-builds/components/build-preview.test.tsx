@@ -72,6 +72,15 @@ afterEach(() => {
 });
 
 describe('the build preview screen', () => {
+  it('shows the frame as a loading shape until the build arrives (P8-AD-08)', async () => {
+    api.getBuild.mockReturnValue(new Promise(() => undefined));
+    renderPreview();
+    const region = (await screen.findByText('Loading the build')).closest('[aria-busy]');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText(/…$/)).toBeNull();
+    expect(api.createPreviewToken).not.toHaveBeenCalled();
+  });
+
   it('says it is private and untrusted, and plays the build from its private address', async () => {
     const user = renderPreview();
     expect(

@@ -86,6 +86,9 @@ describe('the jobs screen', () => {
     expect(textOf(card)).toContain('Failed2');
     expect(textOf(card)).toContain('Completed12');
     expect(textOf(screen.getByRole('region', { name: 'Analytics' }))).toContain('Paused');
+    // The shared status badge, as everywhere else (P8-AD-08).
+    const paused = within(screen.getByRole('region', { name: 'Analytics' })).getByText('Paused');
+    expect(paused.getAttribute('data-tone')).toBe('warning');
     expect(textOf(screen.getByRole('region', { name: 'Email' }))).toContain('Waiting4');
     expect(screen.getAllByRole('region').length).toBeGreaterThanOrEqual(5);
   });
@@ -200,7 +203,7 @@ describe('the failed uploads screen', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for Car Racing, version 3' }));
     await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Retry' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Retry Car Racing, version 3?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Retry build' }));
     await waitFor(() => {
       expect(builds.retryBuild).toHaveBeenCalledWith(JOB_GAME_ID, JOB_BUILD_ID);
     });

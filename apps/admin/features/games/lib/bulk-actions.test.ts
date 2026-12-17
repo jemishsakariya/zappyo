@@ -30,9 +30,19 @@ describe('the bulk actions', () => {
     expect(spec('ARCHIVE').confirm(3)).toMatchObject({ title: 'Archive 3 games?', tone: 'danger' });
     expect(spec('DELETE').confirm(4)).toMatchObject({
       title: 'Delete 4 games?',
-      confirmLabel: 'Delete',
+      confirmLabel: 'Delete 4 games',
       tone: 'danger',
     });
+  });
+
+  it('name the action and the games on the confirm button, never a bare verb (P8-AD-08)', () => {
+    expect(GAME_BULK_ACTIONS.map((action) => action.confirm(1).confirmLabel)).toEqual([
+      'Publish 1 game',
+      'Hide 1 game',
+      'Archive 1 game',
+      'Delete 1 game',
+    ]);
+    expect(spec('UNPUBLISH').confirm(3).confirmLabel).toBe('Hide 3 games');
   });
 
   it('count what was done and name each refused game by its title', () => {

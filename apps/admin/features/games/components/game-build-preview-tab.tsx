@@ -4,6 +4,7 @@ import type { FrameHosting } from '@zappyo/game-adapters';
 import type { JSX } from 'react';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
+import { LoadingRegion, PreviewSkeleton } from '@/components/feedback/skeletons';
 import { BuildPreview } from '@/features/game-builds';
 
 import { useRuntimeConfig } from '../api/games.queries';
@@ -34,9 +35,9 @@ export function GameBuildPreviewTab({
   }
   if (runtime.data === undefined) {
     return (
-      <p role="status" className="text-body-sm text-mute">
-        Loading the player settings…
-      </p>
+      <LoadingRegion label="Loading the player settings">
+        <PreviewSkeleton />
+      </LoadingRegion>
     );
   }
   return <BuildPreview game={game} runtime={runtime.data} buildId={buildId} hosting={hosting} />;

@@ -11,6 +11,7 @@ import { useUrlTableState } from '@/hooks/use-url-table-state';
 
 import { useGameReports } from '../api/game-reports.queries';
 import {
+  GAME_REPORT_REASON_LABELS,
   GameReportsInboxQuerySchema,
   REASON_FILTER,
   gameReportsListQuery,
@@ -45,7 +46,9 @@ export function GameReportsInboxScreen(): JSX.Element {
         query={query}
         state={state}
         getRowId={(report) => report.id}
-        getRowLabel={(report) => `${report.game.title}, ${report.reason}`}
+        getRowLabel={(report) =>
+          `${report.game.title}, ${GAME_REPORT_REASON_LABELS[report.reason]}`
+        }
         filters={[INBOX_STATUS_FILTER, INBOX_PRIORITY_FILTER, REASON_FILTER]}
         fallbackFocusTo={heading}
         emptyIcon={<Flag />}
