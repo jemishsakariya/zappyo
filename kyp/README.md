@@ -285,7 +285,10 @@ to build next. Code and `kyp` must always tell the same story.
 > progress. P7-PL-01 is done: the owner's answers and the team choices are in
 > [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md). The Phase 7 contracts are
 > written in `@zappyo/validation` (events, reports, dashboard, audit, system, the new settings;
-> [BE-0030](./backend/decisions/BE-0030-phase-7-contract-details.md)); no Phase 7 step is ticked yet.
+> [BE-0030](./backend/decisions/BE-0030-phase-7-contract-details.md)). Every backend (P7-BE-01 to P7-BE-12),
+> website (P7-FE-01 to P7-FE-07; P7-FE-05 dropped) and admin panel (P7-AD-01 to P7-AD-11) step is ticked;
+> still open are the correctness check (P7-PL-02), the cross-app scenarios (P7-PL-03) and the phase review
+> (P7-PL-04).
 
 ---
 

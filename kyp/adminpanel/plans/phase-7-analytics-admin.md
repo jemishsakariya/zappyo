@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done (cross-app scenarios in P7-PL-03) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 6 done. Backend Phase 7 (analytics aggregation and report endpoints, audit log endpoint, settings and feature flags, job and storage status endpoints). |
 | **Last updated** | 2026-12-17 |
@@ -414,7 +414,7 @@ P7-PL-01 settles them.
 
 ### End-to-end
 
-- [ ] **P7-AD-11 — Phase 7 end-to-end suite**
+- [x] **P7-AD-11 — Phase 7 end-to-end suite**
   - **Do:** Generate known activity (page views, launches, a failed load) through the public site, then
     check the dashboard and reports show it for the right date range. Audit log search. Settings changes
     reaching the public site. Feature flag toggle. Retry a failed job. Extend the role matrix (Analytics
@@ -429,6 +429,31 @@ P7-PL-01 settles them.
     panel (activity reaching the dashboard, settings reaching the site, the audit trail, a flag) are
     P7-PL-03's scenarios in `tests/e2e/`; this step refers to them instead of writing them again. "Retry a
     failed job" means a failed build (P7-AD-09).
+  - **Built (2026-12-17):** what the admin specs already covered was kept and only the gaps were added.
+    Already covered: the dashboard with the API's numbers and per-role cards (`dashboard.spec.ts`), the
+    reports with seeded summaries (`analytics-reports.spec.ts`), audit log search by action in the URL and
+    an entry's drawer, the jobs screen and a real failed build retried from Failed uploads, storage
+    (`phase-7-system.spec.ts`), every settings screen saved and reloaded and a feature flag turning its
+    website route off (`phase-7-settings.spec.ts`), and axe on every new screen in both themes
+    (`accessibility.spec.ts`). Added: **Branding** in `phase-7-settings.spec.ts` once its API route was built
+    (P7-BE-10) and in `accessibility.spec.ts`; the **charts drawn from seeded numbers** (game Analytics tab,
+    overview, categories, devices, traffic sources) scanned in both themes, drawn and as a table
+    (`analytics-reports.spec.ts`), which found the visible "View as table" table scrolling in a region the
+    keyboard could not reach (axe `scrollable-region-focusable`): `ChartCard` now puts it in a named region
+    with `tabindex="0"` (`components/charts/chart-card.tsx`, ui-ux.md section 10); the role matrix gained
+    `/analytics/categories`, `/analytics/devices`, `/analytics/traffic-sources`, `/api/v1/admin/settings/branding`
+    and `/api/v1/admin/branding/settings`, so the Analytics Viewer is checked on every report and refused
+    everything else it may not read. The checks that cross the website and the panel (activity from the
+    public site reaching the dashboard and reports, settings and maintenance reaching the site, the audit
+    trail of a publish or role change, a flag hiding a website feature) are **P7-PL-03's** scenarios in
+    `tests/e2e/`, not repeated here.
+  - **Tests (passed, 2026-12-17):** the full admin suite, run once per browser against the real API and
+    worker: **Desktop Chromium 259 passed** (7.9 min), **Desktop Firefox 259 passed** (10.8 min),
+    **Desktop WebKit 258 passed, 1 failed** — `submissions.spec.ts` "a reviewer reads a submission, …"
+    (Phase 6), axe saw the page without its `<title>` for a moment after the draft game opened; it passed 3
+    of 3 when run again (`--repeat-each 3`), so it is flaky, not a Phase 7 failure, and CI's one retry covers
+    it. `components/charts/chart-card.test.tsx` (5, the visible table's region and tab stop); the admin unit
+    suite (268 files, 1981 tests).
 
 ## Testing summary
 
@@ -477,3 +502,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-17 | After merging the analytics pipeline (main 16fdcb9): `tests/analytics-reports.spec.ts` covers the overview, the sub-reports and the game Analytics tab against the real report routes with seeded summary rows; the role matrix and axe now include the report reads and pages. Still for P7-AD-11: Branding (its API route is not built), the dashboard (P7-AD-02), and the full activity-through-the-website check. |
 | 2026-12-17 | The full admin Desktop Chromium run found `dashboard.spec.ts` and `game-editor.spec.ts` still counting the sidebar and editor tabs from before P7-AD-01 and P7-AD-05 (five new sidebar items, the Analytics tab): updated to 40 shortcuts, the Analytics Viewer's Analytics and Jobs, and 9 tabs. |
 | 2026-12-17 | P7-AD-02 ticked: the full dashboard on `/` with the days in the address, a card per Phase 7 part shown only with its permission, an error card for a part the API could not read, and the ad card's waiting words ([BE-0033](../../backend/decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)). |
+| 2026-12-17 | P7-AD-11 ticked: Branding's Playwright and axe checks once its API route was built, the charts drawn from seeded numbers scanned in both themes (the visible chart table now scrolls in a keyboard-reachable region), the remaining analytics and branding rows in the role matrix; the full admin suite passed in Desktop Chromium (259) and Firefox (259), and in WebKit apart from one flaky Phase 6 axe check (258 + 1 passing on re-run). Cross-app checks stay with P7-PL-03. |

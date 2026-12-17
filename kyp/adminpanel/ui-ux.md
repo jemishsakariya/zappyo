@@ -303,6 +303,8 @@ cover the whole tab. Read only, the list shows as plain rows with no grips or bu
 - Every chart has a title, axis labels where the meaning is not obvious, a tooltip on hover and focus, and a
   "View as table" toggle for accessibility. The drawing itself is hidden from screen readers; they read a
   one-line summary (highest and lowest) and the same numbers as a table, always in the page (P7-AD-01).
+  Shown with "View as table", the table scrolls inside a named region the keyboard can reach
+  (`tabindex="0"`, "<title>, as a table"; P7-AD-11).
 - Chart colours are the theme tokens (`--acc`, `--info`, `--acc2`, `--success`, `--warning`, `--danger`,
   in that order), so a chart follows light and dark themes without its own palette.
 - Report dates use the one `DateRangePicker`: last 7, 30 or 90 days or custom dates, at most 366 days, kept

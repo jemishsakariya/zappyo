@@ -3,15 +3,16 @@
  * rows for a test game, its test category and a search term are written straight into the summary tables
  * (as the nightly rollup would), then the game's Analytics tab, the games report narrowed to the game, the
  * categories and search reports show them. The overview, load errors, devices and traffic sources read the
- * whole site, so they are checked to load without an error. axe passes on every report. The rows, the
- * category and the search term are removed after each test.
+ * whole site, so they are checked to load without an error. axe passes on every report, and on every chart
+ * drawn from the seeded numbers in both themes, drawn and as a table (P7-AD-11). The rows, the category and
+ * the search term are removed after each test.
  */
 import { randomBytes } from 'node:crypto';
 
 import type { Page } from '@playwright/test';
 import pg from 'pg';
 
-import { axeViolations, expect, test } from './support/fixtures';
+import { axeViolations, expect, setTheme, test, THEMES } from './support/fixtures';
 import { createTestGame, deleteTestGames } from './support/games';
 import { waitForHydration } from './support/hydration';
 import { requiredEnv } from './support/test-env';
@@ -212,4 +213,44 @@ test('the overview, load errors, devices and traffic sources load for an Analyti
   await period.selectOption('7');
   await expect(page).toHaveURL(new RegExp(`from=${daysAgo(6)}&to=${daysAgo(0)}`));
   await settled(page, 'Analytics');
+});
+
+/** axe in each theme, once the colour change has finished. */
+async function expectNoViolationsInBothThemes(page: Page, label: string): Promise<void> {
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
+    await page.waitForFunction(() =>
+      document.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
+    );
+    expect(await axeViolations(page), `${label} in the ${theme} theme`).toEqual([]);
+  }
+}
+
+test('every chart drawn from the seeded numbers passes axe in both themes, drawn and as a table', async ({
+  page,
+  signInAs,
+}) => {
+  test.slow();
+  await signInAs({ roles: ['game-manager'] });
+  const seeded = await seedReports(page);
+  for (const [route, chart] of [
+    [`/games/${seeded.gameId}/analytics`, 'Loads by day'],
+    ['/analytics', 'Game loads by day'],
+    ['/analytics/categories', 'Page views and launches by category'],
+    ['/analytics/devices', 'Visits and launches by device'],
+    ['/analytics/traffic-sources', 'Visits and launches by source'],
+  ] as const) {
+    await page.goto(route);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Try again/ })).toHaveCount(0);
+    // The seeded numbers draw the chart: it offers its table instead of "No data for this period".
+    const card = page.getByRole('region', { name: chart });
+    const asTable = card.getByRole('button', { name: 'View as table' });
+    await waitForHydration(asTable);
+    await expectNoViolationsInBothThemes(page, `${route}, ${chart} drawn`);
+
+    await asTable.click();
+    await expect(card.getByRole('button', { name: 'View as chart' })).toBeVisible();
+    await expectNoViolationsInBothThemes(page, `${route}, ${chart} as a table`);
+  }
 });

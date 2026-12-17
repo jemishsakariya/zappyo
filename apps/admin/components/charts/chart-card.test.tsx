@@ -86,6 +86,8 @@ describe('the chart card', () => {
     expect(textOf(summary)).toContain('Launch attempts: highest 10 (2026-12-02)');
     const table = screen.getByRole('table', { name: 'Launches by day' });
     expect(attributeOf(table.parentElement, 'class')).toBe('sr-only');
+    // Hidden, it takes no tab stop.
+    expect(attributeOf(table.parentElement, 'tabindex')).toBeNull();
     const row = within(table).getByRole('row', { name: /2026-12-02/ });
     expect(textOf(row)).toBe('2026-12-0210—');
     expect(textOf(screen.getByText('Zappyo analytics'))).toBe('Zappyo analytics');
@@ -99,6 +101,10 @@ describe('the chart card', () => {
     const visible = screen.getByRole('table', { name: 'Launches by day' });
     expect(attributeOf(visible.parentElement, 'class')).not.toBe('sr-only');
     expect(within(visible).getAllByRole('row')).toHaveLength(4);
+    // The visible table scrolls in a named region the keyboard reaches.
+    const region = screen.getByRole('region', { name: 'Launches by day, as a table' });
+    expect(region).toBe(visible.parentElement);
+    expect(attributeOf(region, 'tabindex')).toBe('0');
   });
 
   it('says there is no data for a period of zeros, with no table toggle', async () => {

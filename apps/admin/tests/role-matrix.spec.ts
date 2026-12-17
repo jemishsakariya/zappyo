@@ -5,9 +5,10 @@
  * post's editor and revisions, a game's SEO tab and their API reads, and by P5-AD-11 with the advertising
  * screens, a game's Advertising tab and their API reads, and by P6-AD-06 to P6-AD-11 with the inboxes, the
  * developers, the Phase 6 settings groups and their API reads, and by P6-AD-09 with the submissions queue,
- * a submission's review screen and private preview and their API reads, and by P7-AD-01 to P7-AD-10 with
- * the analytics reports, the Phase 7 settings screens, feature flags, jobs, storage and the audit log and
- * their API reads). One admin per built-in role signs in
+ * a submission's review screen and private preview and their API reads, and by P7-AD-01 to P7-AD-11 with
+ * the analytics reports, the Phase 7 settings screens (Branding's media-id read included), feature flags,
+ * jobs, storage and the audit log and their API reads: the Analytics Viewer opens the reports, the ad
+ * screens it may read and the jobs, and nothing else). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -254,6 +255,9 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/analytics/games', allowed: ANALYTICS_VIEWERS },
   { route: '/analytics/errors', allowed: ANALYTICS_VIEWERS },
   { route: '/analytics/search', allowed: ANALYTICS_VIEWERS },
+  { route: '/analytics/categories', allowed: ANALYTICS_VIEWERS },
+  { route: '/analytics/devices', allowed: ANALYTICS_VIEWERS },
+  { route: '/analytics/traffic-sources', allowed: ANALYTICS_VIEWERS },
   { route: '/games/:game/analytics', allowed: ANALYTICS_VIEWERS },
   { route: '/system/settings/general', allowed: SETTINGS_MANAGERS },
   { route: '/system/settings/branding', allowed: SETTINGS_MANAGERS },
@@ -354,6 +358,9 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/settings/uploads', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/analytics', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/features', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/branding', allowed: SETTINGS_MANAGERS },
+  // The Branding screen's read, with media ids (P7-AD-07, P7-AD-11).
+  { route: '/api/v1/admin/branding/settings', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/system/queues', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/system/jobs', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/system/failed-builds', allowed: GAME_VIEWERS },

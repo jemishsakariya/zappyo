@@ -47,7 +47,10 @@ type ChartCardProps<Data, Row> = {
   source?: string | undefined;
 };
 
-/** The same numbers as a table: visible with "View as table", otherwise only for screen readers. */
+/**
+ * The same numbers as a table: visible with "View as table" (in a scroll region the keyboard reaches),
+ * otherwise only for screen readers.
+ */
 function ChartTable<Row>({
   caption,
   rows,
@@ -63,8 +66,13 @@ function ChartTable<Row>({
   format: (value: number) => string;
   isVisible: boolean;
 }): JSX.Element {
+  // The visible table can scroll, so it is a named region keyboard users can reach and scroll (axe
+  // scrollable-region-focusable). Hidden, it is only read by screen readers and takes no tab stop.
+  const scrollRegion = isVisible
+    ? { role: 'region', 'aria-label': `${caption}, as a table`, tabIndex: 0 }
+    : {};
   return (
-    <div className={isVisible ? 'max-h-96 overflow-auto' : 'sr-only'}>
+    <div className={isVisible ? 'max-h-96 overflow-auto' : 'sr-only'} {...scrollRegion}>
       <table className="w-full text-body-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
