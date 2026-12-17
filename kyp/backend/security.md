@@ -57,7 +57,10 @@ model and the project-wide rules. Read that first.
 ### SQL
 
 - All queries go through Prisma or parameterised tagged templates. String-built SQL is forbidden and checked
-  by lint.
+  by lint: `no-restricted-properties` in `packages/config/eslint/index.js` refuses `$queryRawUnsafe` and
+  `$executeRawUnsafe` outside test files (added by the security review, P8-PL-09; test
+  `packages/config/eslint/security-rules.test.js`). The same rule refuses `document.domain` everywhere
+  (decision 0016).
 
 ## 2. Rate limits
 

@@ -79,7 +79,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | Cross-site scripting (XSS) | React escaping by default; all rich text sanitised on save and on render; strict Content Security Policy; no inline scripts from CMS content |
 | Cross-site request forgery (CSRF) | Exact `Origin` check and a CSRF token on every state-changing request. `SameSite` cookies help against other sites but are **not** counted on, because game hosts are the same site |
 | SQL injection | Prisma parameterised queries only; no string-built SQL |
-| Brute-force login, credential stuffing | Rate limits per IP and per account, growing delays, lockout with notification |
+| Brute-force login, credential stuffing | Rate limits per IP and per account, growing delays, lockout (logged at `warn` and in the audit log; no email is sent, see 9.6 F4) |
 | Form spam (contact, submission, report, player registration) | Rate limits, bot protection (Cloudflare Turnstile, [decision 0029](./decisions/0029-cloudflare-turnstile-for-public-forms.md); the API checks registration from P6-PL-03 and each Phase 6 form as it is built), email verification for submissions |
 | Scraping and denial of service | Cloudflare in front of every domain; rate limits; pagination with a maximum page size; request timeouts |
 | Draft or hidden content leaks | Public endpoints return published data only and answer `404` for everything else |
@@ -92,7 +92,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | Threat | Protection |
 |---|---|
 | Stolen admin password | argon2id hashing, rate limit and lockout; optional TOTP two-factor that each admin turns on from My account ([0019](./decisions/0019-optional-admin-two-factor.md)). An account without it relies on its password: an accepted risk, and Super Admins are advised to turn it on |
-| Stolen admin session | HTTP-only, Secure, host-only cookie; session expiry and idle timeout; logout everywhere; new login alerts |
+| Stolen admin session | HTTP-only, Secure, host-only cookie; session expiry and idle timeout; logout everywhere (no new-login alert is built, see 9.6 F4) |
 | Admin does something they should not | Fine-grained permissions checked on the server for every route; the UI hiding a button is never the protection |
 | Nobody knows who did what | Audit log of every sensitive action with who, what, when, before and after |
 | Admin previews a malicious game | Preview runs on the game domain in a sandboxed iframe; the admin cookie is host-only, so the game never sees it, and any request the game sends to the admin site is refused by the `Origin` check and the CSRF token |
@@ -120,7 +120,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | `Strict-Transport-Security` | Yes | Yes | Yes |
 | `Content-Security-Policy` | Strict; allows the game domain in `frame-src` and approved ad and consent providers | Stricter; no third-party scripts, no ads | Per-game policy with its network allowlist |
 | `X-Content-Type-Options: nosniff` | Yes | Yes | Yes |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` | `no-referrer` | `strict-origin-when-cross-origin` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`; `no-referrer` on the token pages | `strict-origin-when-cross-origin` (with `no-referrer` browsers send `Origin: null` on the panel's own writes, which the exact `Origin` check refuses) | `no-referrer` |
 | `Permissions-Policy` | Restrictive | Restrictive | Restrictive; widened per game only when configured |
 | `X-Frame-Options` / `frame-ancestors` | Cannot be framed by others | Cannot be framed | May be framed only by our site (and admin preview) |
 | `X-Robots-Tag` | — | `noindex, nofollow` | `noindex` |
@@ -212,3 +212,151 @@ not happen again.
 - [ ] Sensitive actions write to the audit log.
 - [ ] New third-party scripts or network calls are justified, recorded and allowed in the CSP on purpose.
 - [ ] Tests cover the "not allowed" path, not only the happy path.
+
+## 9. Security review (P8-PL-09)
+
+The review of 2026-12-17 against the code, before launch: every protection this file names, where it is
+built, the test that proves it, and the result. **Verified**: the protection is built and a test that runs
+in CI proves it. **Fixed**: the review found a gap and closed it in this step, with a regression test.
+**Gap**: open. **Blocked**: it needs the deployed staging hosts, a real server or an owner action. Tests are
+named by file; `scenario N` is `tests/e2e/scenarios/N-*.spec.ts`. The plan step is
+[plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md) P8-PL-09.
+
+### 9.1 Section 4, row by row
+
+| Protection | Where it is built | Test | Result |
+|---|---|---|---|
+| **4.1** Own origin per game, `__Host-` HTTP-only cookies, exact `Origin` and CSRF token | `packages/game-adapters/src/frame/frame-builder.ts`, `apps/api/src/common/auth/session-cookie.ts`, `csrf.ts` | `csrf.integration.test.ts` (a game-host origin, no origin, no token, a cookie without the prefix), `admin-auth.routes.integration.test.ts` (cookie attributes), scenario 5 (the previewed game's call to the admin API refused with the admin cookie), `tests/e2e/public-site/hostile-game.spec.ts` (new: the game sees no cookie and cannot reach our API) | Verified |
+| 4.1 Sharing the `zappyo.games` site: no `Domain` cookie, only our own names read | `session-cookie.ts`, the cookie readers of `admin-session.ts` and `player-session.ts` | `admin-auth.routes.integration.test.ts`, `player-auth.routes.integration.test.ts` and `ratings.integration.test.ts` (no `Domain`; the player and voter checks are new), `player-auth.routes.integration.test.ts` "reads only its own __Host- cookie…" (new: the name without the prefix and 40 tossed cookies change nothing) | Verified |
+| 4.1 Public Suffix List entry for `play.zappyo.games` | Owner action (9.6) | — | Blocked |
+| 4.1 One game cannot read another's data | One host per game (`frame-builder.ts`, the proxy's `game-host.inc.template`) | `proxy.integration.test.ts` "builds the key from the host…", `frame-builder.test.ts` | Verified |
+| 4.1 No top navigation, popups and downloads restricted | `buildSandbox` in `frame-builder.ts` (only `allow-popups` and `allow-forms` can be added, by an admin) | `frame-builder.test.ts` "never gives an external game a forbidden sandbox token…", `real-builds/game-page.spec.ts` (`FORBIDDEN_SANDBOX_TOKENS`), `hostile-game.spec.ts` (new: `top.location` and `window.open` fail on the website and in the admin preview) | Verified |
+| 4.1 Camera, microphone, location, payments | `buildPermissionsPolicy` (`apps/api/src/modules/game-builds/game-document-headers.ts`), `buildAllow` | `game-document-headers.test.ts`, `frame-builder.test.ts`, scenario 5 (`camera=()` on the served preview) | Verified |
+| 4.1 Per-game policy with a network allowlist | `buildContentSecurityPolicy` in `game-document-headers.ts`, added by the proxy (`game-document.inc.template`) | `game-document-headers.test.ts`, `proxy.integration.test.ts` "asks the API… then adds the per-game headers", `origin-check.routes.integration.test.ts` "serves the strictest headers when the stored configuration cannot be read", scenario 5, `hostile-game.spec.ts` (new: our API, the website's and admin's API, `10.0.0.1`, `169.254.169.254`, a WebSocket and an image beacon all stopped inside the browser) | Verified |
+| 4.1 Every `postMessage` checked | `packages/game-adapters/src/messaging/host-messenger.ts` | `host-messenger.test.ts` (eight drop cases), `game-page.spec.ts` (a ready message from another origin changes nothing), `hostile-game.spec.ts` (new: a made-up session, a frame the game made and a non-protocol message are dropped, shown in the preview's event log) | Verified |
+| 4.1 The page sends a game no token or personal data | The host sends only `host_init`, answers and pause/resume/mute, each with a strict schema (`packages/game-sdk/src/messages.ts`) | `host-messenger.test.ts` "sends pause, resume and mute in the session, to the exact game origin", `messages.test.ts` | Verified |
+| 4.1 Draft builds need a signed preview token; never on a public host | `apps/api/src/modules/game-builds/preview-token.ts`, `/internal/preview-check`, `/internal/game-origin-check` | `origin-check.routes.integration.test.ts`, `proxy.integration.test.ts` (preview hosts), scenarios 5 and 21 | Verified |
+| 4.1 Emergency disable per game | `publication` in `apps/api/src/modules/games/`, the worker's `disable-game-origin` job | `publication.routes.integration.test.ts` "emergency disable", `disable-game-origin.integration.test.ts`, `proxy.integration.test.ts` (a refused game is `404`) | Verified |
+| 4.1 External games: trusted domains, HTTPS, sandbox, daily check | `external-source.check.ts`, `common/http/safe-fetch.ts`, `buildExternalUrl`, the worker's `check-external-urls` | `external-source.check.test.ts`, `external-source.routes.integration.test.ts`, `safe-fetch.test.ts` and `.integration.test.ts`, `check-external-urls.test.ts`, scenario 15 | Verified |
+| **4.2** Paths that leave the folder, symlinks, devices, absolute paths | `apps/worker/src/game-processing/zip-safety/` | `archive-paths.test.ts`, `archive-check.test.ts`, `process-build.integration.test.ts` "hostile fixtures against the pipeline", scenario 22 | Verified |
+| 4.2 ZIP bombs | `zip-safety/archive-check.ts`, `stages/extract.ts` | `extract.test.ts`, `process-build.integration.test.ts` (memory and disk used by `evil-zip-bomb.zip` and `evil-lying-sizes.zip`), scenario 22 | Verified |
+| 4.2 Malware and suspicious scripts | `stages/malware-scan.ts`, `security-scanning/clamav-client.ts`, `script-heuristics.ts` | `malware-scan.test.ts`, `clamav-client.integration.test.ts`, `script-heuristics.test.ts`, `process-build.integration.test.ts` (infected archive, ClamAV down never `READY`) | Verified |
+| 4.2 Server-side code never run; forbidden types refused | `stages/file-check.ts`; builds are static files | `file-check.test.ts`, scenario 22 | Verified |
+| 4.2 Uploads straight to storage with size limits | `apps/api/src/modules/uploads/`, `packages/storage` | `uploads.routes.integration.test.ts` (limits before signing), `packages/storage/src/storage.integration.test.ts` (a part URL writes one key, reads nothing, expires) | Verified |
+| 4.2 Upload only with `builds.upload` or a submission token | `uploads.routes.ts`, the submission token checks (BE-0029) | `uploads.routes.integration.test.ts` "is refused without an upload permission…", "lets nobody but the owner…", `admin-route-guard.integration.test.ts` | Verified |
+| 4.2 Checksums checked; builds immutable | `stages/download.ts` (SHA-256), `stages/store.ts` | `process-build.integration.test.ts` "fails an archive whose checksum is not the declared one", "sends no file twice when STORE runs again" | Verified |
+| 4.2 No half-processed files left | `work-folder.ts`, `cleanup-temp-files.job.ts`, `cleanup-upload-sessions.job.ts` | `process-build.integration.test.ts` (hostile fixtures leave nothing), `build-housekeeping.integration.test.ts` | Verified |
+| **4.3** Cross-site scripting | Sanitised on save (`apps/api/src/common/html/sanitize.ts`) and on render; React escaping; the enforced website policy (P8-FE-07) | `sanitize.test.ts`, `apps/web/lib/sanitize-rich-text.test.ts`, `tests/e2e/public-site/hostile-rich-text.spec.ts`, `apps/web/tests/security-headers.spec.ts` | Verified |
+| 4.3 CSRF | `apps/api/src/common/auth/csrf.ts` | `csrf.integration.test.ts`, `apps/admin/tests/security-review.spec.ts` (CSRF from the browser) | Verified |
+| 4.3 SQL injection | Prisma and tagged templates only; **new ESLint rule** refusing `$queryRawUnsafe` and `$executeRawUnsafe` outside tests (`packages/config/eslint/index.js`) | `packages/config/eslint/security-rules.test.js` (new) | Fixed (the lint check [backend/security.md](./backend/security.md) section 1 promised did not exist; no unsafe call was in the code) |
+| 4.3 Brute force and credential stuffing | `common/rate-limit/`, `admin-auth/lockout.ts`, the player per-email limit | `rate-limiter.integration.test.ts`, `lockout.routes.integration.test.ts`, `player-auth.routes.integration.test.ts` "rate limits" | Verified (row corrected: a lock is logged at `warn` and audit-logged; no email is sent, finding F4) |
+| 4.3 Form spam | `common/bot-check/`, rate limits, email verification of submissions | `bot-check.test.ts`, `apps/web/tests/bot-check.spec.ts`, scenario 16 | Verified |
+| 4.3 Scraping and denial of service | Rate limits, `PAGE_SIZE_MAX`, `common/http/request-limits.ts`; Cloudflare in front | `request-limits.test.ts`, `rate-limiter.integration.test.ts`, `database-unavailable.integration.test.ts` | Verified; Cloudflare in front: Blocked (staging) |
+| 4.3 Drafts and hidden content answer `404` | The public repositories (`common/catalogue/public-games.ts` and each module's public repository) | `games.public.integration.test.ts`, `categories.public.integration.test.ts`, `tags.public.integration.test.ts`, scenario 12 | Verified |
+| 4.3 No internals in errors | `common/errors/error-handler.ts` | `error-handler.test.ts`, `route-contracts.test.ts` (P8-BE-01) | Verified |
+| 4.3 Fake plays | `analytics/bot-rules.ts`, the `analytics-ingest` limit, deduplicated trending | `bot-rules.test.ts`, `events.routes.integration.test.ts`, `analytics-correctness.integration.test.ts`, `tests/e2e/analytics-and-settings/trending-follows-activity.spec.ts` | Verified |
+| 4.3 Open redirects | `safe-next-path.ts` (website), admin-managed redirects only (`seo/redirects.rules.ts`) | `safe-next-path.test.ts`, `redirects.rules.test.ts`, `redirects.schemas.test.ts` | Verified |
+| **4.4** argon2id, rate limit, lockout, optional TOTP | `common/crypto/password.ts`, `lockout.ts`, `totp.ts` | `password.test.ts`, `lockout.routes.integration.test.ts`, `totp.routes.integration.test.ts`, `apps/admin/tests/two-factor.spec.ts` | Verified |
+| 4.4 Admin session cookie, expiry, idle timeout, sign out everywhere | `admin-auth/admin-sessions.service.ts` | `admin-auth.routes.integration.test.ts`, `apps/admin/tests/session-hardening.spec.ts` (P8-AD-02), `admin-users.routes.integration.test.ts` "signing an admin out everywhere" | Verified (row corrected: "new login alerts" were never built, finding F4) |
+| 4.4 Permissions on the server for every route | `common/auth/permission-guard.ts` (startup fails without one) | `admin-route-guard.integration.test.ts` (with the new "refuses a signed-in player's session…"), `permission-guard.test.ts`, `apps/admin/tests/role-matrix.spec.ts` (P8-AD-01) | Verified |
+| 4.4 Audit log | `common/audit/` | `audit-log.integration.test.ts`, `admin-auth.audit.integration.test.ts`, `remove-secrets.test.ts` | Verified |
+| 4.4 Malicious game in the admin preview | Preview host, sandbox, host-only admin cookie, `Origin` check | Scenario 5, `game-build-preview.spec.ts`, `game-preview-frame.test.tsx`, `hostile-game.spec.ts` (new) | Verified |
+| 4.4 Malicious HTML in a submission or message | Shown as text | `apps/admin/tests/security-review.spec.ts` (untrusted text), `submissions.spec.ts`, `inboxes.spec.ts` | Verified |
+| 4.4 No free-form script fields | Ads only through `packages/ad-providers` with validated ids | `packages/validation/src/ads/ads.test.ts`, the provider tests, `apps/admin/tests/advertising.spec.ts` | Verified |
+| 4.4 `noindex`, separate host | `apps/admin/lib/security-headers.ts`; Cloudflare Access is optional (owner) | `apps/admin/tests/security-headers.spec.ts`, `tests/outside-access/` (production stack) | Verified |
+| **4.5** Secrets only in environment variables; secret scan | Config modules; `.gitleaks.toml` | CI "Dependency audit and secret scan" (9.5) | Verified |
+| 4.5 Data stores on the private network only | `docker-compose.prod.yml` | `scripts/src/prod-check/stack-shape.test.ts` "flags a data store that publishes a port", `pnpm prod:check` in CI | Verified; on the real server: Blocked |
+| 4.5 Vulnerable dependency | CI audit, Trivy (P8-BE-05) | `pnpm audit --audit-level=high` (9.5), CI "Image scan (Trivy)" | Verified |
+| 4.5 Server hardening, backups | `infrastructure/production/setup-server.sh`, decision 0033 | ShellCheck in CI; `pnpm backup:check` | Backups Verified; the server: Blocked (P8-PL-02, P8-PL-03) |
+| 4.5 Provider credentials encrypted at rest | `common/crypto/secret-box.ts` | `secret-box.test.ts`, `ads-secrets.integration.test.ts`, `settings.secrets.integration.test.ts`, `reencrypt-secrets.integration.test.ts` | Verified |
+| 4.5 Containers non-root, read-only | `docker-compose.prod.yml`, the Dockerfiles | `stack-shape.test.ts`, `pnpm docker:smoke`, `pnpm prod:check` (P8-BE-05) | Verified |
+
+The player and voter cookie checks (`player-auth.routes.integration.test.ts`, `ratings.integration.test.ts`)
+were written in the review but not yet run locally; CI runs them (see the plan step).
+
+Section 5 was checked the same way: the headers below in 9.4, sessions above, data (`ip-hash.test.ts`, the
+retention jobs' tests such as `cleanup-expired-sessions.integration.test.ts` and
+`purge-old-inbox-items.integration.test.ts`, consent in `consent-rules.test.ts`) and logs
+(`logger.test.ts`, `request-log.test.ts`, `packages/monitoring/src/scrub.test.ts`,
+`csp-reports.routes.integration.test.ts`, the log scan of P8-BE-04): Verified. The header table had two
+rows that did not match the code; both are corrected (finding F3).
+
+### 9.2 The hand attacks, as automated tests
+
+| Attack | Test | Result |
+|---|---|---|
+| A game navigates the top window or opens a popup | `tests/e2e/public-site/hostile-game.spec.ts` (new), on the website's game page and in the admin preview: the page stays, no window opens, the phishing address gets no request | Verified |
+| A game reads the site's cookies | The same test: `document.cookie` is empty although the visitor has an HTTP-only and a readable cookie on the website; `parent.document` and `parent.localStorage` are refused. Server side: `csrf.integration.test.ts`, `player-auth.routes.integration.test.ts` | Verified |
+| A game posts fake messages to the host | The same test (made-up session, another window, not the protocol: each "Dropped" in the preview's event log); `host-messenger.test.ts`; `game-page.spec.ts` | Verified |
+| A game reaches a blocked network address | The same test: the API's own port, the website's and admin's API, `10.0.0.1`, `169.254.169.254`, a WebSocket and an image beacon, each a policy violation in the game and none a request that left the browser | Verified |
+| An admin route called with a player session | `admin-route-guard.integration.test.ts` "refuses a signed-in player's session on every non-public route, under either cookie name" (new: every admin route, the player's own CSRF token, the admin origin, `401`); on the production stack `tests/outside-access/src/player-access.outside.test.ts` | Verified |
+| A guessed draft build URL | Scenario 21, scenario 5, `proxy.integration.test.ts`, `origin-check.routes.integration.test.ts` | Verified |
+| Hostile archives | Scenario 22 and `process-build.integration.test.ts` with every `evil-*` fixture | Verified |
+| Hostile rich text | `hostile-rich-text.spec.ts`, the API modules' `findUnsafeRichText` checks, `sanitize.test.ts` | Verified |
+
+The hostile game ran on all five browser projects. It also showed a limit that is not a weakness: a game
+cannot frame its own other pages, because their `frame-ancestors` names only the page that frames the game
+(the test uses a `srcdoc` frame). A game can still move its own frame to another address the framing page's
+`frame-src` allows (another game host or a trusted external game); its sandbox stays, and the player drops
+every message from it (`wrong-origin`).
+
+### 9.3 What decision 0016 requires for game hosts under `play.zappyo.games`
+
+| Rule | Test | Result |
+|---|---|---|
+| 5.1 `__Host-` cookies only, never a `Domain`, only our own names read | `admin-auth.routes.integration.test.ts`, `player-auth.routes.integration.test.ts` (new checks), `ratings.integration.test.ts` (new check), `csrf.integration.test.ts`, `apps/admin/tests/security-review.spec.ts` | Verified |
+| 5.2 `SameSite` not counted on: exact `Origin` and `X-CSRF-Token` | `csrf.integration.test.ts`, scenario 5, `player-access.outside.test.ts` | Verified |
+| 5.3 `Cross-Origin-Resource-Policy: same-origin` on API answers | `apps/api/src/app.test.ts` "answers /health/live with the security headers…" | Verified |
+| 5.4 `document.domain` never set; `Origin-Agent-Cluster: ?1` | **New lint rule** refusing `document.domain` in every workspace (`security-rules.test.js`); the header in `apps/web/lib/security-headers.test.ts`, `apps/web/tests/security-headers.spec.ts`, `apps/admin/lib/security-headers.test.ts` (new check) and `security-headers.outside.test.ts` | Fixed (no test existed; the code never used `document.domain`) |
+| 5.5 No cookie on a game host | `proxy.integration.test.ts` "sets none on a game or preview host, served or refused" (new). The preview cookie the rule allowed was never built: the token is in the path (BE-0007) | Verified |
+| 5.6 Public Suffix List entry | Owner action (9.6) | Blocked |
+
+### 9.4 The content security policy of each host type
+
+| Host | Policy | Checked by | Result |
+|---|---|---|---|
+| Website | Enforced since P8-FE-07 (FE-0034): scripts `'self'` and the nonce, no `'unsafe-inline'` or `'unsafe-eval'` in production; `style-src-attr 'unsafe-inline'` only; `frame-src` the game hosts, the trusted external domains and the enabled providers; `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`; `upgrade-insecure-requests` over HTTPS; reports to our own API | `security-headers.test.ts`, `page-csp-sources.test.ts`, `proxy.test.ts`, `apps/web/tests/security-headers.spec.ts` (every Playwright test fails on a violation) | Verified. `security-headers.outside.test.ts` still accepted a report-only policy: it now requires the enforced one, with `object-src` and `upgrade-insecure-requests` (runs in CI's "Production stack check"; not run locally) |
+| Admin panel | Enforced: scripts `'self'` and the nonce, `connect-src` our origin and the upload host (and Sentry's while a DSN is set), `frame-src` the game hosts on preview screens only, `base-uri 'none'`, `frame-ancestors 'none'` | `apps/admin/lib/security-headers.test.ts`, `apps/admin/tests/security-headers.spec.ts` (P8-AD-05) | Verified |
+| Game origin | Per game (`game-document-headers.ts`): `'unsafe-inline'`, `'unsafe-eval'` and WebAssembly allowed because games need them; the network limited to the game's own origin and its admin-listed hosts (HTTPS and WSS only); `object-src 'none'`, `base-uri` and `form-action 'self'`; `frame-ancestors` the website (published) or the admin panel (preview); the strictest policy when the configuration cannot be read | `game-document-headers.test.ts`, `origin-check.routes.integration.test.ts`, `proxy.integration.test.ts`, scenario 5, `hostile-game.spec.ts` | Verified |
+| Upload host | `default-src 'none'; frame-ancestors 'none'` and `nosniff`; only `PUT` and `OPTIONS` reach Garage (`infrastructure/proxy/production/zappyo.conf.template`) | `security-headers.outside.test.ts` (now checks the policy too), `storage-access.outside.test.ts` | Verified by reading; the checks run in CI's production stack check |
+| Assets host | `default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox` | `security-headers.outside.test.ts` | Verified |
+| API (`/api/`) | `default-src 'none'; frame-ancestors 'none'` | `app.test.ts`, `security-headers.outside.test.ts` | Verified |
+
+The review against the deployed staging hosts (the same outside checks, run by the deploy workflow) waits
+for staging: Blocked.
+
+### 9.5 Dependency audit and secret scan
+
+- **Dependency audit.** CI's job "Dependency audit and secret scan" runs `pnpm audit --audit-level=high`;
+  it fails on a high or critical finding. Run locally on 2026-12-17: `pnpm audit --audit-level=high` and
+  `pnpm audit` both answered "No known vulnerabilities found". The same step was green in the latest CI runs
+  on `main` (50048047788, 50052308514). Images: CI's "Image scan (Trivy)", green on both (P8-BE-05).
+- **Secret scan.** The same job runs gitleaks v8.30.1 over the whole history with `.gitleaks.toml` (the
+  default rules; `.env.example` allowed) and `.gitleaksignore`. CI run 50052308514 on `main` failed it with
+  two findings, both made-up values in `scripts/src/client-bundle-scan/client-bundle-scan.test.ts` (commit
+  c81cfbd: a test `HASH_KEY` and an AWS-shaped key the bundle scan must find). They are test fixtures, not
+  secrets; `main` commit 01afae7 lists them in `.gitleaksignore`. The gitleaks image is not pulled locally.
+
+### 9.6 Findings
+
+| # | Finding | Severity | State |
+|---|---|---|---|
+| F1 | The lint check against string-built SQL that [backend/security.md](./backend/security.md) section 1 names did not exist (no unsafe call was in the code) | Low | Fixed: ESLint rule and `security-rules.test.js` |
+| F2 | Decision 0016's "never set `document.domain`" had no test, and the admin's `Origin-Agent-Cluster` had no unit test | Low | Fixed: ESLint rule, `security-rules.test.js`, the admin header check |
+| F3 | Section 5 said the admin panel sends `Referrer-Policy: no-referrer` and game hosts `strict-origin-when-cross-origin`. The code sends the reverse, on purpose: with `no-referrer` browsers send `Origin: null` on the panel's own writes, which the exact `Origin` check refuses; game pages send `no-referrer` | Low (documentation) | Fixed: the table in section 5 |
+| F4 | Sections 4.3 and 4.4 promised a lockout "with notification" and "new login alerts". Neither was built: a lock is logged at `warn` and audit-logged, and nothing tells an admin about a new sign-in | Low | Open: the rows now say what is built. Whether to email an admin on a lock or a sign-in from a new device before launch is a team decision (Blocked row) |
+| F5 | The production stack's outside check still accepted a report-only website policy, so a return to report-only would pass | Low | Fixed: `security-headers.outside.test.ts` |
+| F6 | gitleaks failed on `main` on two test fixtures (9.5) | Low (no secret) | Fixed on `main` (01afae7) |
+
+No high-severity finding was found. No weakness was found by the hand attacks.
+
+**Public Suffix List application (owner action).** Before launch the owner submits a pull request to
+<https://github.com/publicsuffix/list> adding `play.zappyo.games` to the PRIVATE DOMAINS section, under a
+comment naming Zappyo and a contact address, following the guidelines at
+<https://github.com/publicsuffix/list/wiki/Guidelines>. The request needs a DNS proof: a `TXT` record at
+`_psl.play.zappyo.games` whose value is the pull request's URL (`https://github.com/publicsuffix/list/pull/<number>`),
+kept for as long as the entry exists. The pull request explains why: every game is served from
+`{gameKey}.play.zappyo.games`, written by other people, and must not share cookies or a site with the other
+games or with `zappyo.games` (decision 0016). The domain must stay registered for at least two years from
+the request. Acceptance can take months and browsers ship the list later still, so none of the rules in
+9.3 may be relaxed because of it.

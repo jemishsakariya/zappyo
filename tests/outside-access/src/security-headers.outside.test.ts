@@ -19,10 +19,13 @@ function expectHsts(headers: IncomingHttpHeaders): void {
   expect(headers['strict-transport-security']).toBe(HSTS);
 }
 
-/** The Content-Security-Policy, enforced or (on the website until launch) report-only. */
+/**
+ * The enforced Content-Security-Policy. Every host enforces its policy (the website since P8-FE-07), so a
+ * report-only copy is a regression (P8-PL-09).
+ */
 function policyOf(headers: IncomingHttpHeaders): string {
-  const value =
-    headers['content-security-policy'] ?? headers['content-security-policy-report-only'];
+  expect(headers['content-security-policy-report-only']).toBeUndefined();
+  const value = headers['content-security-policy'];
   return typeof value === 'string' ? value : '';
 }
 
@@ -33,6 +36,8 @@ describe('website', () => {
     expect(status).toBe(200);
     expectHsts(headers);
     expect(policyOf(headers)).toContain("frame-ancestors 'none'");
+    expect(policyOf(headers)).toContain("object-src 'none'");
+    expect(policyOf(headers)).toContain('upgrade-insecure-requests');
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(headers['permissions-policy']).toContain('geolocation=()');
@@ -85,11 +90,12 @@ describe('assets host', () => {
 });
 
 describe('upload host', () => {
-  it('sends HSTS and nosniff', async () => {
+  it('sends HSTS, nosniff and a policy that lets nothing run or frame it', async () => {
     const { headers } = await send(target, hosts.uploads, '/');
 
     expectHsts(headers);
     expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(policyOf(headers)).toBe("default-src 'none'; frame-ancestors 'none'");
   });
 });
 

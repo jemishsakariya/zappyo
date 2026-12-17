@@ -108,12 +108,14 @@ describe('createNonce', () => {
 });
 
 describe('staticSecurityHeaders', () => {
-  it('sends noindex, nosniff, the referrer policy and framing refusal', () => {
+  it('sends noindex, nosniff, the referrer policy, framing refusal and its own agent cluster', () => {
     const byName = new Map(staticSecurityHeaders().map(({ key, value }) => [key, value]));
     expect(byName.get('X-Robots-Tag')).toBe('noindex, nofollow, noarchive');
     expect(byName.get('X-Content-Type-Options')).toBe('nosniff');
     expect(byName.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(byName.get('X-Frame-Options')).toBe('DENY');
+    // Keeps the panel out of a process shared with the game hosts, the same site (decision 0016, 5.4).
+    expect(byName.get('Origin-Agent-Cluster')).toBe('?1');
     expect(byName.get('Permissions-Policy')).toContain('geolocation=()');
     // Chromium dropped the Topics API: naming it is an error in the console.
     expect(byName.get('Permissions-Policy')).not.toContain('browsing-topics');

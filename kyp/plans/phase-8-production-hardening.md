@@ -551,6 +551,40 @@ Write each one into its step, or in a decision record where it is a real choice.
     report-only (P8-FE-07), and the game pages get theirs from the game-origin check
     (`apps/api/src/modules/game-builds/game-document-headers.ts`). Nothing about the Public Suffix List
     exists yet.
+  - **Built (2026-12-17), not ticked:** the review is [../security.md](../security.md) section 9: every
+    protection of sections 4 and 5 with the code and the test that proves it, the hand attacks, the rules
+    of decision 0016, the policy of each host type, the audit and secret scan, and the findings. No
+    high-severity finding; six low ones, five fixed. Added: the hostile game test
+    (`tests/e2e/public-site/hostile-game.spec.ts`: a published game tries top navigation, a popup, the
+    site's cookies and storage, forged and relayed messages, our API, private and metadata addresses, a
+    WebSocket and an image beacon, on the website and in the admin preview); a player session against
+    every admin route (`admin-route-guard.integration.test.ts`); our own `__Host-` cookie only, with no
+    `Domain`, for players and voters (`player-auth.routes.integration.test.ts`,
+    `ratings.integration.test.ts`); no cookie on any game or preview host (`proxy.integration.test.ts`); an
+    ESLint rule refusing `document.domain` and `$queryRawUnsafe` / `$executeRawUnsafe`
+    (`packages/config/eslint/index.js`, `security-rules.test.js`); the admin's `Origin-Agent-Cluster` unit
+    check; the outside header check now requires the enforced website policy and checks the upload host's.
+    Corrected in [../security.md](../security.md): the `Referrer-Policy` row, and the lockout and new-login
+    alerts that were never built (finding F4, a team question). Decision 0016 rule 5 notes that the
+    preview cookie became a path token. `pnpm audit --audit-level=high`: no known vulnerabilities; CI's
+    gitleaks findings on `main` were two test fixtures, listed in `.gitleaksignore` (01afae7).
+  - **Public Suffix List (owner action):** open a pull request on github.com/publicsuffix/list that adds
+    `play.zappyo.games` to the PRIVATE DOMAINS section of `public_suffix_list.dat`, under a comment line
+    with the organisation's name and a contact address, as the guidelines in that repository's wiki
+    describe. In the same change, add a DNS `TXT` record at `_psl.play.zappyo.games` whose value is the
+    pull request's URL, and keep it as long as the entry exists. Say why in the request: each game is
+    served from its own `{gameKey}.play.zappyo.games` host, written by other people, and must count as its
+    own site (decision 0016). The domain must be registered for at least two more years. Full text in
+    [../security.md](../security.md) section 9.6. Nothing is relaxed while it waits.
+  - **Tests (passed, 2026-12-17), locally:** `hostile-game.spec.ts` on all five Playwright projects (5
+    passed); the API integration suite (85 files, 982 tests) with the new admin-route test; the proxy
+    integration tests (66); `packages/config` (36, with the five lint-rule tests); the admin's
+    `security-headers.test.ts` (10); `tests/outside-access` unit tests (6) and its type check;
+    `pnpm audit --audit-level=high`; lint across every workspace with the new rule. Not run here: the
+    player and voter cookie checks added afterwards to `player-auth.routes.integration.test.ts` and
+    `ratings.integration.test.ts` (lint and type check pass; the shared test lock stayed held by processes
+    left by another run, so they first run in CI), the outside header checks (CI's "Production stack
+    check" runs them) and the review against the deployed staging hosts (Blocked).
 
 - [ ] **P8-PL-10 — Load test**
   - **Do:** Script realistic traffic against staging: homepage, category, search, game page, analytics
@@ -734,6 +768,9 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-06: the first push to GHCR and deploy over SSH, a harmless change through the whole pipeline, a broken image rolled back on staging, a release tag to production | The server, the four `DEPLOY_SSH_*` repository secrets and the variable `DEPLOY_PUBLISH_IMAGES=true` (until then the deploy jobs are skipped); the branch rule on `main` (Phase 1 Blocked item), so a red check cannot reach staging | 2026-12-17 |
 | P8-PL-07: a backup to the real off-server store, the timer enabled on the server, and a restore onto a throwaway server with the smoke tests and a game played | The owner's off-server store and its key, the age key pair (kept by the owner and a second person), and the server (P8-PL-02). Everything else is built and passes `pnpm backup:check` against a stand-in store | 2026-12-17 |
 | P8-PL-10: the load test on staging at the agreed traffic level, with large builds processed at the same time | Staging (P8-PL-04) and the owner's traffic level (question 9); the scripts and a local baseline are done (P8-BE-08) | 2026-12-17 |
+| P8-PL-09: the review against the deployed staging hosts (the outside header and access checks on the real website, admin, game, upload and assets hosts, behind Cloudflare) | Staging (P8-PL-04). Everything else in the review is done locally and in CI ([../security.md](../security.md) section 9) | 2026-12-17 |
+| P8-PL-09: the Public Suffix List entry for `play.zappyo.games` | The owner opens the pull request and adds the `_psl` DNS record (step text and [../security.md](../security.md) section 9.6); the domain must be registered first (P8-PL-02) | 2026-12-17 |
+| P8-PL-09: finding F4, an email to an admin on a lockout or a sign-in from a new device | A team decision: build it before launch or accept the audit log alone ([../security.md](../security.md) section 9.6) | 2026-12-17 |
 | P8-PL-12: the timed disaster-recovery rehearsal from nothing to a working site on a real server, against the targets of `deployment.md` section 12 | A throwaway server, the owner's off-server store and the age key (P8-PL-02, P8-PL-03, P8-PL-07); the restore is timed on one machine by `pnpm backup:check` | 2026-12-17 |
 | P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person (owner question 11); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
 | P8-PL-11: the first green nightly run of the scenarios on the release images and the admin panel's other projects | A run of `nightly.yml` in CI (the jobs are built; the release images cannot be built on the build computer) | 2026-12-17 |
@@ -762,3 +799,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-10 built locally, not ticked: k6 scripts in `tests/load/`, a local baseline and the first bottleneck (`backend/performance.md` section 6, `deployment.md` section 13). k6 added to `tech-stack.md`. Blocked row for the staging run. |
 | 2026-12-17 | P8-PL-12 runbooks written, not ticked (with P8-BE-13): `kyp/runbooks.md` now has every runbook this step and P8-BE-13 list, checked against the code and kept honest by three unit tests; `deployment.md` links them. Blocked rows added for the timed recovery rehearsal on a real server and the walk-through of each runbook by a second person on staging. |
 | 2026-12-17 | P8-PL-11 CI part built, not ticked ([decision 0034](../decisions/0034-scenarios-on-the-release-images.md)): `pnpm release-stack` and `check/compose.e2e.yml` run the release images with test settings; the e2e config and fixtures can point at running servers; `nightly.yml` runs the admin panel's other projects and every end-to-end suite on every project against the release stack; the read-only smoke set runs after each staging deploy. Blocked rows for the first green nightly run and staging. |
+| 2026-12-17 | P8-PL-09 security review built locally, not ticked: `security.md` section 9 records every protection with its code and test, the hand attacks (new hostile game test on all five browsers), decision 0016's rules, each host's policy, the audit and secret scan. Fixed: SQL and `document.domain` lint rule, player-session test on every admin route, cookie and game-host cookie tests, the outside header check. Blocked rows for staging, the Public Suffix List and finding F4. |

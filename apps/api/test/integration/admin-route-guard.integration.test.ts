@@ -1,6 +1,7 @@
 /**
  * Walks every registered `/v1/admin/` route and checks the guard refuses callers who may not use it
- * (kyp/backend/auth-and-permissions.md section 10). New admin routes are covered without a new test.
+ * (kyp/backend/auth-and-permissions.md section 10). New admin routes are covered without a new test. A
+ * signed-in player is one of those callers (the security review, P8-PL-09, kyp/security.md section 9).
  */
 import { ErrorBodySchema, SUPER_ADMIN_ROLE_KEY } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
@@ -13,8 +14,13 @@ import {
   adminWriteHeaders,
 } from '#test/helpers/admin-requests.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
-import { createAdminSession, createAdminUser } from '#test/helpers/factories/index.js';
+import {
+  createAdminSession,
+  createAdminUser,
+  createPlayerUser,
+} from '#test/helpers/factories/index.js';
 import { loginAsAdmin } from '#test/helpers/login-as-admin.js';
+import { PLAYER_COOKIE, WEB_ORIGIN_HEADER } from '#test/helpers/player-requests.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
@@ -94,6 +100,35 @@ describe('every admin route is guarded', () => {
         status: 401,
         code: route.method === 'HEAD' ? null : 'TOTP_REQUIRED',
       });
+    }
+    await built.close();
+  });
+
+  it("refuses a signed-in player's session on every non-public route, under either cookie name", async () => {
+    const built = await guardTestApp();
+    const { app } = built;
+    const player = await createPlayerUser(database.client);
+    const login = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: WEB_ORIGIN_HEADER,
+      remoteAddress: '203.0.113.41',
+      payload: { email: player.email, password: player.password },
+    });
+    expect(login.statusCode).toBe(200);
+    const token = login.cookies.find((cookie) => cookie.name === PLAYER_COOKIE)?.value ?? '';
+    expect(token).not.toBe('');
+    // The player's own CSRF token and the admin origin: everything a forged admin call could carry.
+    const headers = adminWriteHeaders(token);
+    const guarded = app.adminRoutes.filter((route) => route.access !== 'public');
+    for (const route of guarded) {
+      for (const cookies of [{ [PLAYER_COOKIE]: token }, { [ADMIN_COOKIE]: token }]) {
+        const result = await call(app, route, headers, cookies);
+        expect({ route, cookie: Object.keys(cookies), ...result }).toMatchObject({
+          status: 401,
+          code: route.method === 'HEAD' ? null : 'UNAUTHENTICATED',
+        });
+      }
     }
     await built.close();
   });
