@@ -7,17 +7,17 @@ model and the project-wide rules. Read that first.
 
 ## 1. Input validation
 
-| Rule | Detail |
-|---|---|
-| Everything is validated at the edge | Params, query, body and headers of every route have a Zod schema. Fastify refuses the request before the handler runs. |
-| Unknown fields are refused | Body schemas are strict. Extra keys are a `400`, not silently dropped. This stops mass-assignment mistakes. |
-| Sizes are bounded | Every string has a maximum length; every array a maximum item count; the JSON body has a global size limit (default 1 MB; rich-text routes get their own larger limit). |
-| Ids | UUID format checked before any query. |
-| Sorting and filtering | Field names come from an allowlist per endpoint. |
-| Job payloads | Validated when queued and again when run. |
-| Settings and JSON columns | Validated by the schema of that settings group or config before writing. |
-| Environment variables | Validated at startup. |
-| Proxy headers | `X-Forwarded-*` and the CDN's client-IP header are trusted only from the proxy's address. |
+| Rule                                | Detail                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Everything is validated at the edge | Params, query, body and headers of every route have a Zod schema. Fastify refuses the request before the handler runs.                                                                                                                                                                                                                                                              |
+| Unknown fields are refused          | Body schemas are strict. Extra keys are a `400`, not silently dropped. This stops mass-assignment mistakes. The one exception is `POST /v1/security/csp-reports`: browsers write those reports and add their own fields, so the schema drops what it does not list and the API keeps only directive, blocked host and page path (`route-contracts.test.ts` names this route alone). |
+| Sizes are bounded                   | Every string has a maximum length; every array a maximum item count; the JSON body has a global size limit (default 1 MB; rich-text routes get their own larger limit).                                                                                                                                                                                                             |
+| Ids                                 | UUID format checked before any query.                                                                                                                                                                                                                                                                                                                                               |
+| Sorting and filtering               | Field names come from an allowlist per endpoint.                                                                                                                                                                                                                                                                                                                                    |
+| Job payloads                        | Validated when queued and again when run.                                                                                                                                                                                                                                                                                                                                           |
+| Settings and JSON columns           | Validated by the schema of that settings group or config before writing.                                                                                                                                                                                                                                                                                                            |
+| Environment variables               | Validated at startup.                                                                                                                                                                                                                                                                                                                                                               |
+| Proxy headers                       | `X-Forwarded-*` and the CDN's client-IP header are trusted only from the proxy's address.                                                                                                                                                                                                                                                                                           |
 
 ### Rich text
 
@@ -77,24 +77,25 @@ website server's own requests (its page renders), which carry the right `X-Websi
 (`API_WEBSITE_SECRET`), are not counted in any IP bucket: they all come from one address
 ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)).
 
-| Bucket | Applies to | Limit | Key |
-|---|---|---|---|
-| `global-public` | Every public route | 300 / minute | IP |
-| `global-admin` | Every admin route | 600 / minute | Session |
-| `admin-login` | `POST /v1/admin/auth/login` and every admin route that checks a password or a code: password reset and change, TOTP verify, confirm and disable, new recovery codes | 10 / 10 minutes | IP; plus account lockout |
-| `player-login` | `POST /v1/auth/login` and every player route that checks a password or a link token: password reset and change, account deletion | 10 / 10 minutes | IP; login also per email |
-| `register` | `POST /v1/auth/register` | 5 / hour | IP and email |
-| `password-reset` | The "forgot password" routes (admin and player), which send an email | 5 / hour | IP; the player route also per email |
-| `search` | `/v1/search`, suggestions | 60 / minute | IP |
-| `rating` | Rating routes (`PUT` and `DELETE …/rating`) | 30 / minute | IP |
-| `analytics-ingest` | `POST /v1/analytics/events` | 120 / minute | IP (the route) and per-tab id (the service; the limiter hashes it) |
-| `contact` | `POST /v1/contact` | 5 / hour | IP |
-| `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
-| `submission-create` | `POST /v1/submissions` | 3 / day | IP. Beside it, one email may send `submissions.maxPerEmailPerDay` submissions in 24 hours, counted in Postgres (`429 SUBMISSION_LIMIT_REACHED`, P6-BE-03) |
-| `submission-upload` | Every `/v1/submissions/{submissionId}/…` upload route, file removal and `uploads-finished` (P6-BE-05) | 30 / hour | IP; the upload token is checked on every call |
-| `upload-sign` | `POST /v1/admin/upload-sessions/{uploadSessionId}/parts`, the admin's part and file signing (applied since P8-BE-01) | 2,000 / hour | IP |
-| `email-resend` | `POST /v1/auth/verify-email/resend`; `POST /v1/submissions/resend-verification` (P6-BE-04) | 3 / hour | IP |
-| `submission-status` | `POST /v1/submissions/status`, `…/status/upload-token` (P6-BE-07) and `POST /v1/submissions/verify-email` (P6-BE-04) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
+| Bucket              | Applies to                                                                                                                                                          | Limit           | Key                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `global-public`     | Every public route                                                                                                                                                  | 300 / minute    | IP                                                                                                                                                        |
+| `global-admin`      | Every admin route                                                                                                                                                   | 600 / minute    | Session                                                                                                                                                   |
+| `admin-login`       | `POST /v1/admin/auth/login` and every admin route that checks a password or a code: password reset and change, TOTP verify, confirm and disable, new recovery codes | 10 / 10 minutes | IP; plus account lockout                                                                                                                                  |
+| `player-login`      | `POST /v1/auth/login` and every player route that checks a password or a link token: password reset and change, account deletion                                    | 10 / 10 minutes | IP; login also per email                                                                                                                                  |
+| `register`          | `POST /v1/auth/register`                                                                                                                                            | 5 / hour        | IP and email                                                                                                                                              |
+| `password-reset`    | The "forgot password" routes (admin and player), which send an email                                                                                                | 5 / hour        | IP; the player route also per email                                                                                                                       |
+| `search`            | `/v1/search`, suggestions                                                                                                                                           | 60 / minute     | IP                                                                                                                                                        |
+| `rating`            | Rating routes (`PUT` and `DELETE …/rating`)                                                                                                                         | 30 / minute     | IP                                                                                                                                                        |
+| `analytics-ingest`  | `POST /v1/analytics/events`                                                                                                                                         | 120 / minute    | IP (the route) and per-tab id (the service; the limiter hashes it)                                                                                        |
+| `contact`           | `POST /v1/contact`                                                                                                                                                  | 5 / hour        | IP                                                                                                                                                        |
+| `game-report`       | `POST /v1/games/{slug}/reports`                                                                                                                                     | 10 / hour       | IP                                                                                                                                                        |
+| `submission-create` | `POST /v1/submissions`                                                                                                                                              | 3 / day         | IP. Beside it, one email may send `submissions.maxPerEmailPerDay` submissions in 24 hours, counted in Postgres (`429 SUBMISSION_LIMIT_REACHED`, P6-BE-03) |
+| `submission-upload` | Every `/v1/submissions/{submissionId}/…` upload route, file removal and `uploads-finished` (P6-BE-05)                                                               | 30 / hour       | IP; the upload token is checked on every call                                                                                                             |
+| `upload-sign`       | `POST /v1/admin/upload-sessions/{uploadSessionId}/parts`, the admin's part and file signing (applied since P8-BE-01)                                                | 2,000 / hour    | IP                                                                                                                                                        |
+| `email-resend`      | `POST /v1/auth/verify-email/resend`; `POST /v1/submissions/resend-verification` (P6-BE-04)                                                                          | 3 / hour        | IP                                                                                                                                                        |
+| `submission-status` | `POST /v1/submissions/status`, `…/status/upload-token` (P6-BE-07) and `POST /v1/submissions/verify-email` (P6-BE-04)                                                | 60 / hour       | IP; lets the request through when Redis is down (the token is 256 random bits)                                                                            |
+| `csp-report`        | `POST /v1/security/csp-reports` (P8-FE-07)                                                                                                                          | 30 / minute     | IP; lets the request through when Redis is down (it only adds a log line)                                                                                 |
 
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
 
@@ -140,13 +141,17 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
 - [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
 - [x] The anonymous voter cookie `__Host-zappyo_voter` (HTTP-only, Secure, SameSite=Lax) is set only when a
-  visitor votes, and only its keyed hash (HMAC with a key derived from `HASH_KEY`) is stored
-  ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
+      visitor votes, and only its keyed hash (HMAC with a key derived from `HASH_KEY`) is stored
+      ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
 - [x] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [x] Token rotated after two-factor and after a password change.
 - [x] Admin two-factor optional and off by default (decision 0019); a session waiting for the code can reach
-  only the code check, the session read and logout.
+      only the code check, the session read and logout.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
+- [x] The one exception to the `Origin` check is a route marked `config: { browserReport: true }`, today
+      only `POST /v1/security/csp-reports`: browsers send those reports without one; the route reads no session
+      and changes nothing but a log line and a Sentry count
+      ([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)).
 - [x] Same response and timing for unknown email, wrong password and locked account.
 - [x] Every admin route declares a permission; startup fails if one does not.
 - [x] An admin cannot grant, remove or manage permissions they do not hold; the last Super Admin is protected.
@@ -154,28 +159,28 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 
 ## 4. Upload authorisation
 
-| Rule | Detail |
-|---|---|
-| Who may upload | Admin with `builds.upload` (games) or `media.manage` (media); a developer only with a valid submission upload token, only for that submission. |
-| Session-bound | An upload session belongs to one admin (or one submission) and one target. Only its owner can sign parts or complete it. |
-| Signed URLs | Short-lived, one `PUT` on one exact key in the quarantine bucket. No read, list or delete. |
-| Limits before signing | Declared size, file count and paths are checked before any URL is issued, and real sizes are checked again on completion and during processing. |
-| Quarantine | Uploads land only in `zappyo-quarantine`. Nothing there is ever served to a browser. |
-| Types | Media uploads are verified by content (real image decoding with sharp), not by extension or declared type. SVG is refused for uploads at launch. |
-| Processing | All checks in [game-pipeline.md](./game-pipeline.md). Uploaded code is never executed on our servers. |
-| Submission tokens | `UPLOAD` (24 hours), `EMAIL_VERIFY` (24 hours, single use) and `STATUS` (180 days) are 256 random bits; only their SHA-256 is stored, they travel in a body or the `x-submission-token` header (never a query string, so never in access logs), and they are never logged. A wrong upload token is `403` whichever part was wrong ([BE-0029](./decisions/BE-0029-submission-flow-details.md)). |
-| Submitted files | Every role (game ZIP, icon, screenshots) stays in quarantine. A ZIP is checked by the full build pipeline and ClamAV; an image is scanned by ClamAV and decoded with sharp, and the admin panel sees only the re-encoded WebP copy (`…/files/{fileId}/image`, `private, no-store`, `nosniff`). Malware or an unsafe archive rejects the submission. Tested with every `evil-*` fixture and the EICAR file, generated at run time and never committed. |
-| Preview | Draft builds and submission preview builds are reachable only with a signed, short-lived preview token on the preview host. The proxy serves a preview only from the folder the preview check names, and only if it is `games/{the host's key}/builds/{the URL's build}` or `submissions/{uuid}/builds/{the URL's build}`; a game host can never name `submissions/` or `uploads/` (proxy integration tests, P6-BE-09). |
-| Downloads for review | An admin with `submissions.review` can get a five-minute signed download URL (`Content-Disposition: attachment`) for a **clean** quarantined file; the action is audit-logged (`submissions.file_downloaded`). The admin panel never receives a storage key. |
+| Rule                  | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who may upload        | Admin with `builds.upload` (games) or `media.manage` (media); a developer only with a valid submission upload token, only for that submission.                                                                                                                                                                                                                                                                                                        |
+| Session-bound         | An upload session belongs to one admin (or one submission) and one target. Only its owner can sign parts or complete it.                                                                                                                                                                                                                                                                                                                              |
+| Signed URLs           | Short-lived, one `PUT` on one exact key in the quarantine bucket. No read, list or delete.                                                                                                                                                                                                                                                                                                                                                            |
+| Limits before signing | Declared size, file count and paths are checked before any URL is issued, and real sizes are checked again on completion and during processing.                                                                                                                                                                                                                                                                                                       |
+| Quarantine            | Uploads land only in `zappyo-quarantine`. Nothing there is ever served to a browser.                                                                                                                                                                                                                                                                                                                                                                  |
+| Types                 | Media uploads are verified by content (real image decoding with sharp), not by extension or declared type. SVG is refused for uploads at launch.                                                                                                                                                                                                                                                                                                      |
+| Processing            | All checks in [game-pipeline.md](./game-pipeline.md). Uploaded code is never executed on our servers.                                                                                                                                                                                                                                                                                                                                                 |
+| Submission tokens     | `UPLOAD` (24 hours), `EMAIL_VERIFY` (24 hours, single use) and `STATUS` (180 days) are 256 random bits; only their SHA-256 is stored, they travel in a body or the `x-submission-token` header (never a query string, so never in access logs), and they are never logged. A wrong upload token is `403` whichever part was wrong ([BE-0029](./decisions/BE-0029-submission-flow-details.md)).                                                        |
+| Submitted files       | Every role (game ZIP, icon, screenshots) stays in quarantine. A ZIP is checked by the full build pipeline and ClamAV; an image is scanned by ClamAV and decoded with sharp, and the admin panel sees only the re-encoded WebP copy (`…/files/{fileId}/image`, `private, no-store`, `nosniff`). Malware or an unsafe archive rejects the submission. Tested with every `evil-*` fixture and the EICAR file, generated at run time and never committed. |
+| Preview               | Draft builds and submission preview builds are reachable only with a signed, short-lived preview token on the preview host. The proxy serves a preview only from the folder the preview check names, and only if it is `games/{the host's key}/builds/{the URL's build}` or `submissions/{uuid}/builds/{the URL's build}`; a game host can never name `submissions/` or `uploads/` (proxy integration tests, P6-BE-09).                               |
+| Downloads for review  | An admin with `submissions.review` can get a five-minute signed download URL (`Content-Disposition: attachment`) for a **clean** quarantined file; the action is audit-logged (`submissions.file_downloaded`). The admin panel never receives a storage key.                                                                                                                                                                                          |
 
 ## 5. Secrets and encryption
 
-| Secret | Where it lives |
-|---|---|
-| Database, Redis, storage and SMTP credentials; session, token and revalidate secrets; `ENCRYPTION_KEY`; `HASH_KEY`; bot-check secret | Environment variables, injected at deploy. Never in Git, never in the database, never in logs. |
-| Ad provider credentials and API tokens (P5-BE-02): only the names in `AD_PROVIDER_SECRET_FIELDS` (`packages/validation/src/ads/ad-providers.schemas.ts`), today `adsense_display.reportingRefreshToken`. Publisher ids, AdSense slot and channel ids, H5 Games Ads channel ids and `ads.txt` lines are public by design (the browser sees them) | `ad_providers.secret_config_encrypted` (one encrypted JSON object per provider) |
-| Secret settings (for example SMTP password, if managed in the admin panel) | `site_settings.secret_value_encrypted` |
-| TOTP secrets | `admin_users.totp_secret_encrypted` |
+| Secret                                                                                                                                                                                                                                                                                                                                          | Where it lives                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Database, Redis, storage and SMTP credentials; session, token and revalidate secrets; `ENCRYPTION_KEY`; `HASH_KEY`; bot-check secret                                                                                                                                                                                                            | Environment variables, injected at deploy. Never in Git, never in the database, never in logs. |
+| Ad provider credentials and API tokens (P5-BE-02): only the names in `AD_PROVIDER_SECRET_FIELDS` (`packages/validation/src/ads/ad-providers.schemas.ts`), today `adsense_display.reportingRefreshToken`. Publisher ids, AdSense slot and channel ids, H5 Games Ads channel ids and `ads.txt` lines are public by design (the browser sees them) | `ad_providers.secret_config_encrypted` (one encrypted JSON object per provider)                |
+| Secret settings (for example SMTP password, if managed in the admin panel)                                                                                                                                                                                                                                                                      | `site_settings.secret_value_encrypted`                                                         |
+| TOTP secrets                                                                                                                                                                                                                                                                                                                                    | `admin_users.totp_secret_encrypted`                                                            |
 
 Encryption rules:
 
@@ -213,15 +218,15 @@ Encryption rules:
 
 ## 6. Response headers the API sets
 
-| Header | Value |
-|---|---|
-| `X-Content-Type-Options` | `nosniff` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Cache-Control` | `no-store` on admin, auth and error responses |
-| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` on API responses (they are JSON, never pages) |
-| `Cross-Origin-Resource-Policy` | `same-origin` (never `same-site`: game hosts are the same site) |
-| `Strict-Transport-Security` | Set at the proxy for every host |
-| `X-Request-Id` | The request id |
+| Header                         | Value                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `X-Content-Type-Options`       | `nosniff`                                                                                  |
+| `Referrer-Policy`              | `strict-origin-when-cross-origin`                                                          |
+| `Cache-Control`                | `no-store` on admin, auth and error responses                                              |
+| `Content-Security-Policy`      | `default-src 'none'; frame-ancestors 'none'` on API responses (they are JSON, never pages) |
+| `Cross-Origin-Resource-Policy` | `same-origin` (never `same-site`: game hosts are the same site)                            |
+| `Strict-Transport-Security`    | Set at the proxy for every host                                                            |
+| `X-Request-Id`                 | The request id                                                                             |
 
 CORS: **off.** Browsers reach the API same-origin through the proxy
 ([decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)). The API sends no
@@ -280,18 +285,18 @@ the same entry as the one-game route, in that game's own transaction. The schedu
 publish writes `games.published` or `games.schedule_cancelled` with no admin (the system), and the daily
 external URL recheck writes `games.external_check_changed` with no admin when a game's check status changes. The list of actions is `AUDIT_ACTIONS`.
 
-| Always logged | Examples |
-|---|---|
-| Authentication events | Login success and failure, logout, two-factor turned on, turned off and reset, password change and reset, lockouts |
-| Admin account changes | Create, disable, enable, role and permission changes |
-| Game lifecycle | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore, manual order (bulk actions log each game) |
-| Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
-| Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
-| Money and risk | Built (P5-BE-12): `ads.switched_off` and `ads.switched_on` (with the reason), `ads.settings_updated`, `ads.consent_updated`, `ads.txt_updated`, `ads.provider_updated` (public values before and after; secrets only as names under `encryptedFields.set` and `.cleared`), `ads.provider_checked`, `ads.placement_*`, `ads.unit_*`, `ads.campaign_*` (`created`, `updated`, `deleted`), `games.ads_updated` |
-| Submissions | Built (P6-BE-08 to P6-BE-11): `submissions.changes_requested`, `submissions.approved`, `submissions.rejected`, `submissions.converted`, `submissions.preview_issued`, `submissions.file_downloaded` (never a token or signed URL); built (P6-BE-12): `developers.updated` (`details.changedFields`, the names only: the notes and names are personal data) |
-| Inboxes | Not in the audit log: each contact message and game report keeps its own append-only events table (status, priority, resolution and notes, with the admin), [BE-0028](decisions/BE-0028-inbox-events-and-links.md) |
-| Settings | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content) |
-| Sensitive reads | Signed download of a quarantined file |
+| Always logged         | Examples                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication events | Login success and failure, logout, two-factor turned on, turned off and reset, password change and reset, lockouts                                                                                                                                                                                                                                                                                          |
+| Admin account changes | Create, disable, enable, role and permission changes                                                                                                                                                                                                                                                                                                                                                        |
+| Game lifecycle        | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore, manual order (bulk actions log each game)                                                                                                                                                                                                                                                                                    |
+| Build lifecycle       | Upload completed, activate (with from → to build), delete, override of detection, preview token issued                                                                                                                                                                                                                                                                                                      |
+| Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore                                                                                                                                                                                                                                                                                                    |
+| Money and risk        | Built (P5-BE-12): `ads.switched_off` and `ads.switched_on` (with the reason), `ads.settings_updated`, `ads.consent_updated`, `ads.txt_updated`, `ads.provider_updated` (public values before and after; secrets only as names under `encryptedFields.set` and `.cleared`), `ads.provider_checked`, `ads.placement_*`, `ads.unit_*`, `ads.campaign_*` (`created`, `updated`, `deleted`), `games.ads_updated` |
+| Submissions           | Built (P6-BE-08 to P6-BE-11): `submissions.changes_requested`, `submissions.approved`, `submissions.rejected`, `submissions.converted`, `submissions.preview_issued`, `submissions.file_downloaded` (never a token or signed URL); built (P6-BE-12): `developers.updated` (`details.changedFields`, the names only: the notes and names are personal data)                                                  |
+| Inboxes               | Not in the audit log: each contact message and game report keeps its own append-only events table (status, priority, resolution and notes, with the admin), [BE-0028](decisions/BE-0028-inbox-events-and-links.md)                                                                                                                                                                                          |
+| Settings              | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content)                                                                                                                                                                                                                                        |
+| Sensitive reads       | Signed download of a quarantined file                                                                                                                                                                                                                                                                                                                                                                       |
 
 Each entry has: who, action, entity, a short summary, before/after details (with secrets and personal data
 removed), request id, hashed IP, user agent, time. The application has no code path that updates or deletes
@@ -314,7 +319,11 @@ a delete stays possible for retention). Admins read the log with `audit-logs.vie
 - Public error bodies contain only `code`, a safe `message`, optional validation `details` and `requestId`.
 - Never in a response: stack traces, SQL, file system paths, storage keys of private files, internal host
   names, library versions.
-- Unknown errors always become a generic `500`. The real error is logged with the request id.
+- Unknown errors always become a generic `500`. The real error is logged with the request id and, when
+  `SENTRY_DSN` is set, sent to Sentry through the scrubber with the request id, route pattern, method, status
+  and code (every `5xx` but maintenance mode;
+  [BE-0040](./decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)). Expected `4xx` answers are
+  never sent.
 - "Not found" and "not allowed to see" look identical on public routes (`404`), so a draft game's existence is
   never revealed.
 - Login, reset and registration responses do not reveal whether an email exists.
@@ -337,8 +346,8 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
   - only the status and headers are read: the body is dropped unread, so no size cap is needed (Node limits
     headers to 16 KB);
   - a generic `User-Agent: ZappyoEmbedCheck/1.0`, no cookies and nothing about who runs the check.
-  The tests' local HTTPS site (`test/helpers/local-https-site.ts`) is reached through test-only options
-  (`lookup`, `isAddressAllowed`, `ca`, `connectPort`) that only `buildTestApp` sets.
+    The tests' local HTTPS site (`test/helpers/local-https-site.ts`) is reached through test-only options
+    (`lookup`, `isAddressAllowed`, `ca`, `connectPort`) that only `buildTestApp` sets.
 - All other outbound hosts are fixed in configuration.
 
 ## 11. Dependencies and supply chain
@@ -354,15 +363,15 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 
 ## 12. Infrastructure access from the backend
 
-| Component | Access |
-|---|---|
-| API database user | Read and write on application tables. Cannot create or drop tables. |
-| Migration user | Schema changes. Used only by the migration step. |
-| API storage key | Sign and complete uploads in quarantine only |
-| Worker storage key | Quarantine read and delete; games and media read, write, delete |
-| Proxy storage key | Read-only on games and media |
-| Redis | Password protected, private network only |
-| Postgres, Redis, Garage, ClamAV | Never exposed to the internet |
+| Component                       | Access                                                              |
+| ------------------------------- | ------------------------------------------------------------------- |
+| API database user               | Read and write on application tables. Cannot create or drop tables. |
+| Migration user                  | Schema changes. Used only by the migration step.                    |
+| API storage key                 | Sign and complete uploads in quarantine only                        |
+| Worker storage key              | Quarantine read and delete; games and media read, write, delete     |
+| Proxy storage key               | Read-only on games and media                                        |
+| Redis                           | Password protected, private network only                            |
+| Postgres, Redis, Garage, ClamAV | Never exposed to the internet                                       |
 
 ## 13. Phase 8 review list
 
@@ -402,12 +411,12 @@ Every limit is set on purpose (P8-BE-07), not left to a library default.
 
 **Request bodies** (`apps/api/src/common/http/request-limits.ts`): `413 PAYLOAD_TOO_LARGE` above the limit.
 
-| Routes | Limit | Why |
-|---|---|---|
-| Public `/v1/…` and `/internal/…` | 1 MiB (`bodyLimit` in `Fastify()`) | The largest form or list is far below it |
-| `POST /v1/analytics/events` | 64 KiB (its own) | A batch of at most 20 small events |
-| `/v1/admin/…` | 4 MiB | A blog post: 200,000 characters of HTML plus 400,000 of editor JSON, up to 3 bytes a character |
-| `POST /v1/admin/upload-sessions` | 16 MiB | A folder manifest: 20,000 files with paths up to 800 bytes; a larger folder goes up as a ZIP |
+| Routes                           | Limit                              | Why                                                                                            |
+| -------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Public `/v1/…` and `/internal/…` | 1 MiB (`bodyLimit` in `Fastify()`) | The largest form or list is far below it                                                       |
+| `POST /v1/analytics/events`      | 64 KiB (its own)                   | A batch of at most 20 small events                                                             |
+| `/v1/admin/…`                    | 4 MiB                              | A blog post: 200,000 characters of HTML plus 400,000 of editor JSON, up to 3 bytes a character |
+| `POST /v1/admin/upload-sessions` | 16 MiB                             | A folder manifest: 20,000 files with paths up to 800 bytes; a larger folder goes up as a ZIP   |
 
 Files never pass through the API: they go straight to storage with signed URLs.
 
@@ -417,23 +426,23 @@ an idle connection is closed after 2 minutes (`connectionTimeout`), and an idle 
 that reuses connections never sends on one the API is closing (our nginx opens one per request today). Handlers
 have no timeout of their own; everything they wait on has one:
 
-| What | Timeout | Where |
-|---|---|---|
-| PostgreSQL statement | 30 s (`statement_timeout`); a cancelled statement, a full pool or a database that cannot be reached is a clean `503 SERVICE_UNAVAILABLE` with `Retry-After: 5` (`isDatabaseUnavailableError`, `@zappyo/database`) | `packages/database/src/client.ts` |
-| A free pooled connection | 5 s | same |
-| API Redis connect / command | 2 s / 2 s | `apps/api/src/common/cache/redis.ts` |
-| Adding a job (API) | 3 s | `common/queues/job-producer.ts` |
-| Reading the queues for the system views | 5 s | `common/queues/queue-inspector.ts` |
-| Storage (S3) connect / request | 5 s / 60 s | `packages/storage` |
-| Bot check (Turnstile) | 3 s | `common/bot-check/` |
-| External game URL check | 10 s for the whole request, redirects included | `common/http/safe-fetch.ts` |
-| Readiness checks | 2 s each | `modules/health/` |
-| Worker → API internal call | 60 s | `apps/worker/src/common/internal-api.ts` |
-| Worker → website cache refresh | 15 s | `apps/worker/src/common/website.ts` |
-| Worker SMTP connect / greeting / any answer | 10 s / 10 s / 60 s (Nodemailer waits up to 10 minutes by default) | `apps/worker/src/email/transport.ts` |
-| Worker Redis (analytics buffer, health) connect / command | 5 s / 5 s; BullMQ's own connections wait on blocking commands by design and keep the defaults | `apps/worker/src/common/services.ts` |
-| ClamAV scan | 10 minutes per build | `security-scanning/clamav-client.ts` |
-| Every job | its own `timeoutMs` (kyp/backend/jobs-and-worker.md section 4) | `define-job.ts` |
+| What                                                      | Timeout                                                                                                                                                                                                           | Where                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| PostgreSQL statement                                      | 30 s (`statement_timeout`); a cancelled statement, a full pool or a database that cannot be reached is a clean `503 SERVICE_UNAVAILABLE` with `Retry-After: 5` (`isDatabaseUnavailableError`, `@zappyo/database`) | `packages/database/src/client.ts`        |
+| A free pooled connection                                  | 5 s                                                                                                                                                                                                               | same                                     |
+| API Redis connect / command                               | 2 s / 2 s                                                                                                                                                                                                         | `apps/api/src/common/cache/redis.ts`     |
+| Adding a job (API)                                        | 3 s                                                                                                                                                                                                               | `common/queues/job-producer.ts`          |
+| Reading the queues for the system views                   | 5 s                                                                                                                                                                                                               | `common/queues/queue-inspector.ts`       |
+| Storage (S3) connect / request                            | 5 s / 60 s                                                                                                                                                                                                        | `packages/storage`                       |
+| Bot check (Turnstile)                                     | 3 s                                                                                                                                                                                                               | `common/bot-check/`                      |
+| External game URL check                                   | 10 s for the whole request, redirects included                                                                                                                                                                    | `common/http/safe-fetch.ts`              |
+| Readiness checks                                          | 2 s each                                                                                                                                                                                                          | `modules/health/`                        |
+| Worker → API internal call                                | 60 s                                                                                                                                                                                                              | `apps/worker/src/common/internal-api.ts` |
+| Worker → website cache refresh                            | 15 s                                                                                                                                                                                                              | `apps/worker/src/common/website.ts`      |
+| Worker SMTP connect / greeting / any answer               | 10 s / 10 s / 60 s (Nodemailer waits up to 10 minutes by default)                                                                                                                                                 | `apps/worker/src/email/transport.ts`     |
+| Worker Redis (analytics buffer, health) connect / command | 5 s / 5 s; BullMQ's own connections wait on blocking commands by design and keep the defaults                                                                                                                     | `apps/worker/src/common/services.ts`     |
+| ClamAV scan                                               | 10 minutes per build                                                                                                                                                                                              | `security-scanning/clamav-client.ts`     |
+| Every job                                                 | its own `timeoutMs` (kyp/backend/jobs-and-worker.md section 4)                                                                                                                                                    | `define-job.ts`                          |
 
 **Database connections.** Each API process has a pool of `DATABASE_POOL_MAX` (default 10) connections, each
 worker process the same, and a script (`reencrypt-secrets`, `run-job`) one or a few. At launch: 1 API + 1

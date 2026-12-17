@@ -33,6 +33,10 @@ catalog:
   otpauth: 9.6.0
   sanitize-html: 2.18.2
   '@types/sanitize-html': 2.16.2
+  # Error tracking (P8-PL-08, decision 0031 section 5, BE-0040): errors only, scrubbed by packages/monitoring
+  '@sentry/core': 11.27.0
+  '@sentry/node': 11.27.0
+  '@sentry/browser': 11.27.0
   # Database
   prisma: 7.10.1
   '@prisma/client': 7.10.1

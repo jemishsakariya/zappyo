@@ -215,6 +215,11 @@ questions and team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** the scanner is Trivy; the Prisma CLI leaves the API and worker images
     because migrations run from the `migrate` image ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **ClamAV signature age (built with P8-BE-12, 2026-12-17):** the ClamAV client sends `VERSION` and reads
+    the signature version and date (`ClamavVersion`, `apps/worker/src/security-scanning/clamav-client.ts`);
+    `check-operations-health` reports signatures older than 48 hours as `operations.clamav-signatures-stale`.
+    Tested by the client's unit and integration tests and the operations check tests. The rest of this step
+    is not done here.
 
 ### Performance and reliability
 
@@ -335,7 +340,7 @@ questions and team choices for the phase are in
 
 ### Operations
 
-- [ ] **P8-BE-12 — Monitoring hooks**
+- [x] **P8-BE-12 — Monitoring hooks**
   - **Do:** Add the backend side of what P8-PL-08 sets up: error tracking in the API and worker with request
     and job ids, a metrics endpoint or exporter (request rate, error rate, latency, queue depth, oldest job
     age, failed jobs, event-buffer length, storage usage), and personal data removed before anything leaves
@@ -356,6 +361,34 @@ questions and team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** no metrics server at launch: the worker job `check-operations-health`
     checks queues, failed jobs, disk, backup age and certificate expiry and reports breaches to hosted Sentry,
     scrubbed ([decision 0031](../../decisions/0031-phase-8-production-rules.md) sections 3 and 5).
+  - **Built (2026-12-17):** `packages/monitoring` (`@zappyo/monitoring`, Sentry JavaScript SDK 11.27.0): the
+    one scrubber, `createNodeMonitor` (own client and scope, no tracing), `checkMonitoringConfig`
+    (`SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`; no DSN, nothing sent)
+    ([BE-0040](../decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)). API: the central error
+    handler reports every `5xx` but maintenance mode with the request id, route pattern, method, status and
+    code; a failed start is reported. Worker: the runtime reports a job when BullMQ will not run it again
+    (`isFinalFailure`: last attempt or `UnrecoverableError`) with job id, job name, queue, attempts and the
+    request id that added it; `run-job` reports its failure. `check-operations-health` every 5 minutes
+    (`apps/worker/src/operations/`, `OPERATIONS_*` thresholds,
+    [BE-0041](../decisions/BE-0041-operations-health-check-and-csp-reports.md)): queue backlog and oldest
+    waiting job (the queue depth and oldest job age), jobs failed for good, failed builds, disk of the temp
+    folder and the data volume, backup marker age, certificate expiry and ClamAV signature age; each problem
+    a named Sentry event and a log line. No metrics endpoint, as decided; the event buffer's length and the
+    storage snapshot stay on the System routes. `SENTRY_RELEASE` is a build argument of the four Dockerfiles.
+  - **Tests (passed, 2026-12-17):** `packages/monitoring` unit tests (62: scrubber, node client through the
+    recording transport, browser start, config, DSN); `apps/api/src/common/errors/error-reporting.integration.test.ts`
+    (a forced error on an admin route sends one event with the request id, route, status, code and release,
+    and the raw envelope holds no cookie, `authorization`, query string, body, email or IP; a `409` sends
+    nothing; without a DSN nothing is sent); `apps/api/src/common/logger/logger.test.ts` (every redacted log
+    key is removed by the scrubber); `apps/worker/test/integration/runtime.integration.test.ts` (a job that
+    fails for good is reported once with its job id, queue and request id; a retried try is not);
+    `apps/worker/src/common/runtime.test.ts`; `apps/worker/src/operations/operations-checks.test.ts` (11, each
+    check with fakes); `apps/worker/src/operations/check-operations-health.integration.test.ts` (real Redis,
+    PostgreSQL, ClamAV, a one-day certificate and an old backup marker: eight named events and the failure
+    report; without paths the three checks are skipped); `apps/worker/src/security-scanning/clamav-client`
+    unit and integration tests (`VERSION`); the worker and API config tests. Not run: "a forced error and a
+    failed job show up in the tools within a minute" needs the owner's Sentry project (Blocked item). The
+    "metrics endpoint is internal only" test has no subject: there is no metrics endpoint (decision 0031).
 
 - [ ] **P8-BE-13 — Runbooks**
   - **Do:** Write short, step-by-step runbooks: a build is stuck or failed; the queue is backing up; storage
@@ -421,7 +454,7 @@ questions and team choices for the phase are in
 | Step | Waiting for | Since |
 |---|---|---|
 | P8-BE-03, P8-BE-08, P8-BE-10, P8-BE-11 | A staging environment (P8-PL-03 and P8-PL-04), which needs the owner's hosting choice and domains | 2026-12-04 |
-| P8-BE-12 | The monitoring tools chosen and set up in P8-PL-08 | 2026-12-04 |
+| P8-BE-12: a forced error and a failed job seen in Sentry within a minute | The owner's Sentry project and DSN (P8-PL-08) | 2026-12-04 |
 | P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
 | P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
 
@@ -436,3 +469,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-07 done: body limits per route group and server timeouts in `Fastify()`, a database that cannot answer is a clean `503`, SMTP and worker Redis timeouts, every timeout and the connection budget written down (BE-0038). |
 | 2026-12-17 | P8-BE-04 built locally, not ticked: `HASH_KEY` (IP, voter and rate-limit hashes), the re-encryption script and a local drill, the runbook "Rotate a secret", the log scan and the request log without client address or query string (BE-0039). Waits for staging (Blocked items). |
 | 2026-12-17 | P8-BE-02 built locally, not ticked: deep nesting, huge name and two polyglot fixtures; archives with data in front of the first entry refused; containment and memory and disk budget tests on every hostile fixture. Waits for staging (Blocked items). |
+| 2026-12-17 | P8-BE-12 ticked: error tracking in the API and worker through `@zappyo/monitoring` (BE-0040) and the `check-operations-health` job (BE-0041), tested locally; seeing the events in Sentry stays a Blocked item. P8-BE-05's ClamAV signature age is reported (the step stays open). |

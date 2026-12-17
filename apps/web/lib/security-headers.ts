@@ -3,6 +3,7 @@
  * `next.config.ts` and `proxy.ts` can both use it. The policy is built here and only here.
  */
 import type { ProviderCspSources } from '@zappyo/ad-providers';
+import { CSP_REPORTING_GROUP, CSP_REPORTS_PATH } from '@zappyo/validation';
 
 const NO_AD_SOURCES: ProviderCspSources = {
   scriptSources: [],
@@ -39,6 +40,23 @@ export const CONTENT_SECURITY_POLICY_HEADER = CONTENT_SECURITY_POLICY_REPORT_ONL
   ? 'Content-Security-Policy-Report-Only'
   : 'Content-Security-Policy';
 
+/** The header that names where the Reporting API sends the policy's reports (`report-to`). */
+export const REPORTING_ENDPOINTS_HEADER = 'Reporting-Endpoints';
+
+/**
+ * Where browsers send the policy's violation reports (P8-FE-07): the API's
+ * `POST /v1/security/csp-reports`, reached through the website's own `/api/*` path like every browser call.
+ * Absolute, as the Reporting API requires.
+ */
+export function cspReportEndpointOf(webOrigin: string): string {
+  return `${webOrigin}/api${CSP_REPORTS_PATH}`;
+}
+
+/** The `Reporting-Endpoints` value: the report endpoint under the policy's `report-to` group name. */
+export function reportingEndpointsHeaderOf(reportEndpoint: string): string {
+  return `${CSP_REPORTING_GROUP}="${reportEndpoint}"`;
+}
+
 /** The request header the proxy uses to hand the nonce to the page render. */
 export const NONCE_HEADER = 'x-nonce';
 
@@ -66,6 +84,16 @@ export type ContentSecurityPolicyOptions = {
   readonly analyticsSources?: ProviderCspSources | null;
   /** What this page adds for itself (`pageCspSources`); nothing when left out. */
   readonly pageSources?: PageCspSources;
+  /**
+   * The error tracker's ingest origin (`ingestOriginOf(SENTRY_DSN)`, FE-0032): added to `connect-src` only
+   * while a DSN is set. None when left out.
+   */
+  readonly monitoringSources?: readonly string[];
+  /**
+   * Where violation reports go (`cspReportEndpointOf`): sets `report-uri` and `report-to`. No reports when
+   * left out.
+   */
+  readonly reportEndpoint?: string;
   /** A report-only policy leaves out `upgrade-insecure-requests`, which browsers ignore there. */
   readonly reportOnly: boolean;
 };
@@ -123,6 +151,7 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
       ...ads.connectSources,
       ...analytics.connectSources,
       ...page.connectSources,
+      ...(options.monitoringSources ?? []),
     ],
     ['frame-src', ...frameSources],
     ['frame-ancestors', "'none'"],
@@ -133,7 +162,17 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
   const enforcedOnly: readonly (readonly string[])[] = options.reportOnly
     ? []
     : [['upgrade-insecure-requests']];
-  return [...directives, ...enforcedOnly].map((directive) => directive.join(' ')).join('; ');
+  // `report-to` for browsers with the Reporting API, `report-uri` for the others (P8-FE-07).
+  const reporting: readonly (readonly string[])[] =
+    options.reportEndpoint === undefined
+      ? []
+      : [
+          ['report-uri', options.reportEndpoint],
+          ['report-to', CSP_REPORTING_GROUP],
+        ];
+  return [...directives, ...enforcedOnly, ...reporting]
+    .map((directive) => directive.join(' '))
+    .join('; ');
 }
 
 /** A fresh, unguessable nonce: 128 random bits in base64. */

@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   poweredByHeader: false,
+  // Never public: the error tracker gets readable stacks from source maps uploaded by CI, not from the site
+  // (P8-PL-08). This is the default; it is written down so it is not turned on by accident.
+  productionBrowserSourceMaps: false,
   headers() {
     // Every response, and no referrer on the token pages; the Content Security Policy is per request and
     // set in proxy.ts.

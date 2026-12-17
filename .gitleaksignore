@@ -16,3 +16,10 @@
 e49f9d48d702f2a17f9872bb6921dccf68a3d9eb:.gitleaksignore:generic-api-key:12
 # A sample Idempotency-Key (a random UUID) in the submission contract tests, flagged by the generic rule.
 a39be8dcffe2c67d2f1ff3bfa4e0640ef89faffb:packages/validation/src/submissions/submissions.schemas.test.ts:generic-api-key:171
+# P8-BE-04 (commit a001603): the fixed HASH_KEY of the API tests (`'fedcba9876543210'.repeat(4)`), and the
+# log scanner's own test lines, which are made-up values the scanner must find (a sample JWT, a fake
+# internal secret, hashes of short test words).
+a001603f91adeb47896c18128f8b425d1c87d8e3:apps/api/test/helpers/build-test-app.ts:generic-api-key:54
+a001603f91adeb47896c18128f8b425d1c87d8e3:scripts/src/log-scan/log-scan.test.ts:generic-api-key:50
+a001603f91adeb47896c18128f8b425d1c87d8e3:scripts/src/log-scan/log-scan.test.ts:generic-api-key:92
+a001603f91adeb47896c18128f8b425d1c87d8e3:scripts/src/log-scan/log-scan.test.ts:jwt:26

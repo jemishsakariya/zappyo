@@ -5,6 +5,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { checkMonitoringConfig, type MonitoringConfig } from '@zappyo/monitoring';
 import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { QUEUE_NAMES, type QueueName } from '@zappyo/validation';
 import { z } from 'zod';
@@ -31,6 +32,17 @@ function optional<Schema extends z.ZodType>(schema: Schema) {
 }
 
 const concurrency = optional(z.coerce.number().int().min(1).max(50));
+
+/** A threshold of the operations health check: a whole number from 1, with its default. */
+function threshold(defaultValue: number, max: number) {
+  return z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().min(1).max(max).default(defaultValue),
+  );
+}
+
+/** An absolute file or folder path the operations health check reads; empty or left out: not checked. */
+const checkedPath = optional(z.string().regex(/^\//, 'must be an absolute path'));
 
 const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -83,6 +95,22 @@ const EnvironmentSchema = z.object({
   REVALIDATE_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
   /** Where builds are downloaded and extracted while they are processed. A private, local folder. */
   WORKER_TEMP_DIR: optional(z.string().min(1)),
+  /**
+   * The operations health check (P8-BE-12, BE-0041): what it reads besides the queues, the database, the
+   * temporary folder and ClamAV, and when it reports a problem. Every path is optional: a check without its
+   * path is skipped with a log line.
+   */
+  OPERATIONS_DATA_VOLUME_PATH: checkedPath,
+  OPERATIONS_BACKUP_MARKER_PATH: checkedPath,
+  OPERATIONS_TLS_CERTIFICATE_PATH: checkedPath,
+  OPERATIONS_QUEUE_WAITING_MAX: threshold(500, 1_000_000),
+  OPERATIONS_OLDEST_WAITING_MINUTES: threshold(15, 10_080),
+  OPERATIONS_FAILED_JOBS_PER_HOUR: threshold(5, 100_000),
+  OPERATIONS_FAILED_BUILDS_PER_HOUR: threshold(3, 100_000),
+  OPERATIONS_DISK_FREE_PERCENT_MIN: threshold(10, 99),
+  OPERATIONS_BACKUP_MAX_AGE_HOURS: threshold(26, 8_760),
+  OPERATIONS_CERTIFICATE_MIN_DAYS: threshold(14, 365),
+  OPERATIONS_CLAMAV_SIGNATURES_MAX_AGE_HOURS: threshold(48, 8_760),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
 });
 
@@ -106,6 +134,10 @@ export interface Config {
   readonly internalApi: { readonly url: string; readonly secret: string };
   /** The website's refresh endpoint (`WEB_INTERNAL_URL`, `REVALIDATE_SECRET`); `null` when not set. */
   readonly website: { readonly url: string; readonly revalidateSecret: string } | null;
+  /** The error tracker (`SENTRY_*`, BE-0040); `dsn: null` sends nothing. */
+  readonly monitoring: MonitoringConfig;
+  /** The operations health check (`OPERATIONS_*`, P8-BE-12). */
+  readonly operations: OperationsConfig;
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -117,6 +149,36 @@ export interface Config {
       readonly password: string | undefined;
     } | null;
   };
+}
+
+/** When the operations health check reports a problem (BE-0041). */
+export interface OperationsThresholds {
+  /** A queue with more waiting jobs than this. */
+  readonly queueWaitingMax: number;
+  /** A job that has waited longer than this. */
+  readonly oldestWaitingMinutes: number;
+  /** At least this many jobs of one queue failed for good in the last hour. */
+  readonly failedJobsPerHour: number;
+  /** At least this many builds failed in the last hour. */
+  readonly failedBuildsPerHour: number;
+  /** Less free space than this share of a disk. */
+  readonly diskFreePercentMin: number;
+  /** The newest backup is older than this. */
+  readonly backupMaxAgeHours: number;
+  /** The TLS certificate expires within this many days. */
+  readonly certificateMinDays: number;
+  /** ClamAV's signatures were built longer ago than this. */
+  readonly clamavSignaturesMaxAgeHours: number;
+}
+
+export interface OperationsConfig {
+  /** The server's data volume (database, storage); `null`: only the temporary folder's disk is checked. */
+  readonly dataVolumePath: string | null;
+  /** A file the backup job touches after each good backup; `null`: the backup check is skipped. */
+  readonly backupMarkerPath: string | null;
+  /** The proxy's certificate (PEM); `null`: the certificate check is skipped. */
+  readonly tlsCertificatePath: string | null;
+  readonly thresholds: OperationsThresholds;
 }
 
 const DEVELOPMENT_SENDER = 'Zappyo <no-reply@zappyo.local>';
@@ -133,7 +195,8 @@ export class ConfigError extends Error {
 export function parseConfig(environment: Record<string, string | undefined>): Config {
   const result = EnvironmentSchema.safeParse(environment);
   const storage = checkStorageConfig(environment);
-  if (!result.success || !storage.success) {
+  const monitoring = checkMonitoringConfig(environment, result.data?.NODE_ENV ?? 'development');
+  if (!result.success || !storage.success || !monitoring.success) {
     throw new ConfigError([
       ...(result.success
         ? []
@@ -142,6 +205,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
             message: issue.message,
           }))),
       ...(storage.success ? [] : storage.problems),
+      ...(monitoring.success ? [] : monitoring.problems),
     ]);
   }
   const env = result.data;
@@ -182,6 +246,22 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       env.WEB_INTERNAL_URL === undefined || env.REVALIDATE_SECRET === undefined
         ? null
         : Object.freeze({ url: env.WEB_INTERNAL_URL, revalidateSecret: env.REVALIDATE_SECRET }),
+    monitoring: monitoring.config,
+    operations: Object.freeze({
+      dataVolumePath: env.OPERATIONS_DATA_VOLUME_PATH ?? null,
+      backupMarkerPath: env.OPERATIONS_BACKUP_MARKER_PATH ?? null,
+      tlsCertificatePath: env.OPERATIONS_TLS_CERTIFICATE_PATH ?? null,
+      thresholds: Object.freeze({
+        queueWaitingMax: env.OPERATIONS_QUEUE_WAITING_MAX,
+        oldestWaitingMinutes: env.OPERATIONS_OLDEST_WAITING_MINUTES,
+        failedJobsPerHour: env.OPERATIONS_FAILED_JOBS_PER_HOUR,
+        failedBuildsPerHour: env.OPERATIONS_FAILED_BUILDS_PER_HOUR,
+        diskFreePercentMin: env.OPERATIONS_DISK_FREE_PERCENT_MIN,
+        backupMaxAgeHours: env.OPERATIONS_BACKUP_MAX_AGE_HOURS,
+        certificateMinDays: env.OPERATIONS_CERTIFICATE_MIN_DAYS,
+        clamavSignaturesMaxAgeHours: env.OPERATIONS_CLAMAV_SIGNATURES_MAX_AGE_HOURS,
+      }),
+    }),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { captureError } from '@zappyo/monitoring';
+
 import type { CacheTag } from '@/lib/cache-tags';
 
 import { apiBaseUrl, serverOnlyHeaders } from '#api-base-url';
@@ -193,11 +195,21 @@ async function requestOnce<Schema extends z.ZodType>(
 
   const parsed = options.schema.safeParse(body);
   if (!parsed.success) {
-    throw new ApiContractError(
+    const contractError = new ApiContractError(
       path,
       response.headers.get('x-request-id'),
       parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
     );
+    // A contract break is our bug, never the visitor's: the error tracker hears of it with the API's request
+    // id, so the API's log line can be found (P8-FE-08). The path has no query string.
+    captureError(contractError, {
+      tags: {
+        source: 'api-contract',
+        apiPath: path,
+        requestId: contractError.requestId ?? 'none',
+      },
+    });
+    throw contractError;
   }
   return parsed.data;
 }

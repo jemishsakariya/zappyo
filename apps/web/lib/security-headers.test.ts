@@ -6,6 +6,8 @@ import {
   buildContentSecurityPolicy,
   type ContentSecurityPolicyOptions,
   createNonce,
+  cspReportEndpointOf,
+  reportingEndpointsHeaderOf,
   NO_REFERRER_PATHS,
   STATIC_SECURITY_HEADERS,
   staticHeaderRules,
@@ -28,6 +30,40 @@ function directives(policy: string): Map<string, string[]> {
     }),
   );
 }
+
+describe('the policy’s reports and the error tracker (P8-FE-07, P8-FE-08)', () => {
+  it('sends reports to the API through the website’s own /api path', () => {
+    const endpoint = cspReportEndpointOf('https://zappyo.games');
+
+    expect(endpoint).toBe('https://zappyo.games/api/v1/security/csp-reports');
+    expect(reportingEndpointsHeaderOf(endpoint)).toBe(
+      'csp="https://zappyo.games/api/v1/security/csp-reports"',
+    );
+  });
+
+  it('adds report-uri and report-to only with an endpoint', () => {
+    const endpoint = cspReportEndpointOf('https://zappyo.games');
+    const withReports = directives(
+      buildContentSecurityPolicy({ ...OPTIONS, reportOnly: true, reportEndpoint: endpoint }),
+    );
+
+    expect(withReports.get('report-uri')).toEqual([endpoint]);
+    expect(withReports.get('report-to')).toEqual(['csp']);
+    expect(directives(buildContentSecurityPolicy(OPTIONS)).has('report-uri')).toBe(false);
+  });
+
+  it('allows the error tracker’s ingest host in connect-src only when given', () => {
+    const withMonitoring = directives(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        monitoringSources: ['https://o1.ingest.sentry.io'],
+      }),
+    );
+
+    expect(withMonitoring.get('connect-src')).toEqual(["'self'", 'https://o1.ingest.sentry.io']);
+    expect(directives(buildContentSecurityPolicy(OPTIONS)).get('connect-src')).toEqual(["'self'"]);
+  });
+});
 
 describe('buildContentSecurityPolicy', () => {
   it('builds the documented production policy', () => {

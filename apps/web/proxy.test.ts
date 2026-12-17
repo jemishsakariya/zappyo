@@ -7,9 +7,17 @@ import { fetchMaintenance } from '@/services/maintenance.service';
 import { NO_CSP_SETTINGS } from '@/lib/external-frame-sources';
 import { fetchCspSettings } from '@/services/trusted-domains.service';
 
+/** The DSN the mocked config gives; a test sets it. */
+const sentry = vi.hoisted(() => {
+  const settings: { dsn: string | null } = { dsn: null };
+  return settings;
+});
+
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({
     environment: 'production',
+    webOrigin: 'https://zappyo.test',
+    monitoring: { dsn: sentry.dsn, environment: 'production', release: null },
     apiInternalUrl: 'http://api:4000',
     trustedDomainsMaxAgeMs: 300_000,
     mediaOrigin: 'https://media.zappyo.test',
@@ -35,8 +43,37 @@ async function runProxy(path: string): Promise<Response> {
 }
 
 beforeEach(() => {
+  sentry.dsn = null;
   vi.mocked(fetchCspSettings).mockResolvedValue(NO_CSP_SETTINGS);
   vi.mocked(fetchMaintenance).mockResolvedValue(OFF);
+});
+
+describe('the proxy’s policy reports and error tracker (P8-FE-07, P8-FE-08)', () => {
+  const ENDPOINT = 'https://zappyo.test/api/v1/security/csp-reports';
+
+  it('sends violation reports to the API, on pages and on the maintenance page', async () => {
+    const page = await runProxy('/games/space-race');
+    vi.mocked(fetchMaintenance).mockResolvedValue({ ...OFF, isEnabled: true });
+    const maintenancePage = await runProxy('/');
+
+    for (const response of [page, maintenancePage]) {
+      const policy = response.headers.get('content-security-policy-report-only') ?? '';
+      expect(policy).toContain(`report-uri ${ENDPOINT}`);
+      expect(policy).toContain('report-to csp');
+      expect(response.headers.get('reporting-endpoints')).toBe(`csp="${ENDPOINT}"`);
+    }
+  });
+
+  it('allows the error tracker’s ingest host only while a DSN is set', async () => {
+    const without = await runProxy('/');
+    sentry.dsn = 'https://public@o1.ingest.sentry.io/9';
+    const withDsn = await runProxy('/');
+
+    expect(without.headers.get('content-security-policy-report-only')).not.toContain('sentry');
+    expect(withDsn.headers.get('content-security-policy-report-only')).toContain(
+      "connect-src 'self' https://o1.ingest.sentry.io;",
+    );
+  });
 });
 
 describe('the proxy in maintenance mode', () => {

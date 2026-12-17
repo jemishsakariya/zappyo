@@ -31,6 +31,7 @@ describe('parseWebConfig', () => {
       storageUploadOrigin: 'https://upload.zappyo.games',
       botCheckSiteKey: '1x00000000000000000000AA',
       analyticsCountsAutomatedBrowsers: false,
+      monitoring: { dsn: null, environment: 'production', release: null },
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
     expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
@@ -114,6 +115,25 @@ describe('parseWebConfig', () => {
     const parse = () => parseWebConfig({ ...VALID, ...change });
     expect(parse).toThrow(WebConfigError);
     expect(parse).toThrow(name);
+  });
+
+  it('reads the error tracker settings and names a bad DSN without its value (P8-FE-08)', () => {
+    expect(
+      parseWebConfig({
+        ...VALID,
+        SENTRY_DSN: 'https://public@o1.ingest.sentry.io/9',
+        SENTRY_ENVIRONMENT: 'staging',
+        SENTRY_RELEASE: '4cfc7bb',
+      }).monitoring,
+    ).toEqual({
+      dsn: 'https://public@o1.ingest.sentry.io/9',
+      environment: 'staging',
+      release: '4cfc7bb',
+    });
+    const parse = () =>
+      parseWebConfig({ ...VALID, SENTRY_DSN: 'https://public:hidden-part@sentry.example/1' });
+    expect(parse).toThrow(/SENTRY_DSN/);
+    expect(parse).not.toThrow(/hidden-part/);
   });
 
   it('never repeats the secret value in the message', () => {

@@ -3,14 +3,16 @@
  * `run-job.ts` (one job by hand), and closes it again.
  */
 import { createDatabaseClient } from '@zappyo/database';
+import { DISABLED_MONITOR, type ErrorMonitor } from '@zappyo/monitoring';
 import { createStorage } from '@zappyo/storage';
-import { analyticsBufferKeyOf } from '@zappyo/validation';
+import { analyticsBufferKeyOf, queuePrefixOf } from '@zappyo/validation';
 import { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 
 import { createAnalyticsBuffer } from '../analytics/analytics-buffer.js';
 import type { Config } from '../config/config.js';
 import { createLogTransport, createSmtpTransport } from '../email/transport.js';
+import { createOperationsProbes } from '../operations/operations-probes.js';
 import { createClamavClient } from '../security-scanning/clamav-client.js';
 import type { JobServices } from './define-job.js';
 import { createInternalApi } from './internal-api.js';
@@ -24,12 +26,17 @@ import { createWebsite } from './website.js';
 export const REDIS_COMMAND_TIMEOUTS = { connectTimeout: 5_000, commandTimeout: 5_000 } as const;
 
 export interface OpenServices {
-  services: JobServices & Required<Pick<JobServices, 'analyticsBuffer'>>;
+  services: JobServices & Required<Pick<JobServices, 'analyticsBuffer' | 'monitor' | 'operations'>>;
   /** Disconnects the database, storage and Redis. */
   close(): Promise<void>;
 }
 
-export function openJobServices(config: Config, logger: Logger): OpenServices {
+/** `monitor`: the process's error tracker (`createNodeMonitor`); the disabled one when left out. */
+export function openJobServices(
+  config: Config,
+  logger: Logger,
+  monitor: ErrorMonitor = DISABLED_MONITOR,
+): OpenServices {
   const database = createDatabaseClient({
     url: config.database.url,
     poolMax: config.database.poolMax,
@@ -41,6 +48,14 @@ export function openJobServices(config: Config, logger: Logger): OpenServices {
     maxRetriesPerRequest: 1,
     ...REDIS_COMMAND_TIMEOUTS,
   });
+  const clamav = createClamavClient(config.clamav);
+  const operationsProbes = createOperationsProbes({
+    redisUrl: config.redis.url,
+    prefix: queuePrefixOf(config.environment),
+    database,
+    clamav,
+    logger,
+  });
   return {
     services: {
       logger,
@@ -50,7 +65,7 @@ export function openJobServices(config: Config, logger: Logger): OpenServices {
           ? createLogTransport(logger)
           : createSmtpTransport(config.email.smtp, config.email.from),
       storage,
-      clamav: createClamavClient(config.clamav),
+      clamav,
       tempDir: config.tempDir,
       internalApi: createInternalApi({
         baseUrl: config.internalApi.url,
@@ -64,9 +79,12 @@ export function openJobServices(config: Config, logger: Logger): OpenServices {
         redis: analyticsRedis,
         key: analyticsBufferKeyOf(config.environment),
       }),
+      monitor,
+      operations: { config: config.operations, probes: operationsProbes },
       now: () => new Date(),
     },
     async close() {
+      await operationsProbes.close();
       analyticsRedis.disconnect();
       storage.close();
       await database.$disconnect();

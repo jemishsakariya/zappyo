@@ -25,6 +25,7 @@
     "@hookform/resolvers": "catalog:",
     "@zappyo/ad-providers": "workspace:*",
     "@zappyo/game-adapters": "workspace:*",
+    "@zappyo/monitoring": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/upload-client": "workspace:*",
     "@zappyo/validation": "workspace:*",

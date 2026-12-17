@@ -6,6 +6,7 @@
  */
 import { isIP } from 'node:net';
 
+import { checkMonitoringConfig, type MonitoringConfig } from '@zappyo/monitoring';
 import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { z } from 'zod';
 
@@ -167,6 +168,8 @@ export interface Config {
    * browsers then count as people, so the end-to-end tests can check the numbers through the real path.
    */
   readonly analytics: { readonly countsAutomatedBrowsers: boolean };
+  /** Error tracking (`SENTRY_*`, decision 0031 section 5); `dsn: null` sends nothing. */
+  readonly monitoring: MonitoringConfig;
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -208,7 +211,8 @@ function usesAnEncryptionKey(
 export function parseConfig(environment: Record<string, string | undefined>): Config {
   const result = EnvironmentSchema.safeParse(environment);
   const storage = checkStorageConfig(environment);
-  if (!result.success || !storage.success) {
+  const monitoring = checkMonitoringConfig(environment, result.data?.NODE_ENV ?? 'development');
+  if (!result.success || !storage.success || !monitoring.success) {
     throw new ConfigError([
       ...(result.success
         ? []
@@ -217,6 +221,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
             message: issue.message,
           }))),
       ...(storage.success ? [] : storage.problems),
+      ...(monitoring.success ? [] : monitoring.problems),
     ]);
   }
   const env = result.data;
@@ -281,6 +286,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     storage: storage.config,
     botCheck,
     analytics: { countsAutomatedBrowsers: env.ANALYTICS_TEST_TRAFFIC === 'allow' },
+    monitoring: monitoring.config,
   });
 }
 

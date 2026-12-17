@@ -7,6 +7,7 @@ import { StyleNonce, ToastProvider } from '@zappyo/ui';
 import { AdServicesProvider } from '@/features/ads';
 import { AnalyticsRoot } from '@/features/analytics';
 import { ConsentModeScript, ConsentProvider, CookieSettingsButton } from '@/features/consent';
+import { BrowserErrorMonitoring } from '@/features/monitoring';
 import { loadBrand, loadSiteNavigation, SidebarScript, SiteShell } from '@/features/navigation';
 import {
   buildSiteMetadata,
@@ -112,6 +113,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
               googleAnalyticsId={analytics.googleAnalyticsId}
               logsDroppedEvents={analytics.logsDroppedEvents}
             />
+            {/* The browser error tracker, also only with consent and a DSN (P8-FE-08). */}
+            <BrowserErrorMonitoring settings={getConfig().monitoring} />
           </ConsentProvider>
         </ToastProvider>
       </body>

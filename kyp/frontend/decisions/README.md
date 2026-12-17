@@ -43,6 +43,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0029](./FE-0029-a-failed-ad-slot-keeps-its-room-while-seen.md) | A slot whose ad failed keeps its room while it is seen, and closes once off the screen | Accepted |
 | [FE-0030](./FE-0030-bot-check-adapter-and-per-page-csp-sources.md) | The bot-check adapter (hook and component, script on demand), the exact pages given the bot-check and upload CSP sources, the upload origin fallback and the test site key | Accepted |
 | [FE-0031](./FE-0031-analytics-client-page-markers-and-public-ids.md) | The analytics client (one per page, batches, beacon, in-memory tab id), page markers for page views, public game and category ids, the player's ready signal, feature-flag handling and the Google Analytics adapter | Accepted |
+| [FE-0032](./FE-0032-browser-error-tracking-after-consent-and-csp-reports.md) | Sentry's browser SDK loads only with a DSN and analytics consent and stops when it is withdrawn; boundaries, unhandled errors and API contract errors report; `connect-src` names the ingest host only with a DSN; the report-only policy reports to `/api/v1/security/csp-reports` (`report-uri`, `report-to`, `Reporting-Endpoints`); browser source maps stay off | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

@@ -113,6 +113,11 @@ origin even when a session cookie is present. (`SameSite=Lax` adds nothing again
 hosts, which are the same site.) Failures return
 `403 CSRF_FAILED`.
 
+One kind of route skips the check: `config: { browserReport: true }`, today only
+`POST /v1/security/csp-reports`. Browsers send CSP reports by themselves, often without an `Origin`; the
+route reads no session and changes nothing but a log line
+([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)).
+
 ## 6. Admin login flow
 
 ```mermaid

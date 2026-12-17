@@ -7,6 +7,7 @@
  * other error is thrown on, and BullMQ retries it with the job's backoff.
  */
 import type { DatabaseClient } from '@zappyo/database';
+import type { ErrorMonitor } from '@zappyo/monitoring';
 import type { Storage } from '@zappyo/storage';
 import { JobEnvelopeSchema, type JobSpec } from '@zappyo/validation';
 import { UnrecoverableError } from 'bullmq';
@@ -16,6 +17,8 @@ import type { z } from 'zod';
 import type { EmailTransport } from '../email/transport.js';
 
 import type { AnalyticsBuffer } from '../analytics/analytics-buffer.js';
+import type { OperationsConfig } from '../config/config.js';
+import type { OperationsProbes } from '../operations/operations-checks.js';
 import type { ClamavClient } from '../security-scanning/clamav-client.js';
 import type { InternalApi } from './internal-api.js';
 import type { Website } from './website.js';
@@ -40,6 +43,13 @@ export interface JobServices {
    * other jobs leave it out.
    */
   analyticsBuffer?: AnalyticsBuffer;
+  /**
+   * The error tracker (BE-0040): jobs that fail for good, and the operations health check's problems. Tests
+   * leave it out: nothing is reported.
+   */
+  monitor?: ErrorMonitor;
+  /** What `check-operations-health` reads (P8-BE-12). Only that job uses it; tests of others leave it out. */
+  operations?: { config: OperationsConfig; probes: OperationsProbes };
   now: () => Date;
 }
 

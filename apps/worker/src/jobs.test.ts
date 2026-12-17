@@ -7,6 +7,7 @@ import {
   ROLLUP_DAILY_STATISTICS,
   CHECK_EXTERNAL_URL,
   CHECK_EXTERNAL_URLS,
+  CHECK_OPERATIONS_HEALTH,
   APPLY_BUILD_HEADERS,
   CLEANUP_EXPIRED_SESSIONS,
   CLEANUP_TEMP_FILES,
@@ -107,6 +108,14 @@ describe('job registry', () => {
     expect(patternOf(PURGE_SOFT_DELETED)).toBe('45 3 * * *');
     expect(patternOf(MEASURE_STORAGE_USAGE)).toBe('15 4 * * *');
     expect(patternOf(PURGE_OLD_INBOX_ITEMS)).toBe('45 4 * * *');
+  });
+
+  it('checks the operations health every 5 minutes on the maintenance queue, without retries', () => {
+    const health = SCHEDULES.find((schedule) => schedule.spec === CHECK_OPERATIONS_HEALTH);
+    expect(health?.pattern).toBe('*/5 * * * *');
+    expect(CHECK_OPERATIONS_HEALTH.queue).toBe('maintenance');
+    expect(CHECK_OPERATIONS_HEALTH.attempts).toBe(1);
+    expect(repeatableJobNamed('check-operations-health')?.spec).toBe(CHECK_OPERATIONS_HEALTH);
   });
 
   it('lets run-job start only a repeatable job, by its name', () => {

@@ -35,6 +35,35 @@ async function watchForViolations(page: Page): Promise<() => Promise<string[]>> 
   ];
 }
 
+test('the policy sends its violation reports to the API through our own /api path (P8-FE-07)', async ({
+  request,
+  baseURL,
+}) => {
+  const endpoint = `${baseURL ?? ''}/api/v1/security/csp-reports`;
+  const page = await request.get('/');
+  const headers = page.headers();
+
+  const policy = headers[CSP_HEADER] ?? '';
+  expect(policy).toContain(`report-uri ${endpoint}`);
+  expect(policy).toMatch(/(^|; )report-to csp(;|$)/);
+  expect(headers['reporting-endpoints']).toBe(`csp="${endpoint}"`);
+  // No DSN in tests: the error tracker's host is never allowed (FE-0032).
+  expect(policy).not.toContain('sentry');
+
+  // The target takes a report the way a browser sends it: through the website's /api path to the API.
+  const report = await request.post(endpoint, {
+    headers: { 'content-type': 'application/csp-report' },
+    data: JSON.stringify({
+      'csp-report': {
+        'document-uri': `${baseURL ?? ''}/`,
+        'effective-directive': 'img-src',
+        'blocked-uri': 'https://tracker.example/pixel.gif',
+      },
+    }),
+  });
+  expect(report.status()).toBe(204);
+});
+
 test('HTML responses carry the security headers with the expected directives', async ({
   request,
 }) => {

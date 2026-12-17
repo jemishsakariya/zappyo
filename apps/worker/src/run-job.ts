@@ -10,6 +10,8 @@
  * website's browser tests, which score the statistics they seed. Exits 0 when the job finished, 1 when it
  * failed, 2 for an unknown job name.
  */
+import { createNodeMonitor } from '@zappyo/monitoring/node';
+
 import { createLogger } from './common/logger/logger.js';
 import { openJobServices } from './common/services.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
@@ -37,7 +39,9 @@ function readConfigOrExit(): Config {
 
 const config = readConfigOrExit();
 const logger = createLogger({ level: config.log.level });
-const open = openJobServices(config, logger);
+// A job run by hand reports like a queued one: `check-operations-health` sends its problems (BE-0040).
+const monitor = createNodeMonitor({ ...config.monitoring, service: 'worker' });
+const open = openJobServices(config, logger, monitor);
 let exitCode = 0;
 try {
   await job.run(
@@ -52,8 +56,10 @@ try {
   );
 } catch (error) {
   logger.error({ err: error, jobName: job.spec.name }, 'the job failed');
+  monitor.captureError(error, { tags: { jobName: job.spec.name, queue: job.spec.queue } });
   exitCode = 1;
 } finally {
   await open.close();
+  await monitor.close(2_000);
 }
 process.exit(exitCode);

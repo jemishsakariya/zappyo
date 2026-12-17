@@ -2,6 +2,9 @@ import { tmpdir } from 'node:os';
 /**
  * The worker on real BullMQ queues in Redis (kyp/backend/plans/phase-1-foundation.md, P1-BE-19).
  */
+import type { ErrorMonitor } from '@zappyo/monitoring';
+import { createNodeMonitor } from '@zappyo/monitoring/node';
+import { createRecordingTransport } from '@zappyo/monitoring/testing';
 import { defineJobSpec, type JobSpec } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -44,6 +47,7 @@ function runtimeWith(
   jobs: readonly JobDefinition[],
   captured: CapturedLogger,
   shutdownTimeoutMs = 5_000,
+  monitor?: ErrorMonitor,
 ): WorkerRuntime {
   return createWorkerRuntime({
     redisUrl: queues.redisUrl,
@@ -57,6 +61,7 @@ function runtimeWith(
       tempDir: tmpdir(),
       internalApi: unusedInternalApi(),
       website: null,
+      ...(monitor === undefined ? {} : { monitor }),
       now: () => new Date(),
     },
     jobs,
@@ -140,6 +145,42 @@ describe('the worker runtime', () => {
     expect(
       captured.lines.find((line) => line['msg'] === 'job failed and will not be retried'),
     ).toMatchObject({ level: 'error', jobName: 'always-fails' });
+  });
+
+  it('reports a job to the error tracker once, when it fails for good, with its ids (P8-BE-12)', async () => {
+    const captured = captureLogger();
+    const recording = createRecordingTransport();
+    const monitor = createNodeMonitor({
+      dsn: 'https://public@sentry.zappyo.test/4',
+      environment: 'test',
+      release: null,
+      service: 'worker',
+      transport: recording.transport,
+    });
+    const spec = testSpec('fails-twice', { attempts: 2 });
+    const runtime = runtimeWith(
+      [defineJob(spec, () => Promise.reject(new Error('mail server is down')))],
+      captured,
+      5_000,
+      monitor,
+    );
+    await runtime.start();
+
+    const job = await queues.add(spec, { n: 1 }, 'req-from-api');
+    await waitForState(queues.queue('maintenance'), job.id ?? '', ['failed']);
+    await runtime.close();
+    await monitor.close(2_000);
+
+    expect(recording.events).toHaveLength(1);
+    expect(recording.events[0]?.exception?.values?.[0]?.value).toBe('mail server is down');
+    expect(recording.events[0]?.tags).toMatchObject({
+      service: 'worker',
+      jobId: job.id,
+      jobName: 'fails-twice',
+      queue: 'maintenance',
+      attempts: 2,
+      requestId: 'req-from-api',
+    });
   });
 
   it('does not retry a job whose payload is not valid', async () => {

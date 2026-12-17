@@ -27,6 +27,7 @@ describe('GalleryPage', () => {
       storageUploadOrigin: 'https://upload.zappyo.games',
       botCheckSiteKey: '1x00000000000000000000AA',
       analyticsCountsAutomatedBrowsers: false,
+      monitoring: { dsn: null, environment: 'production', release: null },
     });
     expect(() => GalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     expect(() => GameSurfacesGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');

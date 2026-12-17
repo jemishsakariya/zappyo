@@ -3,6 +3,7 @@
  * stops taking jobs, lets running ones finish (up to WORKER_SHUTDOWN_TIMEOUT_MS) and exits
  * (kyp/backend/jobs-and-worker.md section 7).
  */
+import { createNodeMonitor } from '@zappyo/monitoring/node';
 import { queuePrefixOf } from '@zappyo/validation';
 import { Redis } from 'ioredis';
 
@@ -26,9 +27,14 @@ function readConfigOrExit(): Config {
   }
 }
 
+/** How long a shutdown waits for the last error reports to reach the error tracker. */
+const MONITOR_FLUSH_TIMEOUT_MS = 2_000;
+
 const config = readConfigOrExit();
 const logger = createLogger({ level: config.log.level });
-const open = openJobServices(config, logger);
+// Errors only, scrubbed; without SENTRY_DSN nothing is sent (BE-0040).
+const monitor = createNodeMonitor({ ...config.monitoring, service: 'worker' });
+const open = openJobServices(config, logger, monitor);
 const { database, storage, clamav } = open.services;
 const prefix = queuePrefixOf(config.environment);
 const runtime = createWorkerRuntime({
@@ -65,6 +71,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   await runtime.close();
   statusRedis.disconnect();
   await open.close();
+  await monitor.close(MONITOR_FLUSH_TIMEOUT_MS);
   process.exit(0);
 }
 
@@ -78,5 +85,7 @@ try {
   logger.info({ port: config.status.port }, 'status server listening');
 } catch (error) {
   logger.fatal({ err: error }, 'could not start the worker');
+  monitor.captureError(error, { tags: { phase: 'start' } });
+  await monitor.flush(MONITOR_FLUSH_TIMEOUT_MS);
   process.exit(1);
 }

@@ -13,7 +13,7 @@ import { reactLayer, REACT_RESTRICTED_SYNTAX } from './react.js';
 import { buildRestrictedImports } from './restricted-imports.js';
 
 /**
- * @typedef {'node-app' | 'browser-app' | 'package' | 'bottom-package' | 'storage-package' | 'database-package' | 'tooling'} WorkspaceKind
+ * @typedef {'node-app' | 'browser-app' | 'package' | 'bottom-package' | 'monitoring-package' | 'storage-package' | 'database-package' | 'tooling'} WorkspaceKind
  */
 
 /** Files allowed to read `process.env`: only the config module of each app (kyp/conventions.md section 7). */

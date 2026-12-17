@@ -32,6 +32,8 @@ export type ContentSecurityPolicyOptions = {
    * (security.md section 8). Empty or missing gives `frame-src 'none'`.
    */
   readonly frameSources?: readonly string[];
+  /** The error tracker's ingest origin, only while `SENTRY_DSN` is set (P8-PL-08). None when left out. */
+  readonly monitoringSources?: readonly string[];
 };
 
 /**
@@ -41,7 +43,8 @@ export type ContentSecurityPolicyOptions = {
  * - Styles: `<style>` and `<link>` need our origin or the nonce. `style` *attributes* are allowed because
  *   React and Radix set positions and sizes as `style="…"`, which cannot carry a nonce and cannot run code.
  * - Images: our origin, `data:` and `blob:` (the preview of a file before it is uploaded), and the media
- *   host. Requests: our origin and the storage upload host, which only accepts signed `PUT`s.
+ *   host. Requests: our origin and the storage upload host, which only accepts signed `PUT`s, and the error
+ *   tracker's ingest host while a DSN is set.
  * - Frames: none, except the game hosts on the build preview route (`frameSources`).
  */
 export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions): string {
@@ -62,7 +65,7 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
     ['style-src-attr', "'unsafe-inline'"],
     ['img-src', "'self'", 'data:', 'blob:', options.mediaOrigin],
     ['font-src', "'self'"],
-    ['connect-src', "'self'", options.storageUploadOrigin],
+    ['connect-src', "'self'", options.storageUploadOrigin, ...(options.monitoringSources ?? [])],
     ['frame-src', ...(frameSources.length === 0 ? ["'none'"] : frameSources)],
     ['frame-ancestors', "'none'"],
     ['base-uri', "'none'"],

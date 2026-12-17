@@ -2,7 +2,8 @@
  * Starts one BullMQ worker per queue and stops them gracefully (kyp/backend/jobs-and-worker.md
  * sections 2 and 7). Used by main.ts and by the integration tests.
  */
-import { QUEUE_NAMES, type QueueName } from '@zappyo/validation';
+import { DISABLED_MONITOR } from '@zappyo/monitoring';
+import { JobEnvelopeSchema, QUEUE_NAMES, type QueueName } from '@zappyo/validation';
 import { UnrecoverableError, Worker, type Job } from 'bullmq';
 
 import type { JobDefinition, JobServices } from './define-job.js';
@@ -27,6 +28,14 @@ export interface WorkerRuntime {
   close(): Promise<void>;
 }
 
+/**
+ * True when BullMQ will not run the job again: its last attempt failed, or it threw `UnrecoverableError`
+ * (an invalid payload, an unknown job), which BullMQ never retries.
+ */
+export function isFinalFailure(job: Pick<Job, 'attemptsMade' | 'opts'>, error: Error): boolean {
+  return error instanceof UnrecoverableError || job.attemptsMade >= (job.opts.attempts ?? 1);
+}
+
 export function createWorkerRuntime({
   redisUrl,
   prefix,
@@ -39,6 +48,7 @@ export function createWorkerRuntime({
   const byName = new Map(jobs.map((job) => [job.spec.name, job]));
   const shutdown = new AbortController();
   const logger = services.logger;
+  const monitor = services.monitor ?? DISABLED_MONITOR;
 
   const workers = queues.map((queue) => {
     const worker = new Worker(
@@ -58,13 +68,24 @@ export function createWorkerRuntime({
       },
     );
     worker.on('failed', (job, error) => {
-      const attempts = job?.opts.attempts ?? 1;
-      if (job !== undefined && job.attemptsMade >= attempts) {
-        logger.error(
-          { err: error, jobId: job.id, jobName: job.name, queue, attempts: job.attemptsMade },
-          'job failed and will not be retried',
-        );
+      if (job === undefined || !isFinalFailure(job, error)) {
+        return;
       }
+      logger.error(
+        { err: error, jobId: job.id, jobName: job.name, queue, attempts: job.attemptsMade },
+        'job failed and will not be retried',
+      );
+      // BE-0040: the error tracker hears of the final failure only, never of an attempt that will be retried.
+      const envelope = JobEnvelopeSchema.safeParse(job.data);
+      monitor.captureError(error, {
+        tags: {
+          jobId: job.id ?? 'unknown',
+          jobName: job.name,
+          queue,
+          attempts: job.attemptsMade,
+          requestId: (envelope.success ? envelope.data.requestId : null) ?? 'none',
+        },
+      });
     });
     worker.on('error', (error) => {
       logger.error({ err: error, queue }, 'queue worker error');

@@ -2,6 +2,7 @@
 import {
   BUILD_SEO_REPORTS,
   CHECK_EXTERNAL_URLS,
+  CHECK_OPERATIONS_HEALTH,
   CLEANUP_EXPIRED_SESSIONS,
   CLEANUP_TEMP_FILES,
   CLEANUP_UPLOAD_SESSIONS,
@@ -55,6 +56,7 @@ import { requeueStuckSubmissionScansJob } from './maintenance/requeue-stuck-subm
 import { revalidateWebCacheJob } from './maintenance/revalidate-web-cache.job.js';
 import { deleteMediaFilesJob } from './media-processing/delete-media-files.job.js';
 import { processImageJob } from './media-processing/process-image.job.js';
+import { checkOperationsHealthJob } from './operations/check-operations-health.job.js';
 
 export const JOBS: readonly JobDefinition[] = [
   sendEmailJob,
@@ -87,6 +89,7 @@ export const JOBS: readonly JobDefinition[] = [
   finaliseDailyStatisticsJob,
   computeTrendingJob,
   purgeOldAnalyticsEventsJob,
+  checkOperationsHealthJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [
@@ -110,6 +113,8 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: FINALISE_DAILY_STATISTICS, pattern: '20 0 * * *' },
   { spec: COMPUTE_TRENDING, pattern: '10,40 * * * *' },
   { spec: PURGE_OLD_ANALYTICS_EVENTS, pattern: '30 4 * * *' },
+  // Operations health (P8-BE-12, BE-0041): problems go to the error tracker under fixed names.
+  { spec: CHECK_OPERATIONS_HEALTH, pattern: '*/5 * * * *' },
 ];
 
 /**

@@ -149,6 +149,25 @@ never a global setting.
 - Data retention periods are defined per table and enforced by a scheduled job.
 - Consent is collected before non-essential cookies, optional analytics or personalised ads.
 
+### Logs and monitoring
+
+- Logs are structured JSON (Pino). The API's logger redacts passwords, tokens, cookies, `authorization` and
+  the other keys in its `REDACTED_KEYS`; a unit test keeps that list inside the error-tracking scrubber's.
+- **Error tracking is hosted Sentry, errors only** ([decision 0031](./decisions/0031-phase-8-production-rules.md)
+  section 5, [BE-0040](./backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)). Only
+  `@zappyo/monitoring` imports Sentry (an ESLint rule). Its scrubber runs on every event, server and browser:
+  no cookies, no `authorization` or any header off a short list, no query strings, no request bodies, no
+  user, no breadcrumbs, no local variables; email and IP addresses in text become `[email]` and `[ip]`.
+  No tracing and no replay. Without `SENTRY_DSN` nothing is sent.
+- The website's browser SDK loads only after analytics consent, and Sentry's ingest host is in a
+  `connect-src` only while a DSN is set
+  ([FE-0032](./frontend/decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md)).
+- Content Security Policy violations go to our own `POST /v1/security/csp-reports`, never to a third party;
+  the API keeps only the directive, the blocked host and the page path
+  ([BE-0041](./backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)).
+- Alerts (queues, failed jobs and builds, disk, backups, certificate, ClamAV signatures) come from the
+  worker's `check-operations-health` job through Sentry; see [deployment.md](./deployment.md) section 10.
+
 ## 6. Privacy and compliance notes
 
 - A Google-certified consent tool is required before serving ads to EU and UK visitors.

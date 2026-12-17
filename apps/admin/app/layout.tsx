@@ -4,10 +4,12 @@ import type { JSX, ReactNode } from 'react';
 
 import { StyleNonce } from '@zappyo/ui';
 
+import { ErrorMonitoring } from '@/components/providers/error-monitoring';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { Toaster } from '@/components/feedback/toaster';
 import { SidebarScript } from '@/components/layout/sidebar-script';
 import { ThemeScript } from '@/features/theme';
+import { getEnv } from '@/lib/env';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { NONCE_HEADER } from '@/lib/security-headers';
 
@@ -47,6 +49,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       </head>
       <body>
         <StyleNonce nonce={nonce} />
+        {/* Browser errors go to the error tracker only while SENTRY_DSN is set (P8-PL-08). */}
+        <ErrorMonitoring settings={getEnv().monitoring} />
         <QueryProvider>
           {children}
           <Toaster />

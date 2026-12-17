@@ -194,6 +194,21 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Decided (P8-PL-01, 2026-12-17):** reports go to our own `POST /v1/security/csp-reports` (directive,
     blocked host, page path; no query string, no IP), never to a third party ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Reports collected (built 2026-12-17), the step stays open:** the policy carries
+    `report-uri {WEB_ORIGIN}/api/v1/security/csp-reports` and `report-to csp`, with
+    `Reporting-Endpoints: csp="…"` on every page and the maintenance page (`cspReportEndpointOf`,
+    `reportingEndpointsHeaderOf` in `apps/web/lib/security-headers.ts`, `proxy.ts`); the API's
+    `POST /v1/security/csp-reports` keeps directive, blocked host and page path and counts them in Sentry
+    ([FE-0032](../decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md),
+    [BE-0041](../../backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)).
+    `productionBrowserSourceMaps: false` is now written out in `next.config.ts`. Still to do: review real
+    reports, enforce, the bundle scan and the section 8 tests.
+  - **Tests (passed, 2026-12-17):** `apps/web/lib/security-headers.test.ts` and `apps/web/proxy.test.ts` (the
+    report target in the policy and the header); `apps/web/tests/security-headers.spec.ts` (Playwright,
+    Desktop Chromium: the page's policy has `report-uri` and `report-to csp`, the `Reporting-Endpoints`
+    header names the same address, and a report posted there through `/api` answers `204`);
+    `apps/api/src/modules/security/csp-reports.routes.integration.test.ts` (both content types, a foreign
+    page dropped, `400`, `413`, `415` elsewhere, its own rate limit) and the service's unit tests.
 
 ### Monitoring
 
@@ -214,6 +229,23 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     in the overview plan.
   - **Decided (P8-PL-01, 2026-12-17):** hosted Sentry; the browser SDK loads only after consent, and nothing is
     sent without `SENTRY_DSN` ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 5).
+  - **Built (2026-12-17), not ticked:** the staging check and the source-map upload wait for the owner's
+    Sentry project (Blocked items). `instrumentation.ts` starts the server's tracker
+    (`@zappyo/monitoring/node`, service `web`) and reports `onRequestError` (route, route type, digest);
+    `app/error.tsx` and `global-error.tsx` report what they catch (`features/monitoring`, `reportError`);
+    `services/api-client.ts` reports every `ApiContractError` with the API path and the API's request id;
+    `BrowserErrorMonitoring` in the root layout loads Sentry's browser SDK only with a DSN and analytics
+    consent and stops it when the consent is withdrawn; Sentry's ingest origin is in `connect-src` only
+    with a DSN; every event goes through the shared scrubber and carries `SENTRY_RELEASE`
+    ([FE-0032](../decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md),
+    [BE-0040](../../backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)).
+  - **Tests (passed, 2026-12-17):** the scrubber's unit tests in `packages/monitoring/src/scrub.test.ts`
+    (cookies, emails, IPs, query values, headers, bodies) and `browser.test.ts` (a browser event through the
+    recording transport is scrubbed; no DSN starts nothing);
+    `apps/web/features/monitoring/components/browser-error-monitoring.test.tsx` (4: no DSN, no consent,
+    refused consent load nothing; consent given starts it, withdrawn stops it); `apps/web/lib/config.test.ts`
+    and `proxy.test.ts` (the ingest origin only with a DSN); the whole web unit suite and `next build`. Not
+    run: a forced error on staging seen in Sentry with a readable stack.
 
 ### Launch checks
 
@@ -286,6 +318,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 |---|---|---|
 | P8-FE-06 | A Construct build and a Unity WebGL build with the decompression fallback from the owner (open question 3 in [../../README.md](../../README.md)); Godot, PlayCanvas and Three.js are verified with open-source samples since 2026-12-14 (decision 0023) | 2026-12-04 |
 | P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names `zappyo.games` and `play.zappyo.games` are decided | 2026-12-04 |
+| P8-FE-08 | The owner's Sentry project and DSN (a forced error on staging seen in the tool) and its upload token (source maps from CI) | 2026-12-17 |
 
 ## Change log
 
@@ -295,3 +328,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-16 | P8-FE-02: plan note from the Phase 3 review — the shared JavaScript is 279 KiB against the 110 kB budget. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-FE-06 has only Construct and the Unity decompression fallback left, and its tests are in `tests/e2e/real-builds/`; P8-FE-07 first collects CSP reports, because the policy has no reporting address yet; P8-FE-09 names the real SEO test files (there is no `apps/web/tests/seo`) and waits for the production environment, not for the domain names, which are decided; both Blocked rows follow. No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
+| 2026-12-17 | P8-FE-08 built and tested locally (not ticked: the staging check and source-map upload wait for the Sentry project, Blocked row added); P8-FE-07's first part done: the policy reports to our own API (FE-0032). |

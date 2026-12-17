@@ -26,6 +26,13 @@ const NEVER_ANSWERED: readonly RegExp[] = [
 /** The one route that answers a secret: two-factor enrolment shows it once for the authenticator app. */
 const SECRET_ALLOWED = new Set(['POST /v1/admin/auth/totp/enrol secret']);
 
+/**
+ * The one body that drops unknown keys instead of refusing them: browsers write CSP reports, not our
+ * clients, and each browser adds its own fields. The schema reads only the fields it lists and the API
+ * stores nothing else (packages/validation/src/security/csp-reports.schemas.ts, decision 0031 section 3).
+ */
+const LOOSE_BODY_ALLOWED: ReadonlySet<string> = new Set(['POST /v1/security/csp-reports']);
+
 /** Fields only the admin panel may see: who did what, moderation notes, scores and checks. */
 const ADMIN_ONLY: ReadonlySet<string> = new Set([
   'deletedAt',
@@ -187,7 +194,7 @@ describe('every route’s schemas', () => {
         ? [routeName(route)]
         : [];
     });
-    expect(loose).toEqual([]);
+    expect(loose.filter((name) => !LOOSE_BODY_ALLOWED.has(name))).toEqual([]);
   });
 
   it('declare a response schema on every public read, so nothing unnamed is answered', () => {

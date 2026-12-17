@@ -1,9 +1,10 @@
 import { Writable } from 'node:stream';
 
+import { isSensitiveKey } from '@zappyo/monitoring';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { createLogger, REDACTED_VALUE } from './logger.js';
+import { createLogger, REDACTED_KEYS, REDACTED_VALUE } from './logger.js';
 
 const LogLineSchema = z.record(z.string(), z.unknown());
 
@@ -54,5 +55,13 @@ describe('createLogger redaction', () => {
       level: 'info',
       service: 'api',
     });
+  });
+});
+
+describe('the redacted keys and the error tracker', () => {
+  it('has every key the logger redacts removed from error reports too (decision 0031 section 5)', () => {
+    for (const key of REDACTED_KEYS) {
+      expect(isSensitiveKey(key), key).toBe(true);
+    }
   });
 });

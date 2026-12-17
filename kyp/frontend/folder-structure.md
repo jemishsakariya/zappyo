@@ -146,6 +146,9 @@ apps/web/
 │   ├── contact/                  /contact-us (P6-FE-07): ContactPage (the fixed text, decision 0028) and
 │   │                             ContactForm (topics from the settings, bot check, Idempotency-Key)
 │   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
+│   ├── monitoring/               Error tracking (P8-FE-08, FE-0032): BrowserErrorMonitoring (starts Sentry's
+│   │                             browser SDK after analytics consent, stops it when withdrawn);
+│   │                             lib/monitoring-gate.ts, lib/report-error.ts (the error boundaries' report)
 │   └── analytics/                Our own analytics (Phase 7, FE-0031): lib/analytics-client.ts (typed
 │                                 `track`, batches of 20, beacon on leaving, never throws), analytics-page.ts
 │                                 (the page's one client: early events, the on/off decision), analytics.ts
@@ -289,9 +292,11 @@ apps/web/
 │                                 `testModeAdsConfig()`, `testPlacement()`); setup.ts stands in for
 │                                 `loadAdsConfig` (ads off) in every unit test
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
-├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
+├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server;
+│                                 starts the server's error monitor and reports request errors (`onRequestError`)
 ├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)
-├── proxy.ts                      Next.js request proxy ("middleware" before Next.js 16): CSP, nonce, frame hosts
+├── proxy.ts                      Next.js request proxy ("middleware" before Next.js 16): CSP, nonce, frame hosts,
+│                                 the CSP report target (`Reporting-Endpoints`)
 ├── next.config.ts                Also sets the security headers that are the same on every response
 ├── vitest.config.ts              Unit and component tests (jsdom)
 ├── playwright.config.ts          Browser tests: five projects, starts the API and a production build

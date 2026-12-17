@@ -5,6 +5,7 @@
  */
 import 'server-only';
 
+import { checkMonitoringConfig, type MonitoringConfig } from '@zappyo/monitoring';
 import { z } from 'zod';
 
 const BooleanText = z
@@ -63,6 +64,8 @@ export interface AdminEnv {
   readonly gameDomainProtocol: 'http' | 'https';
   /** The CSP `frame-src` source that matches every game host, e.g. `https://*.play.zappyo.games`. */
   readonly gameFrameSource: string;
+  /** The error tracker (`SENTRY_*`, P8-PL-08); `dsn: null` sends nothing, from the server or the browser. */
+  readonly monitoring: MonitoringConfig;
 }
 
 export class AdminEnvError extends Error {
@@ -83,6 +86,12 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
     );
   }
   const env = result.data;
+  const monitoring = checkMonitoringConfig(environment, env.NODE_ENV);
+  if (!monitoring.success) {
+    throw new AdminEnvError(
+      monitoring.problems.map((problem) => `- ${problem.variable}: ${problem.message}`),
+    );
+  }
   return {
     environment: env.NODE_ENV,
     adminOrigin: env.ADMIN_ORIGIN.replace(/\/$/, ''),
@@ -100,6 +109,7 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
     gameDomain: env.GAME_DOMAIN,
     gameDomainProtocol: env.GAME_DOMAIN_PROTOCOL,
     gameFrameSource: `${env.GAME_DOMAIN_PROTOCOL}://*.${env.GAME_DOMAIN}`,
+    monitoring: monitoring.config,
   };
 }
 

@@ -1,14 +1,16 @@
 'use client';
 
-import type { JSX } from 'react';
+import { useEffect, type JSX } from 'react';
 
 import { ErrorState } from '@zappyo/ui';
 
+import { digestTagOf, reportError } from '@/features/monitoring';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 
 import '@/styles/globals.css';
 
 type GlobalErrorProps = {
+  /** Never shown; reported to the error tracker (P8-FE-08). */
   error: unknown;
   retry: () => void;
 };
@@ -18,7 +20,11 @@ type GlobalErrorProps = {
  * it brings its own `<html>`, styles and fonts, uses the default dark theme and depends on nothing that
  * could have failed (no settings, no shell).
  */
-export default function GlobalError({ retry }: GlobalErrorProps): JSX.Element {
+export default function GlobalError({ error, retry }: GlobalErrorProps): JSX.Element {
+  useEffect(() => {
+    reportError(error, 'global-boundary', digestTagOf(error));
+  }, [error]);
+
   return (
     <html lang="en" data-theme="dark" className={`${bricolage.variable} ${jetbrainsMono.variable}`}>
       <body>

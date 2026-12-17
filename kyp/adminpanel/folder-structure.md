@@ -146,7 +146,8 @@ apps/admin/
 │   ├── providers/                  App-wide providers: the server-state cache (QueryProvider), the
 │   │                               signed-in admin (SessionProvider, useAdminSession), the panel's
 │   │                               public settings from the server (PanelConfigProvider: the media base
-│   │                               URL, for the rich-text image rule)
+│   │                               URL, for the rich-text image rule); ErrorMonitoring (starts Sentry's
+│   │                               browser SDK once when `SENTRY_DSN` is set, BE-0040)
 │   ├── permissions/                <Can permission="…">
 │   ├── layout/                     Shell, sidebar (state, saved choice, before-paint script), top bar,
 │   │                               breadcrumbs, page header, the sign-in card, View on site link
@@ -251,7 +252,8 @@ apps/admin/
 ├── styles/
 │   └── globals.css                 Tailwind entry; imports the shared tokens from packages/ui
 │
-├── instrumentation.ts              Reads lib/env.ts at server start, so a bad variable stops the app
+├── instrumentation.ts              Reads lib/env.ts at server start, so a bad variable stops the app;
+│                                   starts the server's error monitor and reports request errors
 ├── instrumentation-client.ts       Browser start-up: Zod in jitless mode (the CSP forbids eval)
 ├── scripts/run-next.mjs            Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── proxy.ts                        Next.js request proxy (called "middleware" before Next.js 16): the

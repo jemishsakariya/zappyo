@@ -12,7 +12,8 @@ that takes jobs from BullMQ queues stored in Redis.
 > (P2-BE-21); `check-external-urls` and `check-external-url` (P2-BE-22); and `delete-game-files` (P2-BE-29).
 > Phase 2 registers 16 jobs and 7 schedules (`apps/worker/src/jobs.ts`); Phase 3 adds `revalidate-web-cache` and
 > Phase 4 `build-seo-reports` (P4-BE-05) with its daily schedule: 18 jobs and 8 schedules. Phase 7 adds
-> `purge-soft-deleted` (P7-BE-12) and `measure-storage-usage` (P7-BE-08), each with a daily schedule. Jobs
+> `purge-soft-deleted` (P7-BE-12) and `measure-storage-usage` (P7-BE-08), each with a daily schedule. Phase 8
+> adds `check-operations-health` (P8-BE-12), every 5 minutes, and reports jobs that fail for good to Sentry. Jobs
 > read settings with one reader, `apps/worker/src/common/settings.ts` (`readSettings(database, group)`: the
 > stored values over the defaults, the defaults when they no longer fit; `isFeatureEnabled(database, flag)`),
 > read again on every run so a saved change applies to the next run (P7-BE-10).
@@ -168,6 +169,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `measure-storage-usage` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-08). Lists each bucket (`quarantine`, `games`, `media`) for its size and object count, reads the biggest games and the builds the retention rule will clean from `game_builds.total_size_bytes`, and measures its own temporary folder; saves the day's row in `storage_usage_snapshots` (a second run that day replaces it) and deletes snapshots older than 366 days. Timeout 30 minutes. |
 | `build-seo-reports` | `{}` | `build-seo-reports` (repeatable, and one at a time when an admin asks) | 3 / exponential from 1 min | **Built** (P4-BE-05). Asks the API (`POST /internal/seo/reports/build`) to build the missing-metadata and broken-links reports and store them; logs the counts. The call has the internal API's 60-second limit. |
 | `cleanup-temp-files` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Removes the work folders `{WORKER_TEMP_DIR}/builds/*` untouched for 6 hours, unless their build is `QUEUED`, `SCANNING` or `PROCESSING`; folders of unknown builds, or not named by a build id, go too. Cleans the temp folder of the worker that runs it. |
+| `check-operations-health` | `{}` | repeatable | 1 (the next run is 5 minutes away) | **Built** (P8-BE-12). Runs the operations checks (`apps/worker/src/operations/`): queue backlog, oldest waiting job and jobs failed for good per queue, failed builds in the last hour, free disk of `WORKER_TEMP_DIR` and `OPERATIONS_DATA_VOLUME_PATH`, the backup marker's age, the TLS certificate's expiry and ClamAV's signature age (`VERSION`). Each problem is logged and sent to Sentry as a named event (`operations.*`, [deployment.md](../deployment.md) section 10); a check whose path is not set is skipped with a log line; a check that throws is reported as `operations.check-failed` and the rest still run ([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)). Writes nothing. |
 
 ## 5. Scheduled (repeatable) jobs
 
@@ -182,6 +184,7 @@ Registered once at worker start by `common/scheduler.ts`. Times are UTC and conf
 | `finalise-daily-statistics` (yesterday and any earlier day not final) | Daily at 00:20 |
 | `requeue-stuck-builds` | Every 5 minutes |
 | `requeue-stuck-submission-scans` | Every 5 minutes |
+| `check-operations-health` | Every 5 minutes |
 | `expire-submissions` | Every hour, at :20 |
 | `cleanup-upload-sessions` | Every hour, at :15 |
 | `cleanup-temp-files` | Every hour, at :45 |
@@ -259,8 +262,13 @@ The API shuts down the same way: stop accepting connections, finish in-flight re
   button.
 - A queue dashboard tool for developers may be added in development only. It is never exposed in production
   without admin login.
-- Alerts on queue depth come with monitoring, before public launch
-  ([decision 0011](../decisions/0011-monitoring-and-ad-reports-come-later.md)).
+- Alerts on queue depth, stalled and failed jobs come from `check-operations-health` through Sentry
+  ([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)).
+- **Failures reach Sentry** ([BE-0040](./decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)):
+  the runtime reports a job when BullMQ will not run it again (its last attempt, or an `UnrecoverableError`),
+  tagged with `jobId`, `jobName`, `queue`, `attempts` and the `requestId` of the request that added it; a
+  failed try that will be retried is only logged. `run-job` reports its failure the same way. Without
+  `SENTRY_DSN` nothing is sent.
 
 ## 9. Checklist for a new job
 

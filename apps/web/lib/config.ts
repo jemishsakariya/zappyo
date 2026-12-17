@@ -5,6 +5,7 @@
  */
 import 'server-only';
 
+import { checkMonitoringConfig, type MonitoringConfig } from '@zappyo/monitoring';
 import { z } from 'zod';
 
 const HttpUrl = z.url({ protocol: /^https?$/ });
@@ -98,6 +99,8 @@ export interface WebConfig {
   readonly botCheckSiteKey: string;
   /** Whether automated browsers send analytics events (tests only; decision 0030 section 6). */
   readonly analyticsCountsAutomatedBrowsers: boolean;
+  /** The error tracker (`SENTRY_*`, FE-0032); `dsn: null` sends nothing, from the server or the browser. */
+  readonly monitoring: MonitoringConfig;
 }
 
 export class WebConfigError extends Error {
@@ -118,6 +121,12 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     );
   }
   const env = result.data;
+  const monitoring = checkMonitoringConfig(environment, env.NODE_ENV);
+  if (!monitoring.success) {
+    throw new WebConfigError(
+      monitoring.problems.map((problem) => `- ${problem.variable}: ${problem.message}`),
+    );
+  }
   const uploadAddress = [
     env.STORAGE_UPLOAD_ORIGIN,
     env.STORAGE_PUBLIC_ENDPOINT,
@@ -144,6 +153,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     storageUploadOrigin: new URL(uploadAddress).origin,
     botCheckSiteKey: env.BOT_CHECK_SITE_KEY,
     analyticsCountsAutomatedBrowsers: env.ANALYTICS_COUNT_AUTOMATED_BROWSERS,
+    monitoring: monitoring.config,
   };
 }
 
