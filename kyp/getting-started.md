@@ -98,6 +98,7 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | `pnpm lighthouse` | Measures the homepage, a category page, a game page, search and a blog post with Lighthouse (phone and desktop) against the website at `LIGHTHOUSE_BASE_URL` (default `http://localhost:3000`, a production build, with `pnpm db:seed:demo`). Writes `lighthouse-report/`; fails on LCP over 2.5 s, layout shift over 0.1 or an accessibility score under 0.95 (FE-0033) |
 | `pnpm js:budget` | Measures the gzipped JavaScript of six pages of the website at `LIGHTHOUSE_BASE_URL` and fails over the budget of kyp/frontend/performance.md section 5 |
 | `pnpm web:bundle-scan` | After `next build` of the website: fails if `apps/web/.next/static` holds a source map, a secret value from the environment, a secret-looking string or server-only code |
+| `pnpm kyp:check-links` | Fails if a relative link in a kyp Markdown file leads to no file or folder, or its `#section` to no heading. `kyp/reference/` is left as the owner gave it |
 | `pnpm db:studio` | Opens Prisma Studio to look at the database |
 | `pnpm check` | Lint + type-check + unit tests — run this before every commit |
 

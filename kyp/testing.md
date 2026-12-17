@@ -324,7 +324,9 @@ panel's tests on every project pull requests skip (Desktop Firefox, Desktop WebK
 Chromium and WebKit projects), and the end-to-end suite on every browser and phone project against the
 release images in the production Compose stack (section 6). Its first green run is pending
 ([plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md), Blocked items).
-The checks job also scans the website's built client bundle (`pnpm web:bundle-scan`, P8-FE-07).
+The checks job also scans the website's built client bundle (`pnpm web:bundle-scan`, P8-FE-07) and
+checks every link in kyp (`pnpm kyp:check-links`, decision 0031): a relative link must lead to a file or
+folder, and a `#section` to a heading of the Markdown file it names.
 The browser jobs stream Playwright's progress into the log, and in CI the end-to-end scenarios stop after
 25 minutes (`globalTimeout`, below the job's 40), so a stuck test still ends in a report that names it.
 Blocking a merge on a red check needs a branch rule on `main`, which only the owner can turn on

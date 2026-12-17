@@ -1,7 +1,7 @@
 {
   "name": "zappyo",
   "private": true,
-  "description": "Zappyo \u2014 a browser games platform. Read kyp/README.md before changing anything.",
+  "description": "Zappyo — a browser games platform. Read kyp/README.md before changing anything.",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {
@@ -32,6 +32,7 @@
     "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
     "js:budget": "pnpm --filter @zappyo/scripts exec tsx javascript-budget.ts",
     "web:bundle-scan": "pnpm --filter @zappyo/scripts exec tsx client-bundle-scan.ts",
+    "kyp:check-links": "pnpm --filter @zappyo/scripts exec tsx kyp-check-links.ts",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
     "prepare": "lefthook install",
     "docker:smoke": "tsx scripts/docker-smoke.ts",

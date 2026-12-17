@@ -408,6 +408,13 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     (none in `scripts/`, `lefthook.yml` or CI): write one for all of `kyp/` once, with P8-BE-14.
   - **Decided (P8-PL-01, 2026-12-17):** one link check for all of `kyp/`, `pnpm kyp:check-links`, run in CI
     ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), the link check:** `pnpm kyp:check-links` (`scripts/kyp-check-links.ts`, logic and
+    unit tests in `scripts/src/kyp-links/`) reads every Markdown file in `kyp/` except the owner's
+    `kyp/reference/`: each relative link must lead to a file or folder, each `#section` to a heading of the
+    Markdown file it names; code and web addresses are skipped. It runs in CI's checks job. First run: 212
+    files, no broken link. **Open:** the docs pass itself.
+  - **Tests (passed, 2026-12-17):** `kyp-links.test.ts` (7 tests); `pnpm kyp:check-links` passes, and fails
+    with both a missing file and a missing section added on purpose.
 
 ## Testing summary
 
@@ -463,3 +470,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-17 | P8-FE-02 and P8-FE-03 done and ticked. P8-FE-02: shared JavaScript 276.7 → 228.0 KiB (`"sideEffects"`, the phone drawer and the report dialog on demand); new budgets 240 KiB shared, 30 KiB per page, 40 KiB for the game page ([FE-0033](../decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)); `pnpm js:budget` in the CI Lighthouse job; Lighthouse measures five pages and fails on LCP, layout shift and accessibility. P8-FE-03: audit list in [../performance.md](../performance.md) section 12 with no open item; `tests/third-parties-and-images.spec.ts`. |
 | 2026-12-17 | P8-FE-01 measured locally (not ticked, Blocked row: the CDN and production build): every key page meets LCP and CLS on both profiles; the phone homepage's blocking time warns. The demo seed adds a blog post (`five-games-for-a-coffee-break`). P8-FE-04 automatic part (not ticked, Blocked row: the manual review): `tests/accessibility.spec.ts`; it found the light theme lost on pages Next.js draws in the browser, fixed in the theme toggle (`restoreStoredTheme`). P8-FE-05 automatic part (not ticked, Blocked row: real devices): `.github/workflows/nightly.yml` runs Firefox, WebKit and Phone WebKit each night; the first run's 13 failures were test problems, fixed or skipped with a reason. P8-FE-06 wording: `/submit-game` and [../game-player.md](../game-player.md) say Construct and the Unity decompression fallback are not yet verified (stays Blocked on the owner's builds). |
 | 2026-12-17 | P8-FE-07 enforced (not ticked, Blocked row: the production-like environment and real reports): the policy is enforced with HTTPS-only `upgrade-insecure-requests`; every Playwright test fails on a violation (`tests/support/csp-test.ts`); `pnpm web:bundle-scan` in CI ([FE-0034](../decisions/FE-0034-enforced-content-security-policy.md)). Enforcing showed that a link keeps the first page's policy, so the bot-check and upload origins are now on every page (`formCspSources`; changes decision 0028 section 8 and FE-0030). P8-FE-09 checked locally (stays Blocked): launch checklist in [../seo.md](../seo.md) section 14. Overview P8-PL-11: the Lighthouse gates part is done here. |
+| 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |

@@ -48,6 +48,9 @@ jobs:
       # The website's client files hold no secret, no server-only code and no source map (P8-FE-07).
       - name: Scan the website's client bundle
         run: pnpm web:bundle-scan
+      # Every relative link in kyp leads to a file or folder, and every #section to a heading (decision 0031).
+      - name: Check the links in kyp
+        run: pnpm kyp:check-links
 
   integration:
     name: Integration tests

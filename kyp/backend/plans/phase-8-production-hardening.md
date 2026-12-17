@@ -582,6 +582,13 @@ questions and team choices for the phase are in
     `lefthook.yml` and CI have none): write it here, or with P8-FE-10, once for all of `kyp/`.
   - **Decided (P8-PL-01, 2026-12-17):** one link check for all of `kyp/`, `pnpm kyp:check-links`, run in CI
     ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), the link check:** `pnpm kyp:check-links` (`scripts/kyp-check-links.ts`, logic and
+    unit tests in `scripts/src/kyp-links/`) reads every Markdown file in `kyp/` except the owner's
+    `kyp/reference/`: each relative link must lead to a file or folder, each `#section` to a heading of the
+    Markdown file it names; code and web addresses are skipped. It runs in CI's checks job. First run: 212
+    files, no broken link. **Open:** the docs pass itself.
+  - **Tests (passed, 2026-12-17):** `kyp-links.test.ts` (7 tests); `pnpm kyp:check-links` passes, and fails
+    with both a missing file and a missing section added on purpose.
 
 ## Testing summary
 
@@ -646,3 +653,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-10 built locally, not ticked: failure drills for PostgreSQL, Redis, Garage and ClamAV as integration tests through a fault proxy; the ClamAV client's hang when the connection closes mid-scan fixed (`performance.md` section 7, runbook "A dependency is down"). The staging drills are Blocked. |
 | 2026-12-17 | P8-BE-13 built, not ticked: the ten missing runbooks written in `kyp/runbooks.md` and checked against the code (admin screens, API routes, `run-job` names, commands; the failed-migration repair tried with Prisma on a scratch database), with three unit tests that fail on a route, job or screen that does not exist. Five gaps written down on the step. The walk-through on staging by a second person is Blocked. |
 | 2026-12-17 | P8-BE-13 gaps 1 to 3 fixed: the stuck-build sweep also takes builds left `SCANNING` or `PROCESSING` for 90 minutes (keeping any existing job), the production worker gets `WORKER_CONCURRENCY_*`, and `OPERATIONS_DATA_VOLUME_PATH` watches the disk of Docker's volumes. Runbooks and backend docs updated. |
+| 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |
