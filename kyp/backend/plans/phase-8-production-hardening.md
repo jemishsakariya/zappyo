@@ -207,7 +207,7 @@ questions and team choices for the phase are in
     log line). Not ticked: the shared secrets and storage keys are rotated by following the runbook on staging,
     and the full end-to-end run's logs are scanned there (Blocked items).
 
-- [ ] **P8-BE-05 — Dependency and image scanning**
+- [x] **P8-BE-05 — Dependency and image scanning**
   - **Do:** Make sure CI fails on high and critical findings for packages and Docker images; containers run
     as non-root with a read-only file system; ClamAV signature age is reported. Trim the Prisma CLI and its
     peers out of the API and worker images ([../../deployment.md](../../deployment.md) section 3, "Known
@@ -238,7 +238,12 @@ questions and team choices for the phase are in
     exit code 0, no finding; `pnpm docker:smoke` (the four apps healthy, not root; the migrate image's
     `status` on a read-only file system); `scripts/src/docker/prune-node-modules.test.ts`; the stack rules
     in `pnpm prod:check`.
-  - **Not done yet:** a green run of the new CI jobs.
+  - **CI (passed, 2026-12-17):** "Image scan (Trivy)" and "Production stack check" green on GitHub on
+    6da245d (run 50024975826).
+  - **Done (2026-12-17):** every part is in place and the scan is clean with no listed exception: packages
+    (`pnpm audit --audit-level=high`) and images (Trivy, `.trivyignore` empty) fail CI on high or critical
+    findings, containers run as non-root on read-only file systems, the ClamAV signature age is reported,
+    and the Prisma CLI is out of the API and worker images.
   - **ClamAV signature age (built with P8-BE-12, 2026-12-17):** the ClamAV client sends `VERSION` and reads
     the signature version and date (`ClamavVersion`, `apps/worker/src/security-scanning/clamav-client.ts`);
     `check-operations-health` reports signatures older than 48 hours as `operations.clamav-signatures-stale`.
@@ -495,3 +500,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-02 built locally, not ticked: deep nesting, huge name and two polyglot fixtures; archives with data in front of the first entry refused; containment and memory and disk budget tests on every hostile fixture. Waits for staging (Blocked items). |
 | 2026-12-17 | P8-BE-12 ticked: error tracking in the API and worker through `@zappyo/monitoring` (BE-0040) and the `check-operations-health` job (BE-0041), tested locally; seeing the events in Sentry stays a Blocked item. P8-BE-05's ClamAV signature age is reported (the step stays open). |
 | 2026-12-17 | P8-BE-03 built (`tests/outside-access`, passing in `pnpm prod:check`; waits for staging) and the image parts of P8-BE-05 built (Prisma CLI and npm out of the images, read-only containers, the Trivy CI job); BE-0036 and BE-0037. Neither ticked. |
+| 2026-12-17 | P8-BE-05 ticked: CI green on 6da245d (run 50024975826) with "Image scan (Trivy)" clean, the package audit, read-only non-root containers and the ClamAV signature age report. |

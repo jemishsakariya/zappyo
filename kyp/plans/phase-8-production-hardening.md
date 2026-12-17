@@ -287,7 +287,8 @@ Write each one into its step, or in a decision record where it is a real choice.
     shared includes. Run again after merging the backend hardening (`HASH_KEY` required by the API): all
     eight checks passed with the same counts, and on the kept stack
     `docker compose … run --rm --no-deps api node dist/reencrypt-secrets.js` exited 0 (every column
-    `reencrypted: 0`).
+    `reencrypted: 0`). In CI: "Production stack check" and "Image scan (Trivy)" passed on GitHub for the
+    first time on 6da245d (run 50024975826, with error monitoring merged).
   - **Not done yet:** the step is done only when the stack runs on staging and every host type answers
     there (Blocked: the real server). Refresh `cloudflare-ips.conf` from Cloudflare before launch.
 
@@ -556,3 +557,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-01: reviewed at phase start. Owner answers taken (hosting later, staging on the same server, hosted Sentry, uptime later); team choices and the launch list settled in decision 0031. Status In progress. |
 | 2026-12-17 | P8-PL-08 code side built and tested locally (not ticked): `@zappyo/monitoring` with Sentry 11.27.0 and one scrubber (BE-0040), reports from all four apps, the website's browser SDK after consent and its CSP reports to our API (FE-0032), the `check-operations-health` job (BE-0041). Blocked rows added for the Sentry project and DSN, source-map upload and the uptime checker. |
 | 2026-12-17 | P8-PL-04 built up to the server: `docker-compose.prod.yml`, the `migrate` image (BE-0036), the production proxy, `pnpm prod:check` and the CI jobs "Production stack check" and "Image scan (Trivy)" (BE-0037). Not ticked: it waits for staging (Blocked row added). |
+| 2026-12-17 | The production stack and error monitoring merged on main (6da245d); CI green on all 12 jobs (run 50024975826), the first green run of "Production stack check" and "Image scan (Trivy)". P8-PL-08 lists what `docker-compose.prod.yml` does not wire yet. |
