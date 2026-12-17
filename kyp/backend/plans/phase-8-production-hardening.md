@@ -342,7 +342,7 @@ questions and team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** the tool is k6 ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
-- [ ] **P8-BE-09 — Cache review**
+- [x] **P8-BE-09 — Cache review**
   - **Do:** For every Redis cache entry and website tag, confirm the TTL, the invalidation path and the
     behaviour when Redis is down. Remove caches that do not earn their place.
   - **Where:** [../caching.md](../caching.md), services.
@@ -354,6 +354,18 @@ questions and team choices for the phase are in
     fails and logs it (`apps/api/src/common/cache/cache.ts`), and a refresh that cannot be queued is logged
     while the website catches up at its time limit (`cache-invalidator.ts`). Tests exist:
     `cache.integration.test.ts`, `cached-reads.integration.test.ts`, `cache-refresh.integration.test.ts`.
+  - **Built (2026-12-17):** every entry of [../caching.md](../caching.md) sections 3 to 8 read against
+    `cached-reads.ts`, `cache-invalidator.ts`, the services and every route's `Cache-Control`. The TTLs,
+    groups and tag mappings matched; the doc was wrong in three places, now fixed: section 3 listed two key
+    areas the code never used (`lock`, `origin`; removed from `RedisArea` in `common/cache/redis.ts`, sign-in
+    lockouts are in PostgreSQL) and an old rate-limit key shape; section 4's `settings` line; and section 8
+    left out most routes (now every public route with its `max-age` or `no-store`). Added "When Redis is
+    down" (section 4): what each use does, as the code does it. No cache was removed: each one is read on a
+    hot path.
+  - **Tests (passed, 2026-12-17):** unit `cached-reads.test.ts` (3; now also the games settings' TTL and
+    group); integration `cached-reads.integration.test.ts` (9; new: a saved rating minimum shows at once on
+    the cached game lists, through the player settings read), with `cache.integration.test.ts` and
+    `cache-refresh.integration.test.ts` (the `src/common/cache` integration run, 3 files, 33 tests).
 
 - [ ] **P8-BE-10 — Failure drills**
   - **Do:** On staging, stop each dependency in turn (Postgres, Redis, Garage, ClamAV, SMTP, the website's
@@ -548,3 +560,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-05 ticked: CI green on 6da245d (run 50024975826) with "Image scan (Trivy)" clean, the package audit, read-only non-root containers and the ClamAV signature age report. |
 | 2026-12-17 | P8-BE-11 built and rehearsed locally, not ticked: the migration safety check with its reviewed list (`packages/database/src/migration-safety.ts`, `migration-review.ts`), `migrate deploy` timed on an empty database and on a copy of the development database, and the whole restore timed by `pnpm backup:check` ([decision 0033](../../decisions/0033-backups-from-one-container.md)). Blocked row added for the staging-data rehearsal and the restore onto a clean server. |
 | 2026-12-17 | P8-BE-06 ticked: the large catalogue (`pnpm db:seed:large`, scratch database only), every endpoint's plan read before and after, related games rewritten, three indexes (migration `20261217140000_add_performance_indexes`), slow-query log at 250 ms without parameter values, the seeded-data integration test; numbers in `kyp/backend/performance.md`, choices in BE-0042. |
+| 2026-12-17 | P8-BE-09 ticked: `caching.md` sections 3 to 8 match the code (stale key areas removed from the doc and `RedisArea`, section 8 lists every route, "When Redis is down" added); two tests added. |

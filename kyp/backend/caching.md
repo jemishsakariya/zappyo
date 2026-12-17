@@ -43,15 +43,16 @@ zappyo:{env}:{area}:{rest}
 |---|---|---|
 | `sess:admin` | `zappyo:prod:sess:admin:{tokenHash}` | Session record with permissions |
 | `sess:player` | `zappyo:prod:sess:player:{tokenHash}` | Session record |
-| `rl` | `zappyo:prod:rl:login:ip:{ipHash}` | Rate-limit counter |
-| `lock` | `zappyo:prod:lock:login:{accountId}` | Lockout marker |
+| `rl` | `zappyo:prod:rl:{bucket}:{subjectHash}` (e.g. `rl:admin-login:…`; the first 32 hex characters of the keyed hash of `ip:{address}` or `session:{token}`) | Rate-limit counter |
 | `idem` | `zappyo:prod:idem:{routeHash}:{key}` | Stored response for an idempotency key (`routeHash`: the first 24 hex characters of the SHA-256 of method and route) |
-| `cache` | `zappyo:prod:cache:homepage` | A cached query result |
-| `origin` | `zappyo:prod:origin:{gameKey}` | Game-origin gate and headers |
+| `cache` | `zappyo:prod:cache:homepage:v{n}`, `zappyo:prod:cache:version:{group}`, `zappyo:prod:cache:game-origin:{gameKey}` | A cached query result (section 4), a group's version counter |
 | `analytics` | `zappyo:prod:analytics:buffer`, `zappyo:prod:analytics:salt:{date}` | Event buffer list (at most 200,000 events); the day's visitor-hash salt (kept 2 days) |
 | `bull` | `zappyo:prod:bull:…` | BullMQ's own keys (prefix set in config) |
 
-`{env}` keeps development, test and production apart even on a shared Redis.
+`{env}` keeps development, test and production apart even on a shared Redis. These six areas are the only
+ones the key builder accepts (`RedisArea` in `apps/api/src/common/cache/redis.ts`). Admin lockouts are kept
+in PostgreSQL (`admin_users.locked_until`), not in Redis (P8-BE-09 removed the unused `lock` and `origin`
+areas).
 
 The last accepted two-factor step is **not** in Redis: it is `admin_users.totp_last_used_step`, claimed
 with a conditional update, so a Redis flush can never allow a code to be used twice. Tests add one more segment after
@@ -83,6 +84,14 @@ The client never queues commands while Redis is down: each command fails at once
 | Games settings (the player defaults) | `cache:settings:games:v{n}` (group `settings`) | 10 minutes | Built (P7-BE-10): every change tagged `settings`. Read on every game page, play answer, admin runtime configuration read and game-origin check for a game without its own runtime configuration ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)) |
 | Idempotency results | `idem:{routeHash}:{key}` | 24 hours; 60 seconds while the first request runs | Built (P6-BE-02): a refused or failed request deletes its key at once (`apps/api/src/common/http/idempotency.ts`) |
 
+**When Redis is down** (checked against the code in P8-BE-09; rule 4): every cached
+read above loads from PostgreSQL and logs a warning (`cache read failed; loading from the source`); the
+admin and player sessions are read from PostgreSQL; the game-origin check loads its answer every time;
+a request with an `Idempotency-Key` is refused with `503 SERVICE_UNAVAILABLE` (it cannot promise to run
+once); analytics events are dropped and counted (the buffer and the day's salt live in Redis); each rate
+limit bucket fails open or closed as `failClosed` says (`buckets.ts`). Nothing waits: the client sends no
+command while disconnected and each command gives up after 2 seconds.
+
 Not cached in Redis: single game pages, category pages, blog posts and CMS pages. The website caches those by
 tag, and the database answers them quickly with the right indexes. Their `seo` block (P4-BE-02) costs one small
 query for the page's override row; the settings it merges come from the cached `seo` group.
@@ -98,7 +107,7 @@ looks any more; deleting a single key could not promise that.
 
 The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
 cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
-`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups), `navigation` → the `navigation` group (the public menus), `ads` → the `ads` group (the public ad configuration and `ads.txt`, P5-BE-12). So a read is
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the public settings (`settings:public`), the `settings` group (the `player` and `games` settings) and the `seo` group, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups), `navigation` → the `navigation` group (the public menus), `ads` → the `ads` group (the public ad configuration and `ads.txt`, P5-BE-12). So a read is
 thrown away by the same rule that refreshes the website page showing it. A change made straight in the
 database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
 (`apps/api/test/helpers/cached-reads.ts`).
@@ -227,12 +236,14 @@ sequenceDiagram
 |---|---|
 | Admin endpoints | `no-store` (the admin route guard sets it on every answer, errors included) |
 | Auth and `/v1/me/…` endpoints | `no-store` |
-| Public lists and single items, search and suggestions | `public, max-age=60` (the website's tagged cache is the main cache) |
-| Public settings, categories | `public, max-age=300` |
+| Public lists and single items: games, a game, related games, tags, a tag, collections, a collection, the homepage, CMS pages, the blog, FAQs, search and suggestions, the redirect lookup | `public, max-age=60` (the website's tagged cache is the main cache) |
+| Public settings (`/v1/settings`), the category tree and a category (`/v1/categories`, `/v1/categories/{slug}`), the public SEO settings, the sitemaps, the contact form's settings | `public, max-age=300` |
 | Navigation (`GET /v1/navigation`) | `public, max-age=60` (P4-BE-11: a menu links to pages and categories that may be unpublished at any time) |
 | `/v1/games/{slug}/play` | `public, max-age=30` |
 | `/v1/ads/config`, `/v1/ads/ads-txt` | `public, max-age=60` (the website caches both under `ads`) |
-| Analytics ingestion | `no-store` |
+| `POST /v1/games/lookup` (a visitor's own list of slugs), the rating of a game, contact and report forms, the submission routes, previews | `no-store` |
+| Analytics ingestion, CSP reports | `no-store` |
+| `/internal/…` routes and the health checks | `no-store` |
 | Errors | `no-store` |
 
 ## 9. Tests
