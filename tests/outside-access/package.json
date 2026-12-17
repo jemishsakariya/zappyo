@@ -1,0 +1,21 @@
+{
+  "name": "@zappyo/outside-access",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Checks from the internet's side that private paths, stored files and other people's data stay out of reach (P8-BE-03), runnable against any Zappyo stack.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.unit.config.ts",
+    "check:outside": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  }
+}

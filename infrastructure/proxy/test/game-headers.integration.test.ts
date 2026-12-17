@@ -9,7 +9,9 @@
  * - Against staging or production: publish `game-header-samples.zip` (`pnpm fixtures` writes it) as a game,
  *   then set `GAME_HEADERS_TEST_BASE_URL` to its build folder, for example
  *   `https://{gameKey}.play.zappyo.games/{buildId}/`. Nothing is uploaded then; only the requests run, so
- *   the check covers the CDN as well.
+ *   the check covers the CDN as well. `GAME_HEADERS_TEST_CONNECT_TO=<address>:<port>` connects there
+ *   instead of the host's own address (the production-stack check, `pnpm prod:check`), still sending the
+ *   host name and checking its certificate.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 
@@ -17,10 +19,11 @@ import { createStorage, parseStorageConfig, storageKeys } from '@zappyo/storage'
 import { gameHeaderSamples } from '@zappyo/test-fixtures';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
-import { getRaw } from './support/http.js';
+import { getRaw, parseConnectTo } from './support/http.js';
 
 const env = inject('proxyTestEnv');
 const remoteBaseUrl = inject('gameHeadersBaseUrl');
+const connectTo = parseConnectTo(inject('gameHeadersConnectTo'));
 const samples = gameHeaderSamples();
 
 /** The local proxy from docker-compose.yml. */
@@ -31,9 +34,9 @@ const buildId = randomUUID();
 const storage = remoteBaseUrl === undefined ? createStorage(parseStorageConfig(env)) : undefined;
 
 /** Where each sample is fetched from, and the Host header to send (for the local `*.localhost` hosts). */
-function locate(path: string): { url: string; host?: string } {
+function locate(path: string): { url: string; host?: string; connectTo?: typeof connectTo } {
   if (remoteBaseUrl !== undefined) {
-    return { url: new URL(path, remoteBaseUrl).toString() };
+    return { url: new URL(path, remoteBaseUrl).toString(), connectTo };
   }
   return {
     url: `${LOCAL_PROXY}/${buildId}/${path}`,

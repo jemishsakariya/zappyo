@@ -58,7 +58,7 @@ describe('originsFromList', () => {
 describe('.env.example', () => {
   it('lets the admin panel’s, the website’s and the end-to-end scenarios’ browser tests upload', () => {
     const example = readFileSync(
-      path.resolve(import.meta.dirname, '../../../.env.example'),
+      path.resolve(import.meta.dirname, '../../../../.env.example'),
       'utf8',
     );
     const line = example

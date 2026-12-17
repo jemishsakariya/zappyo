@@ -25,6 +25,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@zappyo/migrate": "workspace:*",
     "@zappyo/storage": "workspace:*",
     "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",

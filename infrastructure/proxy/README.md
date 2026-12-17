@@ -1,7 +1,7 @@
 # Local reverse proxy (Nginx)
 
-The `proxy` service in `docker-compose.yml` serves, on `http://localhost:8080`, what the production proxy
-will serve (P8-PL-04 writes the production configuration from this one):
+The `proxy` service in `docker-compose.yml` serves, on `http://localhost:8080`, the game, preview and media
+hosts of the production proxy (`production/`), with the same rules:
 
 | Host | Path | Served from |
 |---|---|---|
@@ -20,8 +20,9 @@ Read first: [BE-0007](../../kyp/backend/decisions/BE-0007-proxy-served-game-file
 |---|---|
 | `nginx.conf` | The main configuration: logs, no compression, and the one include below |
 | `templates/zappyo.conf.template` | The three servers above. The image fills in `${...}` from the environment at start |
-| `templates/*.inc.template` | Pieces several locations share: game file headers, per-game page headers, the API check request, the error answers |
-| `test/` | Integration tests (`pnpm --filter @zappyo/proxy test:integration`) |
+| `templates/*.inc.template` | Pieces several servers and locations share: the game maps and cache (`game-maps`), the inside of a game host and of a preview host (`game-host`, `preview-host`), the media locations (`media-locations`), game file headers, per-game page headers, the API check request, the error answers. The production configuration includes the same files |
+| `production/` | The production and staging proxy (P8-PL-04, [kyp/deployment.md](../../kyp/deployment.md) section 4): `nginx.conf`, `zappyo.conf.template` (every host, TLS), `snippets/` (refused paths, HSTS, the headers passed to the apps), `cloudflare-ips.conf` (refreshed with `pnpm proxy:cloudflare-ips`). Mounted by `docker-compose.prod.yml`; checked by `pnpm prod:check` |
+| `test/` | Integration tests (`pnpm --filter @zappyo/proxy test:integration`). The header test also runs against the production stack or staging (`GAME_HEADERS_TEST_BASE_URL`, and `GAME_HEADERS_TEST_CONNECT_TO` to connect to another address) |
 
 Settings, all set in `docker-compose.yml`:
 

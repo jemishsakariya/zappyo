@@ -2,6 +2,8 @@
  * The image smoke test (P1-PL-07): builds the four app images, starts each on the Compose network with
  * the local `.env`, waits until Docker reports it healthy, then calls its readiness check from inside the
  * container and checks it does not run as root. Removes its containers at the end, pass or fail.
+ * The migrate image (P8-PL-04) is built too, and runs its read-only `status` command against the local
+ * database on a read-only file system, as Compose runs it in production.
  *
  * Usage: pnpm docker:smoke [--skip-build]
  * Needs: `docker compose up -d` (PostgreSQL, Valkey, Garage) and `pnpm setup` (buckets, migrations).
@@ -12,6 +14,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { buildImage, type ReleaseImage } from './src/docker/build-image.js';
 import {
   containerEnvironment,
   containerNameOf,
@@ -32,30 +35,15 @@ function say(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function imageOf(app: SmokeApp): string {
-  return `zappyo-${app.name}:smoke`;
+type ImageName = ReleaseImage;
+
+function imageOf(name: ImageName): string {
+  return `zappyo-${name}:smoke`;
 }
 
-function build(app: SmokeApp, extraCaFile: string | null): void {
-  say(`Building ${imageOf(app)}…`);
-  const secret = extraCaFile === null ? [] : ['--secret', `id=extra_ca,src=${extraCaFile}`];
-  const result = spawnSync(
-    'docker',
-    [
-      'build',
-      '-q',
-      ...secret,
-      '-f',
-      `infrastructure/docker/${app.name}.Dockerfile`,
-      '-t',
-      imageOf(app),
-      '.',
-    ],
-    { cwd: ROOT, stdio: 'inherit' },
-  );
-  if (result.status !== 0) {
-    throw new Error(`The ${app.name} image did not build.`);
-  }
+function build(name: ImageName, extraCaFile: string | null): void {
+  say(`Building ${imageOf(name)}…`);
+  buildImage({ root: ROOT, image: name, tag: imageOf(name), extraCaFile });
 }
 
 /** The network the Compose services are on (their `postgres` container's). */
@@ -105,6 +93,37 @@ async function waitUntilHealthy(app: SmokeApp): Promise<void> {
   throw new Error(`${name} did not become healthy.`);
 }
 
+/** `status` changes nothing: it only reports whether every migration is applied. */
+function checkMigrateImage(network: string, appEnvFile: string): void {
+  const user = docker(['run', '--rm', '--entrypoint', 'id', imageOf('migrate'), '-u']);
+  if (user === '0') {
+    throw new Error('The migrate image runs as root.');
+  }
+  const result = spawnSync(
+    'docker',
+    [
+      'run',
+      '--rm',
+      '--network',
+      network,
+      '--read-only',
+      '--tmpfs',
+      '/tmp',
+      '--env-file',
+      appEnvFile,
+      imageOf('migrate'),
+      'status',
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  );
+  if (result.status !== 0 || !result.stdout.includes('Database schema is up to date')) {
+    say(result.stdout);
+    say(result.stderr);
+    throw new Error('The migrate image could not check the migrations.');
+  }
+  say(`migrate: status → the database schema is up to date, user ${user}`);
+}
+
 const { values, extraCaFile } = readDockerSmokeEnv();
 const env = containerEnvironment(
   values,
@@ -123,8 +142,9 @@ writeFileSync(
 try {
   if (!process.argv.includes('--skip-build')) {
     for (const app of SMOKE_APPS) {
-      build(app, extraCaFile);
+      build(app.name, extraCaFile);
     }
+    build('migrate', extraCaFile);
   }
   const network = composeNetwork();
   removeContainers();
@@ -138,7 +158,7 @@ try {
       network,
       '--env-file',
       envFile,
-      imageOf(app),
+      imageOf(app.name),
     ]);
   }
   for (const app of SMOKE_APPS) {
@@ -159,7 +179,10 @@ try {
     }
     say(`${app.name}: healthy, ${app.readyPath} → ${answer}, user ${user}`);
   }
-  say('All four images start and answer their health checks.');
+  checkMigrateImage(network, envFile);
+  say(
+    'All four images start and answer their health checks; the migrate image sees every migration.',
+  );
 } finally {
   removeContainers();
   rmSync(envDirectory, { recursive: true, force: true });

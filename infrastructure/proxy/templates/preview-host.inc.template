@@ -1,0 +1,55 @@
+# The inside of a preview host's server block (preview-{key}.${PROXY_GAME_DOMAIN}), shared by the local and
+# the production configuration: every request needs the API to accept the token in its path.
+
+set $game_key $host_game_key;
+set $game_domain $host_game_domain;
+if ($game_domain != "${PROXY_GAME_DOMAIN}") {
+  return 404;
+}
+if ($request_method !~ ^(GET|HEAD)$) {
+  return 405;
+}
+if ($unsafe_path) {
+  return 404;
+}
+
+location ^~ /internal/ {
+  return 404;
+}
+
+location / {
+  if ($preview_build_id = "") {
+    return 403;
+  }
+  rewrite ^ /__zappyo/preview-file last;
+}
+
+location = /__zappyo/preview-file {
+  internal;
+  auth_request /__zappyo/preview-check;
+  auth_request_set $check_csp $upstream_http_x_zappyo_content_security_policy;
+  auth_request_set $check_permissions $upstream_http_x_zappyo_permissions_policy;
+  auth_request_set $check_isolation $upstream_http_x_zappyo_cross_origin_isolation;
+  auth_request_set $preview_prefix $upstream_http_x_zappyo_preview_prefix;
+  include /etc/nginx/conf.d/game-file.inc;
+  include /etc/nginx/conf.d/game-document.inc;
+  # A preview is never cached, and its URL (which holds the token) is never sent to other hosts.
+  proxy_hide_header Cache-Control;
+  add_header Cache-Control "no-store" always;
+  add_header Referrer-Policy "no-referrer" always;
+  # A refused token stays 403, so the admin panel can tell an expired preview from a missing file.
+  error_page 404 /__zappyo/not-found;
+  error_page 500 =503 /__zappyo/unavailable;
+  proxy_pass http://garage_web/$preview_folder/$preview_file_path;
+}
+
+location = /__zappyo/preview-check {
+  internal;
+  include /etc/nginx/conf.d/api-check.inc;
+  proxy_set_header X-Zappyo-Build-Id $preview_build_id;
+  proxy_set_header X-Zappyo-File-Path $preview_file_path;
+  proxy_set_header X-Zappyo-Preview-Token $preview_token;
+  proxy_pass http://zappyo_api/internal/preview-check;
+}
+
+include /etc/nginx/conf.d/error-locations.inc;

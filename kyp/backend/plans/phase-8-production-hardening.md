@@ -139,6 +139,19 @@ questions and team choices for the phase are in
     `apps/api/src/config/config.ts`). Added to **Do**: the website's rewrite sends `/api/:path*` to the
     API's `/:path*` (`apps/web/next.config.ts`), so `/api/internal/…` and `/api/health/…` must be tried too.
     No outside check script exists.
+  - **Built (2026-12-17):** `tests/outside-access` (workspace `@zappyo/outside-access`, run with
+    `OUTSIDE_ACCESS_DOMAIN=<domain> pnpm --filter @zappyo/outside-access check:outside`): a build that is not
+    live, a quarantined file (upload host read, list, unsigned upload, path tricks through the assets and
+    game hosts), `/internal/*`, `/health/*` and `/docs` with their `/api/` forms and encoded spellings on
+    every host type, Swagger UI, unknown host names, an admin route with a player session, changes without
+    the CSRF token or from another origin, and another player's account (mixed cookies and tokens, a forged
+    session). Player routes take no player id, so that is what "another player's data" can mean here.
+    [BE-0037](../decisions/BE-0037-the-production-stack-is-checked-from-the-outside-before-a-server-exists.md).
+  - **Tests (passed, 2026-12-17, against the production-stack check, not staging):** run by `pnpm prod:check`
+    — `refused-paths`, `storage-access`, `security-headers` (154 passed), then `player-access` (4 passed)
+    with the API's bot check in test mode for sign-up; unit tests `src/config/target.test.ts` (6).
+  - **Not done yet:** the script must pass on staging (Blocked: the real server), with two existing player
+    accounts (`OUTSIDE_ACCESS_PLAYERS`).
 
 - [ ] **P8-BE-04 — Secrets and logs check**
   - **Do:** Search logs from a full end-to-end run for passwords, tokens, cookies, secrets, emails and IP
@@ -215,11 +228,21 @@ questions and team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** the scanner is Trivy; the Prisma CLI leaves the API and worker images
     because migrations run from the `migrate` image ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), the image parts:** the API and worker images no longer carry the Prisma CLI
+    (`scripts/src/docker/prune-node-modules.ts`; about 470 and 456 MB, from 777 and 756), and no runtime
+    image carries npm, npx, Corepack or Yarn (the only HIGH findings Trivy found were in the npm shipped with
+    the Node image); every container but ClamAV runs read-only with `no-new-privileges` in
+    `docker-compose.prod.yml`; the CI job "Image scan (Trivy)" fails on HIGH or CRITICAL findings not listed
+    in `.trivyignore` with a reason (it lists none).
+  - **Tests (passed, 2026-12-17):** Trivy 0.77.0 run locally on the five images with the CI job's options:
+    exit code 0, no finding; `pnpm docker:smoke` (the four apps healthy, not root; the migrate image's
+    `status` on a read-only file system); `scripts/src/docker/prune-node-modules.test.ts`; the stack rules
+    in `pnpm prod:check`.
+  - **Not done yet:** a green run of the new CI jobs.
   - **ClamAV signature age (built with P8-BE-12, 2026-12-17):** the ClamAV client sends `VERSION` and reads
     the signature version and date (`ClamavVersion`, `apps/worker/src/security-scanning/clamav-client.ts`);
     `check-operations-health` reports signatures older than 48 hours as `operations.clamav-signatures-stale`.
-    Tested by the client's unit and integration tests and the operations check tests. The rest of this step
-    is not done here.
+    Tested by the client's unit and integration tests and the operations check tests.
 
 ### Performance and reliability
 
@@ -456,6 +479,7 @@ questions and team choices for the phase are in
 | P8-BE-03, P8-BE-08, P8-BE-10, P8-BE-11 | A staging environment (P8-PL-03 and P8-PL-04), which needs the owner's hosting choice and domains | 2026-12-04 |
 | P8-BE-12: a forced error and a failed job seen in Sentry within a minute | The owner's Sentry project and DSN (P8-PL-08) | 2026-12-04 |
 | P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
+| P8-BE-03 (the staging run) | The real server; the script passes against the production-stack check (BE-0037) | 2026-12-17 |
 | P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
 
 ## Change log
@@ -470,3 +494,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-04 built locally, not ticked: `HASH_KEY` (IP, voter and rate-limit hashes), the re-encryption script and a local drill, the runbook "Rotate a secret", the log scan and the request log without client address or query string (BE-0039). Waits for staging (Blocked items). |
 | 2026-12-17 | P8-BE-02 built locally, not ticked: deep nesting, huge name and two polyglot fixtures; archives with data in front of the first entry refused; containment and memory and disk budget tests on every hostile fixture. Waits for staging (Blocked items). |
 | 2026-12-17 | P8-BE-12 ticked: error tracking in the API and worker through `@zappyo/monitoring` (BE-0040) and the `check-operations-health` job (BE-0041), tested locally; seeing the events in Sentry stays a Blocked item. P8-BE-05's ClamAV signature age is reported (the step stays open). |
+| 2026-12-17 | P8-BE-03 built (`tests/outside-access`, passing in `pnpm prod:check`; waits for staging) and the image parts of P8-BE-05 built (Prisma CLI and npm out of the images, read-only containers, the Trivy CI job); BE-0036 and BE-0037. Neither ticked. |

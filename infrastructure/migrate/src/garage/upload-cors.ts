@@ -1,8 +1,9 @@
 /**
  * The quarantine bucket's CORS rule (P2-PL-03, AD-0005): browsers on the admin panel and the website send
  * upload parts straight to storage with signed `PUT` URLs, and must read each part's `ETag` to finish a
- * multipart upload. No other origin, method or bucket is allowed. This bootstrap prepares local and CI
- * storage only, so it may also allow the origins the browser tests run on (`STORAGE_UPLOAD_TEST_ORIGINS`).
+ * multipart upload. No other origin, method or bucket is allowed. Production allows exactly the website's and
+ * the admin panel's origins (storage-setup.ts); local development and CI may also allow the origins the
+ * browser tests run on (`STORAGE_UPLOAD_TEST_ORIGINS`, read by `pnpm storage:bootstrap`).
  */
 import type { BucketCorsRule } from '@zappyo/storage';
 

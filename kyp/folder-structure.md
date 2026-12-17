@@ -11,7 +11,9 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > `packages/game-adapters` in Phase 2. Checked again at the end of Phase 3 (2026-12-16): only
 > `packages/ad-providers`, `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml` were still to come;
 > `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01); `packages/upload-client` (decision 0028
-> section 8) and `packages/email-templates` (P6-BE-15) in Phase 6 (2026-12-16).
+> section 8) and `packages/email-templates` (P6-BE-15) in Phase 6 (2026-12-16). Phase 8 (P8-PL-04,
+> 2026-12-17) added `docker-compose.prod.yml`, `infrastructure/migrate`, `infrastructure/production`,
+> `infrastructure/proxy/production` and `tests/outside-access`.
 
 ## Top level
 
@@ -39,10 +41,18 @@ zappyo/
 │   └── config/              Shared TypeScript, ESLint, Prettier and Tailwind configuration
 │
 ├── infrastructure/          Everything needed to run the system
-│   ├── docker/              Dockerfiles, one per app (web, admin, api, worker); .dockerignore is at the root
-│   ├── proxy/               Nginx reverse proxy for game hosts, previews and media (workspace @zappyo/proxy):
-│   │                        nginx.conf, templates/, test/ (integration tests), README.md (API check contract)
-│   ├── garage/              Garage config for local development and CI (garage.toml)
+│   ├── docker/              Dockerfiles, one per image (web, admin, api, worker, migrate); .dockerignore is
+│   │                        at the root
+│   ├── migrate/             The migrate image's program (workspace @zappyo/migrate): storage setup, migrations,
+│   │                        reference data, first admin (BE-0036); src/garage/ is the Garage admin code that
+│   │                        `pnpm storage:bootstrap` uses too
+│   ├── proxy/               Nginx reverse proxy (workspace @zappyo/proxy): nginx.conf and templates/ (local:
+│   │                        game hosts, previews, media; the *.inc.template rules are shared with production),
+│   │                        production/ (every production host, TLS, refused paths, Cloudflare's addresses),
+│   │                        test/ (integration tests), README.md (API check contract)
+│   ├── production/          production.env.example (the environment file of docker-compose.prod.yml) and
+│   │                        check/ (the Compose files only `pnpm prod:check` adds)
+│   ├── garage/              Garage config for local development, CI and production (garage.toml)
 │   ├── postgres/init/       SQL run once by the local PostgreSQL container (creates zappyo_test)
 │   └── backup/              Database and storage backup scripts
 │
@@ -54,19 +64,25 @@ zappyo/
 │   │                        reports, the settings screens reaching the website, P7-PL-03),
 │   │                        fixtures/ (test data helpers)
 │   ├── load/                Load-test scripts (added in Phase 8)
+│   ├── outside-access/      Checks from the internet's side against any stack (workspace
+│   │                        @zappyo/outside-access, P8-BE-03): refused paths, quarantine, security headers,
+│   │                        players; `*.outside.test.ts`, run by `pnpm prod:check` or against staging
 │   └── fixtures/            Test game builds and malicious archives (workspace @zappyo/test-fixtures):
 │                            src/ makes them, generated/ (git-ignored) receives them on demand; the
 │                            example-*.zip builds come from the built packages/game-sdk examples
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
-│                            commit-message check, the Docker image smoke test, the demo catalogue
-│                            seed (seed-demo.ts), the Lighthouse report (lighthouse.ts, writes the
-│                            git-ignored lighthouse-report/), the log scan (log-scan.ts, `pnpm logs:scan`,
-│                            rules in src/log-scan/, P8-BE-04). Entry files at the top, tested logic in src/
+│                            commit-message check, the Docker image smoke test, the production-stack
+│                            check (prod-check.ts), the Cloudflare address refresh (cloudflare-ips.ts),
+│                            the demo catalogue seed (seed-demo.ts), the Lighthouse report
+│                            (lighthouse.ts, writes the git-ignored lighthouse-report/), the log scan
+│                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04). Entry
+│                            files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml); .github/actions/ holds the shared setup steps
 ├── docker-compose.yml       Local development services
-├── docker-compose.prod.yml  Production stack
+├── docker-compose.prod.yml  Production and staging stack (one Compose project each)
+├── .trivyignore             Image-scan findings accepted, each with its reason
 ├── .env.example             Every environment variable, with a comment, no real secrets
 ├── .dockerignore            What never enters a Docker build context (.git, .env files, build output)
 ├── .gitleaks.toml           Secret-scan config; .gitleaksignore lists checked false positives
