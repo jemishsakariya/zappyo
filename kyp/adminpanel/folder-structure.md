@@ -56,7 +56,8 @@ apps/admin/
 │
 ├── features/                       One folder per feature. This is where the real work lives.
 │   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu,
-│   │                               sign-out and My account (api/, components/, hooks/, lib/)
+│   │                               sign-out and My account (api/, components/, hooks/, lib/); the session
+│   │                               reload after a refused change (permission-change-reload.tsx, P8-AD-12)
 │   ├── dashboard/                  The welcome page and its shortcuts; the full dashboard (P7-AD-02:
 │   │                               full-dashboard.tsx with one query for the range in `?days=`, the
 │   │                               games and builds numbers of P2-AD-23 in dashboard-numbers.tsx,
@@ -158,7 +159,8 @@ apps/admin/
 │   ├── form/                       AppForm and useAppForm, the fields, sections, action bar, error banner
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
 │   │                               states, confirm dialog, stale-update dialog, schedule dialog (P4-AD-09),
-│   │                               the website preview button (preview-button.tsx, P4-AD-12)
+│   │                               the website preview button (preview-button.tsx, P4-AD-12), the phone
+│   │                               note (desktop-recommended-note.tsx, P8-AD-13)
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  RichTextField (loads the TipTap editor lazily), the editor, its toolbar
 │   │                               and link dialog, the extensions (rich-text-extensions.ts), and the one

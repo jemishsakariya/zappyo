@@ -26,7 +26,8 @@ permission again on the server.
    `requirePermission('…')`.
 4. The code never checks a **role name**. Roles are bundles that admins can edit; permissions are what the
    code checks.
-5. If an admin's roles change while they are signed in, the new permissions apply on their next page load.
+5. If an admin's roles change while they are signed in, the new permissions apply on their next page load,
+   or at once when the API refuses one of their actions with `403 FORBIDDEN` (section 6).
 
 ## 3. What each permission unlocks
 
@@ -155,7 +156,7 @@ And always behind them: **the API** returns `401` or `403` for every call, whate
 | Not signed in, opens any panel URL | Sent to `/login`. After signing in, sent back to the page they wanted. |
 | Signed in, opens a URL they have no permission for | The `/no-access` screen: "You do not have access to this page. Ask a Super Admin if you need it." With a link to the dashboard. The sidebar stays, so they are not lost. |
 | Signed in, lacks a permission for one action on a screen they can open | The button is not shown. Fields they cannot edit are read-only. |
-| The API answers `403` anyway (permissions changed since page load) | The API's own message, "You do not have permission to do this.", shows where the action reports its errors (the form's error banner, the dialog, or an error toast with the request id); a screen that cannot load shows its error state. The panel does not reload the session by itself: the new permissions apply on the next page load (section 2). Planned earlier as a "You are no longer allowed to do this." toast with a session reload; not built. |
+| The API answers `403` anyway (permissions changed since page load) | For an action (a `POST`, `PATCH`, `PUT` or `DELETE` refused with `403 FORBIDDEN`): the error toast "You are no longer allowed to do this." (once, however many requests were refused at the same moment), and the session is loaded again at once (`router.refresh()` reruns the panel layout, which reads the session from the API), so the sidebar and the buttons follow the new permissions and a page the admin may no longer open goes to `/no-access`. The action also shows the API's own message, "You do not have permission to do this.", where it reports its errors (the form's error banner, the dialog, or an error toast with the request id). Nothing is retried. A screen that cannot load (a read refused with `403`) shows its error state, with no toast and no reload. `403 CSRF_FAILED` is not a permission change: the client fetches a fresh token once ([security.md](./security.md) section 6). Built in P8-AD-12: `onForbidden` in `services/api-client.ts`, `PermissionChangeReload` in `features/auth`. |
 | An item exists but is not visible to them | The normal "not found" screen. The UI does not reveal that it exists. |
 
 ## 7. Session expiry and re-login

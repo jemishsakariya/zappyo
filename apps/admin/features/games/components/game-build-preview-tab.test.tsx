@@ -84,6 +84,14 @@ afterEach(() => {
 });
 
 describe('the build preview in the game editor', () => {
+  it('says under 768 px that a desktop is recommended, while it loads too (P8-AD-13)', async () => {
+    api.getRuntimeConfig.mockReturnValue(new Promise(() => undefined));
+    renderTab();
+    const note = await screen.findByText('A desktop is recommended for this.');
+    // Hidden from the `md` width (768 px) up by CSS alone.
+    expect(note.closest('[role="note"]')?.classList.contains('md:hidden')).toBe(true);
+  });
+
   it('shows the frame as a loading shape until the player settings arrive (P8-AD-08)', async () => {
     api.getRuntimeConfig.mockReturnValue(new Promise(() => undefined));
     renderTab();

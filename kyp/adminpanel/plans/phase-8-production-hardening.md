@@ -470,7 +470,7 @@ steps wait for the owner.
     end-to-end — delete a page, Undo; delete a post, restore it from the bin; a role without the delete
     permission gets `/no-access` on both bins (role matrix).
 
-- [ ] **P8-AD-12 — A permission refused mid-action reloads the session**
+- [x] **P8-AD-12 — A permission refused mid-action reloads the session**
   - **Do:** When the API answers `403 FORBIDDEN` to an action on a screen the admin could open (their
     permissions changed since the page loaded), show the toast "You are no longer allowed to do this." and
     load the session again, so the sidebar and the buttons follow the new permissions at once
@@ -483,8 +483,32 @@ steps wait for the owner.
   - **Tests:** unit — the client reports a `FORBIDDEN` answer once, not a `CSRF_FAILED` one; the session is
     read again; end-to-end — a Super Admin removes a permission from a signed-in admin's role, the admin's
     next save shows the toast and the button disappears.
+  - **Built (2026-12-18):** the API client signals `onForbidden` once for every change (`POST`, `PATCH`,
+    `PUT`, `DELETE`) refused with `403 FORBIDDEN`; not for a read (its screen keeps its error state), not for
+    `403 CSRF_FAILED` (one token refresh, as before), and the change is never retried.
+    `PermissionChangeReload` (`features/auth/components/permission-change-reload.tsx`, in the panel layout
+    next to `SessionExpiry`, so the session provider itself needs no router) listens: it shows the error
+    toast "You are no longer allowed to do this." (once while it is on screen, so a bulk action's several
+    refusals show one) and calls `router.refresh()`, which runs the panel layout again on the server: the
+    session is read from the API, `SessionProvider` gets the new permissions, and the sidebar, `useCan` and
+    `<Can>` follow; a page the admin may no longer open goes to `/no-access`. A refresh sends no change, so
+    it cannot be refused again. The action still reports the API's own message where it reports its errors
+    (the form's banner, the dialog, or its error toast).
+  - **Tests (passed, 2026-12-18):** unit — `services/api-client.test.ts` (two new tests: a refused change is
+    signalled once per request for every write method and never retried, until the listener stops; a refused
+    read, `CSRF_FAILED` and `NOT_FOUND` are not) and `features/auth/components/permission-change-reload.test.tsx`
+    (new, 4: the toast once, the session reloaded and the gated button gone; one toast for two refusals at
+    once; a read, `CSRF_FAILED` and `STALE_UPDATE` leave it alone; no listener after unmount), run with the
+    P8-AD-13 files: 6 files, 103 passed. End-to-end — `tests/permission-change.spec.ts` (new): a Super
+    Admin takes "Edit games" out of a custom role while its admin has a game's Basic tab open; the admin's
+    Save shows the toast once, the Save button goes and the field turns read only, with the typed text
+    still there (no manual reload): 1 passed (Desktop Chromium). With `router.refresh()` taken out the same
+    test failed on the Save button, so it checks the reload. The whole admin unit suite: 272 files, 2016
+    passed (an earlier run of the suite had one timing failure in the existing "asks before the tab closes"
+    upload test, which passed on its own four times and in the next full run). ESLint, Prettier and the
+    admin typecheck pass.
 
-- [ ] **P8-AD-13 — Phone note and the upload limits link**
+- [x] **P8-AD-13 — Phone note and the upload limits link**
   - **Do:** Under 768 px, the game upload and the game preview show a short note "A desktop is recommended
     for this." ([../ui-ux.md](../ui-ux.md) section 14). A refused upload that is over a limit links to
     **Settings → Game uploads** (`/system/settings/uploads`) for an admin who may change those settings
@@ -496,6 +520,25 @@ steps wait for the owner.
     permission.
   - **Tests:** unit — the note shows only under 768 px; the limit message has the link with the permission
     and not without; end-to-end — the phone project sees the note on the upload screen.
+  - **Built (2026-12-18):** `DesktopRecommendedNote` (`components/feedback/desktop-recommended-note.tsx`):
+    "A desktop is recommended for this." in a `role="note"` box with `md:hidden`, so CSS alone shows it under
+    768 px. It is at the top of the build upload (`GameBuildUpload`, so the Builds tab) and of the game
+    editor's preview (`GameBuildPreviewTab`, shown while the player settings load too). The build upload's
+    refusals are now `{ message, overLimit }` (`build-upload-rules.ts`): a ZIP over `maxArchiveBytes`, a
+    folder over `maxFileCount`, `maxSingleFileBytes` or `maxExtractedBytes`, and the API's
+    `413 UPLOAD_TOO_LARGE` are over a limit; a file that is not a ZIP, an empty one, two files dropped and a
+    folder file over the fixed 64 MB (not a setting) are not. Over a limit, the message is followed by the
+    link "Change the limits in Settings → Game uploads" (`/system/settings/uploads`) when the Builds tab
+    gives `limitsSettingsHref`, which it does only with `settings.manage` (the permission of that screen).
+  - **Tests (passed, 2026-12-18):** unit — `build-upload-rules.test.ts` (each refusal says whether it is
+    over a limit), `game-build-upload.test.tsx` (the note with its `md:hidden` class; the link after a ZIP
+    over the limit, a folder over the file count and the API's `UPLOAD_TOO_LARGE`; none for a file that is
+    not a ZIP, the 64 MB folder file, an API path refusal, or an admin given no link),
+    `game-builds-tab.test.tsx` (the link only with `settings.manage`) and `game-build-preview-tab.test.tsx`
+    (the note while the settings load), run with the P8-AD-12 files: 6 files, 103 passed; the whole admin
+    unit suite as in P8-AD-12. End-to-end — a new test in `tests/responsive.spec.ts`: on a new game's Builds
+    tab the note is in the upload area, visible under 768 px and hidden above: passed on Desktop Chromium
+    and Phone Chromium (2). The note's place on the preview screen is checked by the unit test only.
 
 ## Testing summary
 
@@ -553,3 +596,5 @@ steps wait for the owner.
 | 2026-12-17 | P8-AD-08 follow-up: CI run 50112650798 on the merged sweep passed every job but one site-wide test, which still clicked the feature-flag dialog's old "Turn off" button (now "Turn Ratings off"); fixed in `site-settings-reach-the-website.spec.ts` and passed locally (4). |
 | 2026-12-17 | P8-AD-10 ticked: the admin suite passed on the release images on every engine in nightly run 50118982428 (Chromium 371, Firefox 317, WebKit 370 with one flaky), and CI run 50118966484 was green on the same commit. |
 | 2026-12-18 | Added P8-AD-11 (a bin with Undo for pages and posts), P8-AD-12 (a refused permission reloads the session) and P8-AD-13 (the phone note and the upload limits link): the gaps [../README.md](../README.md) listed as not built. |
+| 2026-12-18 | P8-AD-12 ticked: a change the API refuses with `403 FORBIDDEN` shows "You are no longer allowed to do this." and reloads the session (`router.refresh()`), so the sidebar and buttons follow the new permissions; reads and `CSRF_FAILED` keep their own handling. [../roles-and-permissions.md](../roles-and-permissions.md) sections 2 and 6, [../conventions.md](../conventions.md) sections 1 and 5, [../testing.md](../testing.md) section 8, [../folder-structure.md](../folder-structure.md) and [../admin-guide.md](../admin-guide.md) updated. |
+| 2026-12-18 | P8-AD-13 ticked: the build upload and the build preview say "A desktop is recommended for this." under 768 px, and an upload refused over a limit links to Settings → Game uploads for an admin with `settings.manage`. [../ui-ux.md](../ui-ux.md) section 14, [../game-management-flow.md](../game-management-flow.md), [../screens.md](../screens.md), [../testing.md](../testing.md) section 8 and [../admin-guide.md](../admin-guide.md) updated; the two gaps and the 403 gap removed from [../README.md](../README.md). |

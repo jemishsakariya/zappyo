@@ -176,6 +176,51 @@ describe('error answers', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('signals a change refused with 403 FORBIDDEN once, until it stops listening', async () => {
+    const { client, calls } = clientWith(() => json(403, errorBody('FORBIDDEN')));
+    client.setCsrfToken('token-1');
+    const listener = vi.fn();
+    const stop = client.onForbidden(listener);
+
+    for (const method of ['POST', 'PATCH', 'PUT', 'DELETE'] satisfies WriteMethod[]) {
+      await expect(client.sendWithoutData(method, '/things/1')).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
+    }
+    await client.send('PATCH', '/things/1', Item, { body: { name: 'x' } }).catch(() => undefined);
+    expect(listener).toHaveBeenCalledTimes(5);
+    expect(listener.mock.calls[0]?.[0]).toBeInstanceOf(ApiError);
+    // Told, never retried: one request for each change.
+    expect(calls).toHaveLength(5);
+
+    stop();
+    await client.sendWithoutData('POST', '/things').catch(() => undefined);
+    expect(listener).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not signal a refused read, a CSRF_FAILED or another refusal as FORBIDDEN', async () => {
+    let answer = (): Response => json(403, errorBody('FORBIDDEN'));
+    const { client } = clientWith(
+      () => answer(),
+      () => json(200, { data: SESSION }),
+    );
+    client.setCsrfToken('token-1');
+    const listener = vi.fn();
+    client.onForbidden(listener);
+
+    await expect(client.get('/things/1', Item)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await client.list('/things', Item).catch(() => undefined);
+
+    answer = () => json(403, errorBody('CSRF_FAILED'));
+    await expect(client.sendWithoutData('POST', '/things')).rejects.toMatchObject({
+      code: 'CSRF_FAILED',
+    });
+
+    answer = () => json(404, errorBody('NOT_FOUND'));
+    await client.sendWithoutData('DELETE', '/things/1').catch(() => undefined);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('does not signal a wrong password, which is also a 401', async () => {
     const { client } = clientWith(() => json(401, errorBody('INVALID_CREDENTIALS')));
     const listener = vi.fn();
