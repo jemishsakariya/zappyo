@@ -18,7 +18,11 @@ Learn these three and you can read any screen.
   - on `401 UNAUTHENTICATED`, signals the session layer, which opens the **Sign in again** dialog on top of
     the page (roles-and-permissions.md section 7), and sends nothing more except signing in until
     `resumeSession()`;
-  - signals `onActivity` for every other answer, which restarts the idle warning's count.
+  - signals `onActivity` for every other answer, which restarts the idle warning's count;
+  - signals `onForbidden` once for every change (`POST`, `PATCH`, `PUT`, `DELETE`) refused with
+    `403 FORBIDDEN`: `PermissionChangeReload` (`features/auth`, in the panel layout) shows "You are no
+    longer allowed to do this." and loads the session again (roles-and-permissions.md section 6). A read
+    refused with `403` and a `403 CSRF_FAILED` are not signalled.
 - Reads use `apiClient.get(path, ItemSchema)` or `apiClient.list(path, ItemSchema, { query })`; changes use
   `apiClient.send('PATCH', path, ItemSchema, { body })` or `apiClient.sendWithoutData('DELETE', path)`.
   Paths start after `/api/v1/admin`.
@@ -235,7 +239,8 @@ are in [roles-and-permissions.md](./roles-and-permissions.md).
 Rules:
 
 - **Hide actions the user cannot do.** Do not show a button that will always fail.
-- **Never rely on hiding.** If the API answers `403`, show the "not allowed" message and do not retry.
+- **Never rely on hiding.** If the API answers `403`, show the "not allowed" message and do not retry. A
+  refused change also reloads the session by itself (section 1, `onForbidden`): a screen adds nothing.
 - Do not check role names in code (`if (role === 'Super Admin')`). Always check a permission.
 
 ## 6. Toasts and messages

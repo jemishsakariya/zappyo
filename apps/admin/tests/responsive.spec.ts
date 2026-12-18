@@ -3,12 +3,17 @@
  * request, and in the tablet and phone projects with the other main flows (playwright.config.ts): no
  * screen of the panel may scroll sideways (a wide table scrolls inside its own box), and the heading of
  * each screen is in view. Item screens are shown with a game and a submission of the demo catalogue when
- * there is one.
+ * there is one. Under 768 px the build upload says a desktop is recommended (P8-AD-13), and not above.
  */
+import { randomBytes } from 'node:crypto';
+
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './support/fixtures';
+import { createTestGame, deleteTestGames } from './support/games';
 import { PANEL_ROUTES } from './support/panel-routes';
+
+test.afterEach(deleteTestGames);
 
 /** Every screen without an id in its address, plus the gallery's sample building blocks. */
 const SCREENS = [
@@ -91,4 +96,25 @@ test('a game’s editor tabs and a submission do not scroll sideways', async ({ 
   }
   test.skip(paths.length === 0, 'The catalogue has no game and no submission (run pnpm db:seed).');
   await expectEachToFit(page, paths);
+});
+
+test('the build upload says a desktop is recommended only under 768 px (P8-AD-13)', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs({ roles: ['super-admin'] });
+  const game = await createTestGame(page, `Phone Note Game ${randomBytes(3).toString('hex')}`, []);
+  await page.goto(`/games/${game.id}/builds`);
+  const upload = page.getByRole('group', { name: 'Upload a build' });
+  await expect(upload.getByRole('button', { name: 'Choose ZIP file' })).toBeEnabled();
+
+  // In the page at every width; CSS shows it only under the `md` width.
+  const note = upload.getByText('A desktop is recommended for this.');
+  await expect(note).toHaveCount(1);
+  const width = page.viewportSize()?.width ?? 0;
+  if (width < 768) {
+    await expect(note).toBeVisible();
+  } else {
+    await expect(note).toBeHidden();
+  }
 });

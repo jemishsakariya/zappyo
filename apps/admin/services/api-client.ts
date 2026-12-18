@@ -46,6 +46,8 @@ export type UnauthenticatedListener = (error: ApiError) => void;
 
 export type ActivityListener = () => void;
 
+export type ForbiddenListener = (error: ApiError) => void;
+
 /**
  * The routes that still go out after the session has ended: signing in again, reading the new session and
  * signing out (kyp/adminpanel/roles-and-permissions.md section 7).
@@ -103,6 +105,13 @@ export interface ApiClient {
    * resets the server's idle timer, so the idle warning restarts its count. Returns a stop function.
    */
   onActivity(listener: ActivityListener): () => void;
+  /**
+   * Called once for every change (`POST`, `PATCH`, `PUT`, `DELETE`) the API refused with
+   * `403 FORBIDDEN`: the admin's permissions changed since the page loaded, so the session layer reads
+   * them again (kyp/adminpanel/roles-and-permissions.md section 6). Not for a read, whose screen shows
+   * its error state, and not for `403 CSRF_FAILED`. Returns a stop function.
+   */
+  onForbidden(listener: ForbiddenListener): () => void;
 }
 
 /** Builds `?a=1&b=x&b=y` from a query object. */
@@ -146,6 +155,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
   let sessionEnded = false;
   const unauthenticatedListeners = new Set<UnauthenticatedListener>();
   const activityListeners = new Set<ActivityListener>();
+  const forbiddenListeners = new Set<ForbiddenListener>();
 
   async function request(method: Method, path: string, options: SendOptions): Promise<Response> {
     if (sessionEnded && !SIGN_IN_PATHS.has(path)) {
@@ -207,7 +217,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
   }
 
   /** Throws the `ApiError` for a failed response, after the side effects some codes need. */
-  async function fail(response: Response): Promise<never> {
+  async function fail(method: Method, response: Response): Promise<never> {
     const error = await apiErrorFromResponse(response);
     if (error.code === 'UNAUTHENTICATED') {
       csrfToken = null;
@@ -220,6 +230,11 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
       // Fetch a fresh token once, so the user's next try works. The failed change is never retried
       // silently (kyp/adminpanel/security.md section 6).
       csrfToken = await fetchCsrfToken();
+    }
+    if (error.code === 'FORBIDDEN' && method !== 'GET') {
+      for (const listener of forbiddenListeners) {
+        listener(error);
+      }
     }
     throw error;
   }
@@ -260,7 +275,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
     ): Promise<z.infer<Schema>> {
       const response = await request('GET', path, options);
       if (!response.ok) {
-        return fail(response);
+        return fail('GET', response);
       }
       return parseData(response, itemSchema);
     },
@@ -272,7 +287,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
     ): Promise<ListResult<z.infer<Schema>>> {
       const response = await request('GET', path, options);
       if (!response.ok) {
-        return fail(response);
+        return fail('GET', response);
       }
       const envelope = await parse(response, ListEnvelopeSchema);
       const items = z.array(itemSchema).safeParse(envelope.data);
@@ -290,7 +305,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
     ): Promise<z.infer<Schema>> {
       const response = await request(method, path, options);
       if (!response.ok) {
-        return fail(response);
+        return fail(method, response);
       }
       return parseData(response, itemSchema);
     },
@@ -302,7 +317,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
     ): Promise<void> {
       const response = await request(method, path, options);
       if (!response.ok) {
-        await fail(response);
+        await fail(method, response);
       }
     },
 
@@ -329,6 +344,13 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
       activityListeners.add(listener);
       return () => {
         activityListeners.delete(listener);
+      };
+    },
+
+    onForbidden(listener: ForbiddenListener): () => void {
+      forbiddenListeners.add(listener);
+      return () => {
+        forbiddenListeners.delete(listener);
       };
     },
   };

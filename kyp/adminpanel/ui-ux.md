@@ -416,8 +416,9 @@ The admin panel is designed for desktop first, but must be usable on a tablet an
 These widths are the admin Tailwind breakpoints `md` (768), `lg` (1024) and `xl` (1280), set in
 `apps/admin/styles/globals.css`.
 
-Game upload and the game preview work on mobile. A note that a desktop is recommended was planned there and
-is **not built**.
+Game upload and the game preview work on mobile. Under 768 px both say "A desktop is recommended for
+this." in a note at the top (`DesktopRecommendedNote` in `components/feedback`, hidden from `md` up by CSS
+alone; P8-AD-13): the build upload on the Builds tab and the build preview in the game editor.
 
 ## 15. Dark and light theme
 

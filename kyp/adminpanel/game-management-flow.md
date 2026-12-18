@@ -82,7 +82,12 @@ Failure cases:
   (with the limit), two files dropped at once, and for a folder: empty, too many files, a file over 64 MB
   (with "upload the game as a ZIP file instead"), a file over `maxSingleFileBytes`, or a total over
   `maxExtractedBytes`. The limits are changed on **Settings → Game uploads** (`/system/settings/uploads`,
-  P7-AD-07), but this message does not link there yet (not built).
+  P7-AD-07): a refusal over one of those limits (the ZIP's size, the file count, one file's size, the
+  total), and the API's own `413 UPLOAD_TOO_LARGE`, is followed by the link "Change the limits in
+  Settings → Game uploads" for an admin with `settings.manage` (P8-AD-13). The 64 MB of one folder file is
+  not a setting, so it has no link.
+- Under 768 px the upload area starts with "A desktop is recommended for this." (P8-AD-13); so does the
+  build preview (Step 4).
 - While sending: the name, a progress bar, "40% · 4 MB of 10 MB · 2 MB/s · about 3 seconds left" (the
   speed over the last five seconds), **Pause** and **Cancel**. No `UPLOADING` badge: the build exists only
   once the upload completes.
@@ -229,6 +234,7 @@ Rules:
 - The preview link stops working when the token expires. The screen asks for a fresh one by itself.
 - A **Private preview** tag and a note always say the game is untrusted, has not been checked by people, runs
   locked down on its own address and that its private address changes every 15 minutes (built text, P2-AD-19).
+- Under 768 px a note at the top says "A desktop is recommended for this." (P8-AD-13).
 
 Failure cases:
 

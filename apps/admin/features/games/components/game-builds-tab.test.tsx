@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   AdminBuild,
@@ -55,12 +55,15 @@ vi.mock('@/components/upload/game-build-upload', () => ({
   GameBuildUpload: ({
     gameId,
     onUploaded,
+    limitsSettingsHref,
   }: {
     gameId: string;
     onUploaded: (buildId: string | null) => void;
+    limitsSettingsHref: string | null;
   }) => (
     <button
       type="button"
+      data-limits-settings-href={limitsSettingsHref ?? 'none'}
       onClick={() => {
         onUploaded('build-1');
       }}
@@ -130,6 +133,21 @@ describe('the Builds tab', () => {
     await vi.waitFor(() => {
       expect(api.getGame.mock.calls.length).toBe(loads + 1);
     });
+  });
+
+  it('gives the upload the settings link only with the permission to change the limits', async () => {
+    const game = sampleAdminGame();
+    const uploadOf = async (permissions: readonly PermissionKey[]): Promise<HTMLElement> =>
+      within(await renderTab(game, permissions)).getByRole('button', {
+        name: `Upload widget for ${game.id}`,
+      });
+
+    const withSettings = await uploadOf(['games.view', 'builds.upload', 'settings.manage']);
+    expect(attributeOf(withSettings, 'data-limits-settings-href')).toBe('/system/settings/uploads');
+    cleanup();
+
+    const withoutSettings = await uploadOf(['games.view', 'builds.upload']);
+    expect(attributeOf(withoutSettings, 'data-limits-settings-href')).toBe('none');
   });
 
   it('offers no upload without the Upload builds permission', async () => {

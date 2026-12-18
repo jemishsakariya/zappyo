@@ -4,6 +4,7 @@ export { ChangePasswordForm } from './components/change-password-form';
 export { ForgotPasswordForm } from './components/forgot-password-form';
 export { LoginForm } from './components/login-form';
 export { MySessionsList } from './components/my-sessions-list';
+export { PermissionChangeReload } from './components/permission-change-reload';
 export { RecoveryCodesList } from './components/recovery-codes-list';
 export { ResetPasswordForm } from './components/reset-password-form';
 export { SessionExpiry } from './components/session-expiry';

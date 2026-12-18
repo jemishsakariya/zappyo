@@ -45,39 +45,66 @@ export function folderOf(chosen: readonly ChosenFolderFile[]): {
   return { folderName, files };
 }
 
+/**
+ * Why a build cannot be sent. `overLimit` is true when it breaks one of the limits an admin can change on
+ * Settings → Game uploads, so the message can link there (P8-AD-13).
+ */
+export type Refusal = { message: string; overLimit: boolean };
+
+function refusal(message: string): Refusal {
+  return { message, overLimit: false };
+}
+
+function overLimit(message: string): Refusal {
+  return { message, overLimit: true };
+}
+
 /** Why `file` cannot be sent as a build, or `null` when it may be. */
-export function zipRefusal(file: File, limits: UploadLimits): string | null {
+export function zipRefusal(file: File, limits: UploadLimits): Refusal | null {
   if (!/\.zip$/i.test(file.name)) {
-    return `“${file.name}” is not a ZIP file. Choose a .zip file, or choose the game's folder.`;
+    return refusal(
+      `“${file.name}” is not a ZIP file. Choose a .zip file, or choose the game's folder.`,
+    );
   }
   if (file.size === 0) {
-    return `“${file.name}” is empty.`;
+    return refusal(`“${file.name}” is empty.`);
   }
   if (file.size > limits.maxArchiveBytes) {
-    return `“${file.name}” is ${formatFileSize(file.size)}. The largest ZIP file allowed is ${formatFileSize(limits.maxArchiveBytes)}.`;
+    return overLimit(
+      `“${file.name}” is ${formatFileSize(file.size)}. The largest ZIP file allowed is ${formatFileSize(limits.maxArchiveBytes)}.`,
+    );
   }
   return null;
 }
 
 /** Why the folder cannot be sent, or `null` when it may be. */
-export function folderRefusal(files: readonly FolderFile[], limits: UploadLimits): string | null {
+export function folderRefusal(files: readonly FolderFile[], limits: UploadLimits): Refusal | null {
   if (files.length === 0) {
-    return 'The folder is empty.';
+    return refusal('The folder is empty.');
   }
   if (files.length > limits.maxFileCount) {
-    return `The folder has ${files.length.toLocaleString('en')} files. The most allowed is ${limits.maxFileCount.toLocaleString('en')}.`;
+    return overLimit(
+      `The folder has ${files.length.toLocaleString('en')} files. The most allowed is ${limits.maxFileCount.toLocaleString('en')}.`,
+    );
   }
+  // A fixed size, not a setting: one file of a folder goes in one piece.
   const tooBigForFolder = files.find(({ file }) => file.size > FOLDER_MAX_FILE_BYTES);
   if (tooBigForFolder !== undefined) {
-    return `“${tooBigForFolder.relativePath}” is ${formatFileSize(tooBigForFolder.file.size)}. One file of a folder can be at most ${formatFileSize(FOLDER_MAX_FILE_BYTES)}: upload the game as a ZIP file instead.`;
+    return refusal(
+      `“${tooBigForFolder.relativePath}” is ${formatFileSize(tooBigForFolder.file.size)}. One file of a folder can be at most ${formatFileSize(FOLDER_MAX_FILE_BYTES)}: upload the game as a ZIP file instead.`,
+    );
   }
   const tooBig = files.find(({ file }) => file.size > limits.maxSingleFileBytes);
   if (tooBig !== undefined) {
-    return `“${tooBig.relativePath}” is ${formatFileSize(tooBig.file.size)}. The largest file allowed is ${formatFileSize(limits.maxSingleFileBytes)}.`;
+    return overLimit(
+      `“${tooBig.relativePath}” is ${formatFileSize(tooBig.file.size)}. The largest file allowed is ${formatFileSize(limits.maxSingleFileBytes)}.`,
+    );
   }
   const totalBytes = files.reduce((sum, { file }) => sum + file.size, 0);
   if (totalBytes > limits.maxExtractedBytes) {
-    return `The folder holds ${formatFileSize(totalBytes)}. The most a game can hold is ${formatFileSize(limits.maxExtractedBytes)}.`;
+    return overLimit(
+      `The folder holds ${formatFileSize(totalBytes)}. The most a game can hold is ${formatFileSize(limits.maxExtractedBytes)}.`,
+    );
   }
   return null;
 }

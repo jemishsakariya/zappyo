@@ -53,6 +53,9 @@ const COMPLETED: CompletedUpload = {
 
 const uploaded = vi.fn<(buildId: string | null) => void>();
 
+const SETTINGS_HREF = '/system/settings/uploads';
+const LIMITS_LINK = 'Change the limits in Settings → Game uploads';
+
 /** A file that says it is `size` bytes without holding them. */
 function sizedFile(name: string, size: number, relativePath = ''): File {
   const file = new File(['x'], name);
@@ -65,15 +68,26 @@ function zip(name = 'game.zip', size = 10 * MB): File {
   return sizedFile(name, size);
 }
 
-function renderWidget(): ReturnType<typeof userEvent.setup> {
+/** Draws the widget; `limitsSettingsHref` is given to an admin who may change the upload limits. */
+function renderWidget(
+  limitsSettingsHref: string | null = SETTINGS_HREF,
+): ReturnType<typeof userEvent.setup> {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
   render(
     <QueryClientProvider client={client}>
-      <GameBuildUpload gameId={GAME_ID} onUploaded={uploaded} />
+      <GameBuildUpload
+        gameId={GAME_ID}
+        onUploaded={uploaded}
+        limitsSettingsHref={limitsSettingsHref}
+      />
     </QueryClientProvider>,
   );
   return userEvent.setup({ applyAccept: false });
+}
+
+function limitsLink(): HTMLElement | null {
+  return screen.queryByRole('link', { name: LIMITS_LINK });
 }
 
 function inputOf(testId: string): HTMLInputElement {
@@ -238,22 +252,70 @@ describe('GameBuildUpload', () => {
     expect(inputOf('build-zip-input').accept).toBe('.zip,application/zip');
   });
 
-  it('refuses a file that is not a ZIP before sending anything', async () => {
+  it('says under 768 px that a desktop is recommended (P8-AD-13)', async () => {
+    renderWidget();
+    const note = await screen.findByRole('note');
+    expect(note.textContent).toBe('A desktop is recommended for this.');
+    // Hidden from the `md` width (768 px) up by CSS alone.
+    expect(note.classList.contains('md:hidden')).toBe(true);
+  });
+
+  it('refuses a file that is not a ZIP before sending anything, with no settings link', async () => {
     const user = renderWidget();
     await startZip(user, sizedFile('game.rar', 10));
     expect((await screen.findByRole('alert')).textContent).toBe(
       "“game.rar” is not a ZIP file. Choose a .zip file, or choose the game's folder.",
     );
+    expect(limitsLink()).toBeNull();
     expect(api.sendBuild).not.toHaveBeenCalled();
   });
 
-  it('refuses a ZIP over the limit before sending anything', async () => {
+  it('refuses a ZIP over the limit before sending anything, linking to the upload settings', async () => {
     const user = renderWidget();
     await startZip(user, zip('big.zip', 600 * MB));
     expect((await screen.findByRole('alert')).textContent).toBe(
       '“big.zip” is 600 MB. The largest ZIP file allowed is 500 MB.',
     );
+    expect(limitsLink()?.getAttribute('href')).toBe(SETTINGS_HREF);
     expect(api.sendBuild).not.toHaveBeenCalled();
+  });
+
+  it('gives no settings link to an admin who may not change the limits', async () => {
+    const user = renderWidget(null);
+    await startZip(user, zip('big.zip', 600 * MB));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/largest ZIP file allowed/);
+    expect(limitsLink()).toBeNull();
+  });
+
+  it('links a folder over a limit to the upload settings', async () => {
+    api.getUploadLimits.mockResolvedValue({ ...LIMITS, maxFileCount: 1 });
+    const user = renderWidget();
+    await screen.findByText(/A \.zip file up to 500 MB/);
+    await user.upload(inputOf('build-folder-input'), [
+      sizedFile('index.html', 10, 'my-game/index.html'),
+      sizedFile('game.js', 10, 'my-game/game.js'),
+    ]);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The folder has 2 files. The most allowed is 1.',
+    );
+    expect(limitsLink()?.getAttribute('href')).toBe(SETTINGS_HREF);
+  });
+
+  it('links an upload the API refused as too large to the upload settings', async () => {
+    api.sendBuild.mockRejectedValueOnce(
+      new ApiError({
+        status: 413,
+        code: 'UPLOAD_TOO_LARGE',
+        message: 'The game holds 2 GB. The most a game can hold is 1 GB.',
+        requestId: 'req-2',
+      }),
+    );
+    const user = renderWidget();
+    await startZip(user);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The game holds 2 GB. The most a game can hold is 1 GB.',
+    );
+    expect(limitsLink()?.getAttribute('href')).toBe(SETTINGS_HREF);
   });
 
   it('refuses two files dropped at once', async () => {
@@ -352,6 +414,8 @@ describe('GameBuildUpload', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       '“my-game/intro.mp4” is 65 MB. One file of a folder can be at most 64 MB: upload the game as a ZIP file instead.',
     );
+    // 64 MB is not a setting, so there is nothing to change there.
+    expect(limitsLink()).toBeNull();
     expect(api.sendBuild).not.toHaveBeenCalled();
   });
 
@@ -546,6 +610,7 @@ describe('GameBuildUpload', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'The path "a\\b.js" is not allowed.',
     );
+    expect(limitsLink()).toBeNull();
   });
 
   it('asks before the tab closes while an upload runs or waits, and not otherwise', async () => {
@@ -618,7 +683,7 @@ function userEventWithTimers(): ReturnType<typeof userEvent.setup> {
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
   render(
     <QueryClientProvider client={client}>
-      <GameBuildUpload gameId={GAME_ID} onUploaded={uploaded} />
+      <GameBuildUpload gameId={GAME_ID} onUploaded={uploaded} limitsSettingsHref={null} />
     </QueryClientProvider>,
   );
   return userEvent.setup({ applyAccept: false, advanceTimers: vi.advanceTimersByTime });

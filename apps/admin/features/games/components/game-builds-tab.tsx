@@ -49,6 +49,7 @@ export function GameBuildsTab(): JSX.Element {
   const mayPreview = useCan('games.preview');
   const mayActivate = useCan('builds.activate');
   const mayDelete = useCan('builds.delete');
+  const mayChangeLimits = useCan('settings.manage');
   // A game in the bin keeps its builds as they are until it is restored.
   const inBin = game.deletedAt !== null;
   const unavailable = uploadUnavailableReason(
@@ -106,7 +107,11 @@ export function GameBuildsTab(): JSX.Element {
                   The live version keeps running while a new one is uploaded and processed.
                 </p>
               ) : null}
-              <GameBuildUpload gameId={game.id} onUploaded={showUploaded} />
+              <GameBuildUpload
+                gameId={game.id}
+                onUploaded={showUploaded}
+                limitsSettingsHref={mayChangeLimits ? routes.settingsGroup('uploads') : null}
+              />
             </div>
           ) : (
             <p className="text-body-sm text-mute">{unavailable}</p>

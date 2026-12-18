@@ -315,7 +315,8 @@ tablet and phone projects and the large-catalogue check run in the pull-request 
 | `session-hardening.spec.ts` | The idle limit (two hours) and the lifetime (twelve hours), by moving the session's own times back in PostgreSQL; the idle warning and Sign in again, with Playwright's clock; a wrong current password changes nothing; five wrong passwords lock the account with the same message; the rate-limit message | P8-AD-02 |
 | `security-review.spec.ts` | Cookie attributes; CSRF without the token or from another origin; no third-party request on any route; outside text shown as text; a saved secret never in an answer, the audit log or its drawer; a signed upload URL lives at most 15 minutes and writes only its own key; browser storage holds only the theme and sidebar; no source maps | P8-AD-05 |
 | `security-headers.spec.ts` | The headers and the policy on every route, with no violation | P8-AD-05 |
-| `responsive.spec.ts` | No screen scrolls sideways; with the main flows it runs at tablet and phone widths | P8-AD-04 |
+| `responsive.spec.ts` | No screen scrolls sideways; with the main flows it runs at tablet and phone widths. The build upload's "A desktop is recommended for this." shows under 768 px and not above (P8-AD-13) | P8-AD-04 |
+| `permission-change.spec.ts` | A Super Admin takes a permission out of a role while its admin has a form open: the admin's next save shows "You are no longer allowed to do this." and the Save button goes, without a manual reload | P8-AD-12 |
 | `api-outage.spec.ts` | Every route says something useful while the API is down, and a proxy's HTML error still shows the request id | P8-AD-08 |
 | `gallery-screenshots.spec.ts` | The building blocks look as approved, in both themes | P8-AD-08 |
 | `bundle-budget.spec.ts` | The JavaScript budgets below; TipTap and Recharts load only where used | P8-AD-07 |

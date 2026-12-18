@@ -82,14 +82,19 @@ describe('zipRefusal', () => {
   });
 
   it('refuses another kind of file, an empty file and one over the limit', () => {
-    expect(zipRefusal(sizedFile('game.rar', 1), LIMITS)).toBe(
-      "“game.rar” is not a ZIP file. Choose a .zip file, or choose the game's folder.",
-    );
-    expect(zipRefusal(sizedFile('game.zip.txt', 1), LIMITS)).toMatch(/is not a ZIP file/);
-    expect(zipRefusal(sizedFile('game.zip', 0), LIMITS)).toBe('“game.zip” is empty.');
-    expect(zipRefusal(sizedFile('game.zip', 500 * MB + 1), LIMITS)).toBe(
-      '“game.zip” is 500 MB. The largest ZIP file allowed is 500 MB.',
-    );
+    expect(zipRefusal(sizedFile('game.rar', 1), LIMITS)).toEqual({
+      message: "“game.rar” is not a ZIP file. Choose a .zip file, or choose the game's folder.",
+      overLimit: false,
+    });
+    expect(zipRefusal(sizedFile('game.zip.txt', 1), LIMITS)?.message).toMatch(/is not a ZIP file/);
+    expect(zipRefusal(sizedFile('game.zip', 0), LIMITS)).toEqual({
+      message: '“game.zip” is empty.',
+      overLimit: false,
+    });
+    expect(zipRefusal(sizedFile('game.zip', 500 * MB + 1), LIMITS)).toEqual({
+      message: '“game.zip” is 500 MB. The largest ZIP file allowed is 500 MB.',
+      overLimit: true,
+    });
   });
 });
 
@@ -99,37 +104,45 @@ describe('folderRefusal', () => {
   });
 
   it('refuses an empty folder', () => {
-    expect(folderRefusal([], LIMITS)).toBe('The folder is empty.');
+    expect(folderRefusal([], LIMITS)).toEqual({
+      message: 'The folder is empty.',
+      overLimit: false,
+    });
   });
 
   it('refuses too many files', () => {
     const files = Array.from({ length: 3 }, (_, index) => folderFile(`g/${String(index)}.js`));
-    expect(folderRefusal(files, { ...LIMITS, maxFileCount: 2 })).toBe(
-      'The folder has 3 files. The most allowed is 2.',
-    );
+    expect(folderRefusal(files, { ...LIMITS, maxFileCount: 2 })).toEqual({
+      message: 'The folder has 3 files. The most allowed is 2.',
+      overLimit: true,
+    });
     expect(folderRefusal(files.slice(0, 2), { ...LIMITS, maxFileCount: 2 })).toBeNull();
   });
 
-  it('suggests a ZIP for a file too big to go in one piece', () => {
-    expect(folderRefusal([folderFile('g/video.mp4', FOLDER_MAX_FILE_BYTES + 1)], LIMITS)).toBe(
-      '“g/video.mp4” is 64 MB. One file of a folder can be at most 64 MB: upload the game as a ZIP file instead.',
-    );
+  it('suggests a ZIP for a file too big to go in one piece, a size no setting changes', () => {
+    expect(folderRefusal([folderFile('g/video.mp4', FOLDER_MAX_FILE_BYTES + 1)], LIMITS)).toEqual({
+      message:
+        '“g/video.mp4” is 64 MB. One file of a folder can be at most 64 MB: upload the game as a ZIP file instead.',
+      overLimit: false,
+    });
   });
 
   it('refuses a file over the single-file limit', () => {
     const limits = { ...LIMITS, maxSingleFileBytes: 10 * MB };
-    expect(folderRefusal([folderFile('g/big.bin', 10 * MB + 1)], limits)).toBe(
-      '“g/big.bin” is 10 MB. The largest file allowed is 10 MB.',
-    );
+    expect(folderRefusal([folderFile('g/big.bin', 10 * MB + 1)], limits)).toEqual({
+      message: '“g/big.bin” is 10 MB. The largest file allowed is 10 MB.',
+      overLimit: true,
+    });
     expect(folderRefusal([folderFile('g/big.bin', 10 * MB)], limits)).toBeNull();
   });
 
   it('refuses a folder holding more than a game may', () => {
     const limits = { ...LIMITS, maxExtractedBytes: 100 * MB };
     const files = [folderFile('g/a.bin', 60 * MB), folderFile('g/b.bin', 41 * MB)];
-    expect(folderRefusal(files, limits)).toBe(
-      'The folder holds 101 MB. The most a game can hold is 100 MB.',
-    );
+    expect(folderRefusal(files, limits)).toEqual({
+      message: 'The folder holds 101 MB. The most a game can hold is 100 MB.',
+      overLimit: true,
+    });
     expect(
       folderRefusal([folderFile('g/a.bin', 60 * MB), folderFile('g/b.bin', 40 * MB)], limits),
     ).toBeNull();

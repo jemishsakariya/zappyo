@@ -55,6 +55,8 @@ recovery code signs you in once if you lose your phone.
 
 3. The game's editor opens, with tabs across the top. Open the **Builds** tab and press **Choose ZIP file**
    (or choose the game's folder). The panel shows the upload's progress; you can pause it and carry on later.
+   A file larger than allowed is refused with the limit; if you may change the limits, a link takes you to
+   **Settings → Game uploads**.
 
 4. After the upload, the panel checks the files: **Uploaded**, **Queued**, **Security scan**, **Processing
    files**, then **Ready**. This takes a few minutes. You can leave the page; the check carries on.
@@ -157,7 +159,9 @@ role does not include, the panel says so:
 ![No access](./guide-images/no-access.png)
 
 Ask a **Super Admin** of your team. Super Admins invite new admins, give roles and can reset another
-admin's two-factor if they lose their phone. Everything admins change is written in the **Audit log**.
+admin's two-factor if they lose their phone. If your role changes while you work, the next thing you try
+that it no longer allows says "You are no longer allowed to do this.", and the menu and buttons change to
+match. Everything admins change is written in the **Audit log**.
 
 ---
 

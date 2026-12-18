@@ -1,6 +1,7 @@
 'use client';
 
 import { FileArchive } from 'lucide-react';
+import Link from 'next/link';
 import {
   useEffect,
   useId,
@@ -13,6 +14,7 @@ import {
 
 import { Button, cn } from '@zappyo/ui';
 
+import { DesktopRecommendedNote } from '@/components/feedback/desktop-recommended-note';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { formatFileSize } from '@/lib/format';
 import {
@@ -30,7 +32,7 @@ import {
   type UploadProgress,
 } from '@zappyo/upload-client';
 
-import { folderOf, folderRefusal, rulesText, zipRefusal } from './build-upload-rules';
+import { folderOf, folderRefusal, rulesText, zipRefusal, type Refusal } from './build-upload-rules';
 import {
   deleteUploadSession,
   resumeBuild,
@@ -45,7 +47,8 @@ import { useUploadLimits } from './image-upload.queries';
  * file or the game's whole folder, refused before anything is sent when it breaks a limit. The files go
  * straight to storage (AD-0005, AD-0009) with the progress, speed and time left. Pause keeps what arrived;
  * Resume carries on from there. A dropped connection waits, then carries on by itself when the browser is
- * back online. Cancel deletes the upload. Leaving the page asks first.
+ * back online. Cancel deletes the upload. Leaving the page asks first. A refusal over a limit links to
+ * the upload settings for an admin who may change them; under 768 px a note says a desktop is easier.
  */
 
 /** How often a dropped upload tries to carry on while the browser has not said it is back online. */
@@ -65,18 +68,22 @@ type Transfer = {
 
 /** Where the upload is. */
 type Stage =
-  | { name: 'idle'; refusal: string | null; notice: string | null }
+  | { name: 'idle'; refusal: Refusal | null; notice: string | null }
   | { name: 'sending'; transfer: Transfer }
   | { name: 'paused'; transfer: Transfer }
   | { name: 'reconnecting'; transfer: Transfer }
-  | { name: 'failed'; transfer: Transfer; message: string }
+  | { name: 'failed'; transfer: Transfer; refusal: Refusal }
   | { name: 'done'; fileName: string };
 
-function failureMessage(error: unknown): string {
+function failureOf(error: unknown): Refusal {
   if (error instanceof UploadFailedError) {
-    return error.message;
+    return { message: error.message, overLimit: false };
   }
-  return isApiError(error) ? error.message : GENERIC_FAILURE;
+  if (isApiError(error)) {
+    // The API checks the limits again, and refuses with 413 what breaks one (a limit lowered meanwhile).
+    return { message: error.message, overLimit: error.code === 'UPLOAD_TOO_LARGE' };
+  }
+  return { message: GENERIC_FAILURE, overLimit: false };
 }
 
 function nameOf(chosen: ChosenBuild): string {
@@ -93,9 +100,18 @@ export type GameBuildUploadProps = {
   gameId: string;
   /** Called with the new build once the upload is complete; the worker checks it next. */
   onUploaded: (buildId: string | null) => void;
+  /**
+   * Where the upload limits are changed (Settings → Game uploads), for an admin who may change them
+   * (`settings.manage`); `null` for anyone else, who gets no link.
+   */
+  limitsSettingsHref: string | null;
 };
 
-export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): JSX.Element {
+export function GameBuildUpload({
+  gameId,
+  onUploaded,
+  limitsSettingsHref,
+}: GameBuildUploadProps): JSX.Element {
   const id = useId();
   const rulesId = `${id}-rules`;
   const zipInput = useRef<HTMLInputElement>(null);
@@ -171,7 +187,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
         setStage((now) => ({
           name: 'failed',
           transfer: now.name === 'sending' ? now.transfer : latest(),
-          message: failureMessage(error),
+          refusal: failureOf(error),
         }));
       }
     } finally {
@@ -252,7 +268,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reconnecting]);
 
-  function refuse(refusal: string): void {
+  function refuse(refusal: Refusal): void {
     setStage({ name: 'idle', refusal, notice: null });
   }
 
@@ -263,7 +279,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
       return;
     }
     if (files.length > 1) {
-      refuse('Choose one ZIP file, or the game’s folder.');
+      refuse({ message: 'Choose one ZIP file, or the game’s folder.', overLimit: false });
       return;
     }
     const refusal = zipRefusal(file, loaded);
@@ -339,6 +355,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
       <span id={`${id}-label`} className="text-body-sm font-semibold text-ink">
         Upload a build
       </span>
+      <DesktopRecommendedNote />
       <Rules id={rulesId} limits={limits} />
       <input
         ref={zipInput}
@@ -389,6 +406,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
       stage.name === 'failed' ? (
         <TransferPanel
           stage={stage}
+          limitsSettingsHref={limitsSettingsHref}
           onPause={() => running.current?.abort(new UploadPausedError())}
           onResume={() => {
             resume(stage.transfer);
@@ -416,9 +434,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
         </p>
       ) : null}
       {stage.name === 'idle' && stage.refusal !== null ? (
-        <p role="alert" className="text-meta text-danger">
-          {stage.refusal}
-        </p>
+        <RefusalMessage refusal={stage.refusal} limitsSettingsHref={limitsSettingsHref} />
       ) : null}
     </div>
   );
@@ -427,6 +443,7 @@ export function GameBuildUpload({ gameId, onUploaded }: GameBuildUploadProps): J
 /** The upload under way: its progress and what can be done with it. */
 function TransferPanel({
   stage,
+  limitsSettingsHref,
   onPause,
   onResume,
   onCancel,
@@ -434,6 +451,7 @@ function TransferPanel({
   onChooseAnother,
 }: {
   stage: Extract<Stage, { transfer: Transfer }>;
+  limitsSettingsHref: string | null;
   onPause: () => void;
   onResume: () => void;
   onCancel: () => void;
@@ -478,9 +496,7 @@ function TransferPanel({
         </p>
       ) : null}
       {stage.name === 'failed' ? (
-        <p role="alert" className="text-meta text-danger">
-          {stage.message}
-        </p>
+        <RefusalMessage refusal={stage.refusal} limitsSettingsHref={limitsSettingsHref} />
       ) : null}
       <div className="flex flex-wrap gap-2">
         {stage.name === 'sending' ? (
@@ -509,6 +525,30 @@ function TransferPanel({
         )}
       </div>
     </div>
+  );
+}
+
+/** Why the build was refused; over a limit, with a link to change the limits for those who may. */
+function RefusalMessage({
+  refusal,
+  limitsSettingsHref,
+}: {
+  refusal: Refusal;
+  limitsSettingsHref: string | null;
+}): JSX.Element {
+  return (
+    <>
+      <p role="alert" className="text-meta text-danger">
+        {refusal.message}
+      </p>
+      {refusal.overLimit && limitsSettingsHref !== null ? (
+        <p className="text-meta">
+          <Link href={limitsSettingsHref} className="text-acc underline underline-offset-2">
+            Change the limits in Settings → Game uploads
+          </Link>
+        </p>
+      ) : null}
+    </>
   );
 }
 
