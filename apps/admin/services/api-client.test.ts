@@ -218,6 +218,18 @@ describe('error answers', () => {
 
     answer = () => json(404, errorBody('NOT_FOUND'));
     await client.sendWithoutData('DELETE', '/things/1').catch(() => undefined);
+
+    // Editing a role with a permission the editor lacks: the form shows this rule itself.
+    answer = () =>
+      json(
+        403,
+        errorBody('FORBIDDEN', 'You can only give or take away permissions you hold yourself.', {
+          missingPermissions: ['ads.manage'],
+        }),
+      );
+    await expect(client.sendWithoutData('PATCH', '/admin/roles/r1')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
     expect(listener).not.toHaveBeenCalled();
   });
 

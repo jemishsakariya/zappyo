@@ -109,9 +109,20 @@ export interface ApiClient {
    * Called once for every change (`POST`, `PATCH`, `PUT`, `DELETE`) the API refused with
    * `403 FORBIDDEN`: the admin's permissions changed since the page loaded, so the session layer reads
    * them again (kyp/adminpanel/roles-and-permissions.md section 6). Not for a read, whose screen shows
-   * its error state, and not for `403 CSRF_FAILED`. Returns a stop function.
+   * its error state, not for `403 CSRF_FAILED`, and not for a refusal that lists `missingPermissions`
+   * (a role or admin form's own rule). Returns a stop function.
    */
   onForbidden(listener: ForbiddenListener): () => void;
+}
+
+/**
+ * True for the refusal "You can only give or take away permissions you hold yourself." (editing a role or
+ * an admin), which lists `missingPermissions`: a rule of that form, shown in it, not a sign that the
+ * admin's own permissions changed (P8-AD-12).
+ */
+function namesMissingPermissions(error: ApiError): boolean {
+  const { details } = error;
+  return typeof details === 'object' && details !== null && 'missingPermissions' in details;
 }
 
 /** Builds `?a=1&b=x&b=y` from a query object. */
@@ -231,7 +242,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
       // silently (kyp/adminpanel/security.md section 6).
       csrfToken = await fetchCsrfToken();
     }
-    if (error.code === 'FORBIDDEN' && method !== 'GET') {
+    if (error.code === 'FORBIDDEN' && method !== 'GET' && !namesMissingPermissions(error)) {
       for (const listener of forbiddenListeners) {
         listener(error);
       }
