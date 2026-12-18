@@ -372,7 +372,8 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
       change them unseen; Dependabot proposes the next digest (decision 0037). A unit test
       (`scripts/src/docker/pinned-images.test.ts`) refuses a tag without a digest. Each runtime stage runs
       `apk upgrade --no-cache`, so Alpine's published fixes do not wait for a new base image; the same test
-      requires it (decision 0037, note).
+      requires it (decision 0037, note). Dependabot proposes no major version of an image (Node 25,
+      PostgreSQL 19): that is a tech-stack change with its own decision record.
 - [x] The API and worker containers run as the `node` user with a read-only file system (`read_only: true`,
       `cap_drop: ALL`, a `/tmp` tmpfs) in `docker-compose.prod.yml`, except the worker's temp folder (its
       own volume, `WORKER_TEMP_DIR`).

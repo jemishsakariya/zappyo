@@ -781,7 +781,14 @@ Write each one into its step, or in a decision record where it is a real choice.
     **Tests (passed, 2026-12-18):** a sixth test in `pinned-images.test.ts` (every runtime stage upgrades its
     Alpine packages; it fails on the previous Dockerfiles); `docker buildx build --check` on the six
     Dockerfiles. This container cannot reach Alpine's mirror, so the image builds and the Trivy scan are
-    checked by CI.
+    checked by CI: run 50218451956 (commit `16effcd`) passed every job, and Trivy found nothing in the six
+    images.
+  - **Follow-up (2026-12-18, the first Dependabot run):** Dependabot opened seven pull requests, one of them
+    `node:25-alpine` (not long-term support, and not the Node 24 of [../tech-stack.md](../tech-stack.md)). The
+    docker and docker-compose entries now ignore major versions of images (decision 0037, second note); the
+    pull requests themselves are left to the owner to review, merge or close.
+    **Tests (passed, 2026-12-18):** a fifth test in `scripts/src/repository/dependabot.test.ts` (both image
+    entries ignore major versions; it fails on the previous file).
 
 ## Testing summary
 
@@ -865,3 +872,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-18 | Added P8-PL-14 (maintenance follow-ups: Dependabot, base images by digest, the seed footer links, `GridSkeleton` removed, two doc fixes), and the follow-up steps P8-BE-15, P8-AD-11, P8-AD-12 and P8-AD-13 in the area plans. |
 | 2026-12-18 | P8-PL-14 ticked: Dependabot ([decision 0037](../decisions/0037-dependency-update-pull-requests.md)), outside images pinned by digest with one list for the CI pulls, the seed footer's Contact us and Submit a game, `GridSkeleton` removed, the HSTS row and the conventions example corrected. |
 | 2026-12-18 | P8-PL-14 follow-up: the release images' runtime stages run `apk upgrade --no-cache` (Trivy found a busybox advisory that no Node image fixes yet; decision 0037, note), and the phone gallery pictures were redrawn for the longer footer. |
+| 2026-12-18 | P8-PL-14: CI green on `16effcd` (run 50218451956, Trivy clean). Dependabot's first run proposed `node:25-alpine`; image entries now ignore major versions, which are planned with a decision record (decision 0037, second note). |

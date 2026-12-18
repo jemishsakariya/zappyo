@@ -49,6 +49,14 @@ security and bug-fix updates can differ between two builds of one commit, and Tr
 builds therefore need Alpine's package mirror (`cdn.alpinelinux.org`). A unit test
 (`scripts/src/docker/pinned-images.test.ts`) requires the upgrade in all six runtime stages.
 
+**Note (2026-12-18, the first Dependabot run).** Among its first pull requests, Dependabot proposed
+`node:25-alpine` for the release images: a Node version that is not long-term support, and not the Node 24
+that [../tech-stack.md](../tech-stack.md) names. A new major version of an image (Node, PostgreSQL, Valkey,
+Garage, ClamAV, nginx, Mailpit) changes the tech stack and, for PostgreSQL, the data, so it is planned with a
+decision record, not merged from a weekly pull request. The docker and docker-compose entries therefore
+ignore major versions; they still propose new digests, minor and patch versions. Packages and actions still
+get major updates, each in its own pull request. `scripts/src/repository/dependabot.test.ts` checks the rule.
+
 ## Options considered
 
 | Option | For | Against |
