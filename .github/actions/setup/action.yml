@@ -5,7 +5,7 @@ description: Node.js, pnpm, dependencies and the local .env
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v5
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         # setup-node would cache pnpm on its own (from `packageManager`) before pnpm exists; the store is
