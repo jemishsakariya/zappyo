@@ -135,8 +135,8 @@ Each module is one folder in `apps/api/src/modules/`. A module owns its routes, 
 | `player-auth` | Player registration, login, session | 3 |
 | `player-library` | Favorites, ratings, recently played, saved progress | 3 |
 | `seo` | SEO settings, per-page metadata, redirects, sitemap data, robots | 4 |
-| `pages` | CMS pages and revisions | 4 |
-| `blogs` | Blog posts, authors, blog categories and tags | 4 |
+| `pages` | CMS pages and revisions; the bin and restore (P8-BE-15) | 4, 8 |
+| `blogs` | Blog posts, authors, blog categories and tags; the posts' bin and restore (P8-BE-15) | 4, 8 |
 | `faqs` | FAQ groups and questions (global, game, category, developer) | 4 |
 | `navigation` | Header, sidebar and footer menus | 4 |
 | `advertisements` | Ad providers, placements, units, campaigns, the `ads` and `consent` settings and emergency switch, public ad config, `ads.txt`, a game's ads switch, the ad report over stored numbers (built, P5-BE-02 to P5-BE-10, P5-BE-12; fetching the numbers, P5-BE-11, is blocked) | 5 |

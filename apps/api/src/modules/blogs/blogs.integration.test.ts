@@ -3,7 +3,8 @@
  * address, deletes refused while posts use them); posts with the page model (draft, revisions, publish,
  * unpublish, stale-edit check, audit), the reading time and table of contents, checked references and the
  * shared hostile rich-text set; the public list with its filters, the post page with related posts and its
- * `seo` block, the categories; the draft preview; cache refreshes; permission refusals.
+ * `seo` block, the categories; the draft preview; cache refreshes; permission refusals. P8-BE-15: the bin and
+ * restore.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -494,6 +495,121 @@ describe('publishing', () => {
     ).data;
     expect(reloaded.relatedPosts).toEqual([]);
     await createPost({ slug: gone.slug });
+  });
+});
+
+describe('the bin (P8-BE-15)', () => {
+  async function binned(body: object = {}): Promise<AdminBlogPost> {
+    const post = await createPost(body);
+    clock.advance(1000);
+    ok(await send('DELETE', `/v1/admin/blog/posts/${post.id}`), 204);
+    return post;
+  }
+
+  it('lists the posts in the bin, newest moved first, and keeps them out of the normal list', async () => {
+    const marker = unique();
+    const first = await binned({ title: `Bin ${marker} one` });
+    const second = await binned({ title: `Bin ${marker} two` });
+    const live = await createPost({ title: `Bin ${marker} live` });
+
+    const bin = PostsBody.parse(
+      ok(await send('GET', `/v1/admin/blog/posts?deleted=only&q=${marker}`)).json(),
+    );
+    expect(bin.data.map((post) => post.id)).toEqual([second.id, first.id]);
+    expect(bin.data[0]?.deletedAt).toBe(clock.now().toISOString());
+    expect(bin.meta.total).toBe(2);
+
+    const listed = PostsBody.parse(
+      ok(await send('GET', `/v1/admin/blog/posts?q=${marker}`)).json(),
+    );
+    expect(listed.data.map((post) => post.id)).toEqual([live.id]);
+    expect(listed.data[0]?.deletedAt).toBeNull();
+  });
+
+  it('restores a published post as a draft with its tags, related list, revisions and SEO row, and an audit entry', async () => {
+    const tag = await createTag();
+    const other = await createPost();
+    const post = await publish(
+      await edit(await createPost({ tagIds: [tag.id], relatedPostIds: [other.id] }), {
+        contentHtml: '<p>Second</p>',
+      }),
+    );
+    await database.client.seoMetadata.create({
+      data: { entityType: 'BLOG_POST', entityId: post.id, metaTitle: 'Kept' },
+    });
+    ok(await send('DELETE', `/v1/admin/blog/posts/${post.id}`), 204);
+    testApp.cacheRefreshes.length = 0;
+
+    const restored = PostBody.parse(
+      ok(await send('POST', `/v1/admin/blog/posts/${post.id}/restore`)).json(),
+    ).data;
+    expect(restored).toMatchObject({
+      id: post.id,
+      slug: post.slug,
+      status: 'DRAFT',
+      scheduledPublishAt: null,
+      deletedAt: null,
+      revisionNumber: 2,
+      tags: [{ id: tag.id }],
+      relatedPosts: [{ id: other.id }],
+    });
+    expect(await database.client.seoMetadata.count({ where: { entityId: post.id } })).toBe(1);
+    expect((await getPublic(`/v1/blog/posts/${post.slug}`)).statusCode).toBe(404);
+    expect(testApp.cacheRefreshes).toEqual([['blog', `blog-post:${post.slug}`, 'seo']]);
+    const logged = await database.client.auditLog.findFirst({
+      where: { action: 'blog_posts.restored', entityId: post.id },
+    });
+    expect(logged?.adminUserId).toBe(admin.adminUserId);
+    expect(logged?.details).toMatchObject({
+      before: { status: 'PUBLISHED' },
+      after: { status: 'DRAFT' },
+    });
+  });
+
+  it('refuses to restore a post that is not in the bin (409) or does not exist (404)', async () => {
+    const live = await createPost();
+    const refused = await send('POST', `/v1/admin/blog/posts/${live.id}/restore`);
+    expect(refused.statusCode).toBe(409);
+    expect(errorCode(refused)).toBe('INVALID_STATE_TRANSITION');
+    const missing = await send(
+      'POST',
+      '/v1/admin/blog/posts/01900000-0000-7000-8000-000000000000/restore',
+    );
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('refuses a restore whose slug a live post took meanwhile (409), and changes nothing', async () => {
+    const post = await binned();
+    await createPost({ slug: post.slug });
+    const refused = await send('POST', `/v1/admin/blog/posts/${post.id}/restore`);
+    expect(refused.statusCode).toBe(409);
+    expect(ErrorBodySchema.parse(refused.json()).error).toMatchObject({
+      code: 'SLUG_TAKEN',
+      message:
+        'Another post now uses this slug. Change that post’s slug first, then restore this one.',
+    });
+    const row = await database.client.blogPost.findUnique({ where: { id: post.id } });
+    expect(row?.deletedAt).not.toBeNull();
+    expect(
+      await database.client.auditLog.count({
+        where: { action: 'blog_posts.restored', entityId: post.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('needs blog.manage, the permission that deletes a post, for the bin and a restore', async () => {
+    const post = await binned();
+    const seoManager = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
+    expect(
+      (await send('GET', '/v1/admin/blog/posts?deleted=only', undefined, seoManager)).statusCode,
+    ).toBe(403);
+    expect(
+      (await send('POST', `/v1/admin/blog/posts/${post.id}/restore`, undefined, seoManager))
+        .statusCode,
+    ).toBe(403);
+    const editor = await loginAsAdmin(database.client, { permissions: ['blog.manage'] });
+    ok(await send('GET', '/v1/admin/blog/posts?deleted=only', undefined, editor));
+    ok(await send('POST', `/v1/admin/blog/posts/${post.id}/restore`, undefined, editor));
   });
 });
 

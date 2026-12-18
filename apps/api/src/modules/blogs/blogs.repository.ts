@@ -1,7 +1,8 @@
 /**
  * Database queries for blog posts, their tags, related posts and revisions (P4-BE-08), for admins and for the
- * public. Methods that change data take the caller's transaction. Deleted posts are never returned; their
- * revisions are deleted with them by a database trigger.
+ * public. Methods that change data take the caller's transaction. Posts in the bin are returned only by the
+ * bin's list and `findInBin` (P8-BE-15); they keep their revisions, SEO fields, tags and own related list
+ * (BE-0043).
  */
 import { jsonColumnValue, type DatabaseClient, type Transaction } from '@zappyo/database';
 import {
@@ -43,6 +44,8 @@ export interface BlogPostSummaryRow {
   scheduledPublishAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** When it was moved to the bin; `null` when it is not in the bin. */
+  deletedAt: Date | null;
   /** The author of the latest revision. */
   updatedBy: RevisionAuthor | null;
 }
@@ -92,6 +95,8 @@ export interface BlogPostListFilter {
   blogCategoryId?: string | undefined;
   blogTagId?: string | undefined;
   authorId?: string | undefined;
+  /** `only`: the posts in the bin instead of the others. */
+  deleted: 'exclude' | 'only';
   sort: { field: (typeof BLOG_POST_SORT_FIELDS)[number]; direction: 'asc' | 'desc' };
 }
 
@@ -151,6 +156,7 @@ const SUMMARY_SELECT = {
   scheduledPublishAt: true,
   createdAt: true,
   updatedAt: true,
+  deletedAt: true,
 } as const;
 
 const DETAIL_SELECT = {
@@ -240,6 +246,12 @@ export interface BlogPostsRepository {
   ): Promise<void>;
   /** The post goes from every manual related list too. */
   softDelete(transaction: Transaction, postId: string, now: Date): Promise<void>;
+  /** A post in the bin, or `null` when there is none with this id there. */
+  findInBin(client: Database, postId: string): Promise<BlogPostRow | null>;
+  /** Whether a post not in the bin uses this slug. */
+  isSlugTaken(client: Database, slug: string): Promise<boolean>;
+  /** Takes a post out of the bin as a draft with no schedule (P8-BE-15). */
+  restore(transaction: Transaction, postId: string, now: Date): Promise<void>;
   /** Scheduled posts whose time has come, oldest first (P4-BE-09). */
   findDueScheduled(client: Database, now: Date, limit: number): Promise<string[]>;
   addRevision(
@@ -303,6 +315,7 @@ export function createBlogPostsRepository(database: DatabaseClient): BlogPostsRe
     }));
   }
 
+  /** One post; `where` may ask for one in the bin with `deletedAt: { not: null }`. */
   async function findOne(client: Database, where: object): Promise<BlogPostRow | null> {
     const row = await client.blogPost.findFirst({
       where: { deletedAt: null, ...where },
@@ -346,9 +359,9 @@ export function createBlogPostsRepository(database: DatabaseClient): BlogPostsRe
   }
 
   return {
-    async list({ q, status, blogCategoryId, blogTagId, authorId, sort }, window) {
+    async list({ q, status, blogCategoryId, blogTagId, authorId, deleted, sort }, window) {
       const where = {
-        deletedAt: null,
+        deletedAt: deleted === 'only' ? { not: null } : null,
         ...(status === undefined ? {} : { status }),
         ...(blogCategoryId === undefined ? {} : { blogCategoryId }),
         ...(authorId === undefined ? {} : { authorId }),
@@ -440,7 +453,26 @@ export function createBlogPostsRepository(database: DatabaseClient): BlogPostsRe
 
     async softDelete(transaction, postId, now) {
       await transaction.blogPostRelated.deleteMany({ where: { relatedPostId: postId } });
-      await transaction.blogPost.update({ where: { id: postId }, data: { deletedAt: now } });
+      // `updatedAt` too: the bin lists the newest moved first by it.
+      await transaction.blogPost.update({
+        where: { id: postId },
+        data: { deletedAt: now, updatedAt: now },
+      });
+    },
+
+    async findInBin(client, postId) {
+      return findOne(client, { id: postId, deletedAt: { not: null } });
+    },
+
+    async isSlugTaken(client, slug) {
+      return (await client.blogPost.count({ where: { slug, deletedAt: null } })) > 0;
+    },
+
+    async restore(transaction, postId, now) {
+      await transaction.blogPost.update({
+        where: { id: postId },
+        data: { deletedAt: null, status: 'DRAFT', scheduledPublishAt: null, updatedAt: now },
+      });
     },
 
     async addRevision(transaction, postId, content, adminUserId) {

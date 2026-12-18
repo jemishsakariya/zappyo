@@ -269,7 +269,8 @@ packages/database/
 │   │   ├── 20261217120000_make_audit_logs_append_only/  `audit_logs` refuses updates (BE-0031)
 │   │   ├── 20261217120100_add_storage_usage_snapshots/  The daily storage snapshot (P7-BE-08)
 │   │   ├── 20261217130000_add_analytics/  Phase 7: the `analytics` schema, day partitions, summaries (BE-0032)
-│   │   └── 20261217140000_add_performance_indexes/  The three indexes of P8-BE-06 (BE-0042)
+│   │   ├── 20261217140000_add_performance_indexes/  The three indexes of P8-BE-06 (BE-0042)
+│   │   └── 20261218100000_keep_binned_page_and_post_rows/  Pages and posts keep their rows in the bin (BE-0043)
 │   └── seed/
 │       ├── seed.ts                `pnpm db:seed`: seedReferenceData() and, with SEED_ADMIN_EMAIL, the first admin
 │       └── lib/env.ts             Reads DATABASE_URL, ADMIN_ORIGIN, SEED_ADMIN_EMAIL

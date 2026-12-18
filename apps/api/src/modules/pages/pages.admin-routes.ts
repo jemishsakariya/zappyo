@@ -1,6 +1,7 @@
 /**
  * CMS page routes, `/v1/admin/pages…` (kyp/backend/api-design.md, pages; P4-BE-06). HTTP only: the rules are
- * in the service. Every route needs `pages.manage`.
+ * in the service. Every route needs `pages.manage`, the permission that deletes a page, so the bin (the list
+ * with `deleted=only`) and restore need it too (P8-BE-15).
  */
 import {
   AdminPageSchema,
@@ -36,7 +37,7 @@ export function registerPagesAdminRoutes(
   app.get('/v1/admin/pages', {
     config: { permission: PERMISSION },
     schema: {
-      summary: 'List and search CMS pages',
+      summary: 'List and search CMS pages (`deleted=only`: the bin)',
       tags: TAGS,
       querystring: ListPagesQuerySchema,
       response: { 200: listOf(AdminPageSummarySchema) },
@@ -201,7 +202,7 @@ export function registerPagesAdminRoutes(
   app.delete('/v1/admin/pages/:pageId', {
     config: { permission: PERMISSION },
     schema: {
-      summary: 'Delete a page',
+      summary: 'Move a page to the bin',
       tags: TAGS,
       params: PageParamsSchema,
     },
@@ -213,6 +214,23 @@ export function registerPagesAdminRoutes(
       );
       return reply.code(204).send();
     },
+  });
+
+  app.post('/v1/admin/pages/:pageId/restore', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Bring a page back from the bin as a draft',
+      tags: TAGS,
+      params: PageParamsSchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.restore(
+        requireAdminSession(request),
+        request.params.pageId,
+        requestContextOf(request),
+      ),
+    }),
   });
 
   app.post('/v1/admin/pages/:pageId/preview-token', {

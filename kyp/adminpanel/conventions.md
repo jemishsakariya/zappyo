@@ -205,10 +205,13 @@ Rules:
    ad disable, a robots rule that blocks the whole site. A form save that needs such a confirm asks from its
    `onSave` and throws `SaveCancelledError` (`components/form`) when the admin declines: the form keeps its
    changes, with no banner and no toast (P4-AD-05).
-4. **Soft delete where the data model allows.** As built, only games have a bin in the panel: a game moved
-   to the bin can be restored from `/games/trash` (the **Bin**), and the toast offers **Undo** (P2-AD-22).
-   Pages and posts are soft-deleted by the API too, but the panel has no bin or Undo for them yet: their
-   Delete asks first and says what happens.
+4. **Soft delete where the data model allows.** Games, pages and blog posts have a bin. Their delete is
+   **Move to bin**: it asks first, and the toast offers **Undo**. The **Bin** screens (`/games/trash`,
+   `/pages/trash`, `/blog/posts/trash`) list what is in the bin with **Restore**, and need the permission
+   that deletes the item (P2-AD-22, P8-AD-11). A restored game comes back as it was. A restored page or
+   post comes back as a draft, as it was off the website while in the bin; a page also has to be added to
+   its menus again. A restore whose slug another item took meanwhile says so and restores nothing. Their
+   words live in `features/games/lib/game-bin.ts` and `lib/content-bin.ts`.
 5. Things that cannot be undone say so in the dialog: "This cannot be undone."
 6. If the API refuses (for example, a category still has games), show the reason and the way forward
    ("Move its 12 games to another category first"), not just "Error".

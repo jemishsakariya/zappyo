@@ -55,6 +55,7 @@ export function sampleBlogPostSummary(
     scheduledPublishAt: null,
     createdAt: '2026-12-01T09:00:00.000Z',
     updatedAt: '2026-12-04T10:00:00.000Z',
+    deletedAt: null,
     updatedBy: EDITOR,
     ...overrides,
   };

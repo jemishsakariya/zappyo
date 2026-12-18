@@ -85,3 +85,42 @@ export function pageColumns(): DataTableColumn<AdminPageSummary>[] {
     },
   ];
 }
+
+/** The bin's columns (P8-AD-11): a page in the bin cannot be opened, so its title is plain text. */
+export function pageBinColumns(): DataTableColumn<AdminPageSummary>[] {
+  return [
+    {
+      id: 'title',
+      header: 'Title',
+      card: 'title',
+      sortField: 'title',
+      cell: (page) => (
+        <div className="flex flex-col items-start">
+          <span className="font-semibold text-ink">{page.title}</span>
+          <span className="text-meta text-mute">/{page.slug}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status when moved',
+      card: 'status',
+      widthClass: 'w-40',
+      cell: (page) => <StatusBadge kind="content" status={page.status} />,
+    },
+    {
+      id: 'deletedAt',
+      header: 'Moved to the bin',
+      // Moving to the bin sets `updatedAt` too, so the API sorts the bin by it.
+      sortField: 'updatedAt',
+      firstSort: 'desc',
+      widthClass: 'w-40',
+      cell: (page) =>
+        page.deletedAt === null ? (
+          'Not in the bin'
+        ) : (
+          <time dateTime={page.deletedAt}>{formatDate(page.deletedAt, { locale: 'en-GB' })}</time>
+        ),
+    },
+  ];
+}
