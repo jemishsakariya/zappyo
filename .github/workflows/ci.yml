@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Turborepo cache
         uses: actions/cache@v4
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       - name: Run the setup again (it must be safe to repeat)
@@ -111,7 +111,7 @@ jobs:
             browsers: chromium firefox webkit
             projects: ''
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       - name: Install the browsers for Playwright
@@ -168,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       # The packages the website reads from dist/ first (decision 0017); then the website itself.
@@ -220,7 +220,7 @@ jobs:
           - { name: Firefox, install: firefox, project: Desktop Firefox }
           - { name: WebKit, install: webkit, project: Desktop WebKit }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       - name: Install the browser for Playwright
@@ -241,7 +241,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       - name: Build the four images and check each starts healthy
@@ -252,7 +252,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       # Docker Hub limits anonymous pulls, so each image is pulled up to four times, waiting longer each time.
       # The list is every image pinned by digest in the Dockerfiles and the production Compose files.
@@ -279,7 +279,7 @@ jobs:
     env:
       TRIVY_IMAGE: aquasec/trivy:0.77.0
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Pull Trivy and the base image, and download the vulnerability database
         run: |
           for image in "$TRIVY_IMAGE" $(sh infrastructure/docker/pinned-images.sh infrastructure/docker/*.Dockerfile); do
@@ -315,7 +315,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # The whole history: a secret removed in a later commit is still leaked.
           fetch-depth: 0

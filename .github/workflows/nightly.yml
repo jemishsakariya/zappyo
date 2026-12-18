@@ -59,7 +59,7 @@ jobs:
           - { name: WebKit, install: webkit, project: Desktop WebKit }
           - { name: Phone WebKit, install: webkit, project: Phone WebKit }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       - name: Install the browser for Playwright
@@ -100,7 +100,7 @@ jobs:
             install: webkit
             projects: --project="Tablet WebKit" --project="Phone WebKit"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
       - name: Install the browser for Playwright
@@ -129,7 +129,7 @@ jobs:
     # (E2E_GLOBAL_TIMEOUT_MINUTES), so their report is kept.
     timeout-minutes: 160
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/release-stack
         with:
@@ -193,7 +193,7 @@ jobs:
             install: webkit
             projects: --project="Desktop WebKit" --project="Tablet WebKit" --project="Phone WebKit"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/release-stack
         with:
