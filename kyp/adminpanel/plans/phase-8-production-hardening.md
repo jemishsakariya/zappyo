@@ -455,20 +455,46 @@ team choices for the phase are in
 Gaps the earlier steps recorded as "not built" in [../README.md](../README.md), done while the server-bound
 steps wait for the owner.
 
-- [ ] **P8-AD-11 — A bin with Undo for pages and posts**
-  - **Do:** Give pages and posts what games have (P2-AD-22): Delete moves the item to a bin, the toast offers
-    **Undo**, and a **Bin** screen for each (`/pages/trash`, `/blog/posts/trash`) lists the deleted
-    items with **Restore**. A restored item comes back as a draft (it is off the website while in the bin);
-    a restore whose slug is taken again says so and restores nothing. The bin screens need the permission
-    that deletes the item.
-  - **Where:** `apps/admin/app/(panel)/pages`, `apps/admin/app/(panel)/blog/posts`,
-    `apps/admin/services`, `apps/admin/components`; the API side is P8-BE-15.
+- [x] **P8-AD-11 — A bin with Undo for pages and posts**
+  - **Do:** Give pages and posts what games have (P2-AD-22): Delete becomes **Move to bin**, asked first,
+    and the toast offers **Undo**, and a **Bin** screen for each (`/pages/trash`, `/blog/posts/trash`) lists
+    the items in the bin with **Restore**. A restored item comes back as a draft (it is off the website while
+    in the bin); a restore whose slug is taken again says so and restores nothing. The bin screens need the
+    permission that deletes the item.
+  - **Where:** `apps/admin/app/(panel)/pages`, `apps/admin/app/(panel)/blog/posts`, `apps/admin/features/pages`,
+    `apps/admin/features/blog`, `apps/admin/hooks`, `apps/admin/lib`; the API side is P8-BE-15.
   - **Depends on:** P8-BE-15
   - **Done when:** a deleted page and a deleted post can be brought back from the toast and from the bin,
     and [../conventions.md](../conventions.md) section 4 says pages and posts have a bin.
   - **Tests:** unit — the bin screens' four states, Restore and its slug-taken message, the Undo toast;
     end-to-end — delete a page, Undo; delete a post, restore it from the bin; a role without the delete
     permission gets `/no-access` on both bins (role matrix).
+  - **Built (2026-12-18):** `lib/content-bin.ts` (the confirms "Move page to bin", "Restore page" and their
+    post forms, the toasts, the failed-restore words) and `hooks/use-move-to-bin-with-undo.ts` (the move,
+    then a toast with Undo that restores and reports its own result, as the editor has gone by then);
+    `useMovePageToBin` and `useMovePostToBin`; `restorePage`, `restoreBlogPost` and their mutations. The
+    pages and posts tables have a **Bin** link and **Move to bin** in the row menu; both editors have a
+    **Move to bin** button that opens the list. `PagesBinScreen` and `BlogPostsBinScreen` at
+    `/pages/trash` and `/blog/posts/trash` (gated by `pages.manage` and `blog.manage`): the list through
+    `?deleted=only`, the title with its address, the status when moved and when it was moved, and
+    **Restore** asked first; the API's slug-taken words stay in the dialog. `routes.pagesBin()` and
+    `routes.blogPostsBin()`. The role matrix has the two screens, the two `?deleted=only` reads and the two
+    restore writes. [../admin-guide.md](../admin-guide.md) section 9 says how the bin works; its page
+    editor picture was not taken again, so it still shows the old Delete button.
+  - **Tests (passed, 2026-12-18):** unit (`apps/admin`) — `pages-bin-screen.test.tsx` (5) and
+    `blog-posts-bin-screen.test.tsx` (5): loading, content with `deleted: 'only'`, error with the request
+    id, empty, Restore asked first, and the slug-taken message kept in the dialog; `pages-screen.test.tsx`
+    (10) and `blog-posts-screen.test.tsx` (8): the Bin link, Move to bin asked first, the toast's Undo
+    restoring the item as a draft, and for pages the Undo that fails on a taken slug;
+    `page-editor-screen.test.tsx` (19) and `post-editor-screen.test.tsx` (12): Move to bin from the editor
+    with Undo, none for an SEO Manager; the two route pages (2 each) and `routes.test.ts`: 72 tests in 9
+    files. The whole admin unit suite: 2,022 passed and one upload test timed out at 5 seconds under load,
+    which passed when run alone (22). End-to-end (Desktop Chromium, against the real API):
+    `content-bin.spec.ts` (2: a page moved to the bin from its row comes back as a draft with Undo; a post
+    moved to the bin from its editor is restored from the bin, with axe on the bin and the Restore dialog)
+    and `role-matrix.spec.ts` (12, with `/no-access` on both bins for the roles without the permission);
+    `bundle-budget.spec.ts` (2: the two bins within the budget, without TipTap).
+    The admin typecheck, eslint and prettier on every changed file.
 
 - [ ] **P8-AD-12 — A permission refused mid-action reloads the session**
   - **Do:** When the API answers `403 FORBIDDEN` to an action on a screen the admin could open (their
@@ -553,3 +579,4 @@ steps wait for the owner.
 | 2026-12-17 | P8-AD-08 follow-up: CI run 50112650798 on the merged sweep passed every job but one site-wide test, which still clicked the feature-flag dialog's old "Turn off" button (now "Turn Ratings off"); fixed in `site-settings-reach-the-website.spec.ts` and passed locally (4). |
 | 2026-12-17 | P8-AD-10 ticked: the admin suite passed on the release images on every engine in nightly run 50118982428 (Chromium 371, Firefox 317, WebKit 370 with one flaky), and CI run 50118966484 was green on the same commit. |
 | 2026-12-18 | Added P8-AD-11 (a bin with Undo for pages and posts), P8-AD-12 (a refused permission reloads the session) and P8-AD-13 (the phone note and the upload limits link): the gaps [../README.md](../README.md) listed as not built. |
+| 2026-12-18 | P8-AD-11 ticked: pages and posts have a bin. Delete is **Move to bin** with Undo in the toast; `/pages/trash` and `/blog/posts/trash` restore an item as a draft, and a taken slug stays in the dialog. [../conventions.md](../conventions.md) section 4, [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md) and the known gaps in [../README.md](../README.md) updated. The step text names the folders that were changed. |

@@ -68,6 +68,8 @@ export const AdminPageSummarySchema = z.object({
   scheduledPublishAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** When it was moved to the bin; `null` for a page that is not in the bin (P8-BE-15). */
+  deletedAt: z.iso.datetime().nullable(),
   /** The admin who saved the latest revision. */
   updatedBy: PageAdminSchema.nullable(),
 });
@@ -86,6 +88,8 @@ export const ListPagesQuerySchema = PaginationQuerySchema.extend({
   /** Part of the title or slug. */
   q: z.string().trim().min(1).max(100).optional(),
   status: ContentStatusSchema.optional(),
+  /** `exclude` (default): pages not in the bin. `only`: the bin, newest moved first by `-updatedAt`. */
+  deleted: z.enum(['exclude', 'only']).default('exclude'),
   sort: z.enum(sortValues(PAGE_SORT_FIELDS)).default('-updatedAt'),
 });
 

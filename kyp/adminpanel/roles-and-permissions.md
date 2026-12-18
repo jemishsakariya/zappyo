@@ -48,8 +48,8 @@ permission again on the server.
 | `media.manage` | Media | `/media` | Upload to the library, edit alt text, delete unused media |
 | `submissions.view` | Submissions, Developers | `/submissions`, `/submissions/[submissionId]` (P6-AD-02, P6-AD-03), `/developers…` (P6-AD-11) | Read submissions, scan results, notes, history and emails sent; read developers and their internal notes |
 | `submissions.review` | — | `/submissions/[submissionId]/preview` (P6-AD-03) | Add notes, Request changes, Approve, Reject (P6-AD-04); download a clean file; open the private preview; Convert to draft game with `games.create` (P6-AD-05); edit a developer's internal notes (P6-AD-11) |
-| `pages.manage` | Pages | `/pages…` | Create, edit, publish, schedule, restore a revision, delete |
-| `blog.manage` | Blog posts, Blog categories, Blog tags, Blog authors | `/blog/…` | Posts, blog categories, blog tags, authors |
+| `pages.manage` | Pages | `/pages…`, `/pages/trash` (the Bin) | Create, edit, publish, schedule, restore a revision, move to the bin, Restore from the bin |
+| `blog.manage` | Blog posts, Blog categories, Blog tags, Blog authors | `/blog/…`, `/blog/posts/trash` (the Bin) | Posts (move to the bin, Restore from the bin), blog categories, blog tags, authors |
 | `faqs.manage` | FAQs | `/faqs` | FAQ groups and questions; game and category FAQ editors |
 | `navigation.manage` | Navigation | `/navigation` | Header, sidebar and footer menus |
 | `homepage.manage` | Homepage | `/homepage` | Sections: order, visibility, content |

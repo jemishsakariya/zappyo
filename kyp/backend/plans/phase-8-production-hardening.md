@@ -657,18 +657,47 @@ questions and team choices for the phase are in
 
 ### Follow-ups (2026-12-18)
 
-- [ ] **P8-BE-15 — Bin endpoints for pages and posts**
+- [x] **P8-BE-15 — Bin endpoints for pages and posts**
   - **Do:** Pages and posts are already soft-deleted (`deletedAt`). Add what the admin bin needs (P8-AD-11),
-    as games have it: `GET /v1/admin/pages/trash` and `GET /v1/admin/blog/posts/trash` (paged, newest
-    deleted first) and `POST /v1/admin/pages/:pageId/restore`, `POST /v1/admin/blog/posts/:postId/restore`.
-    A restored item comes back as a draft with no schedule; a slug now used by a live item is refused with
-    `409` and a plain message; each restore is audit logged and refreshes the caches the delete refreshed.
-    The bin routes need the delete permission of the item. Contracts in `@zappyo/validation`.
-  - **Where:** `apps/api/src/modules/pages`, `apps/api/src/modules/blogs`, `packages/validation`
+    as games have it (P2-BE-17): the list routes take `?deleted=only` (`GET /v1/admin/pages?deleted=only`,
+    `GET /v1/admin/blog/posts?deleted=only`; the default `exclude` keeps the live list), and each summary
+    carries `deletedAt`; `POST /v1/admin/pages/:pageId/restore` and `POST /v1/admin/blog/posts/:postId/restore`.
+    A restored item comes back as a draft with no schedule; a slug now used by a live item (or reserved by
+    the website since) is refused with `409 SLUG_TAKEN` and a plain message; a restore of an item that is
+    not in the bin is `409 INVALID_STATE_TRANSITION`, as for games, and an unknown id `404`. Each restore is
+    audit logged (`pages.restored`, `blog_posts.restored`) and refreshes the caches the delete refreshed,
+    plus `seo`. The bin list and restore need the permission that deletes the item (`pages.manage`,
+    `blog.manage`). Contracts in `@zappyo/validation`. Corrected on 2026-12-18 to what was built: the plan
+    first named `GET …/trash` routes and `404` for a live item; the games design (`?deleted=only`, `409`)
+    was followed instead.
+  - **Where:** `apps/api/src/modules/pages`, `apps/api/src/modules/blogs`, `packages/validation`,
+    `packages/database/prisma/migrations`
   - **Depends on:** —
   - **Done when:** both routes work for an admin with the delete permission and are refused without it.
-  - **Tests:** integration — list, restore, restore of a live item (`404`), slug taken (`409`), the audit
-    entry, the permission (`403`); the route catalogue and contract tests list the new routes.
+  - **Tests:** integration — list, restore, restore of a live item (`409`) and of an unknown one (`404`),
+    slug taken (`409`), the audit entry, the permission (`403`); the database triggers; the route
+    catalogue and contract tests list the new routes.
+  - **Built (2026-12-18):** the list filter `deleted` (`exclude`, `only`) and `deletedAt` on
+    `AdminPageSummarySchema` and `AdminBlogPostSummarySchema`; the audit actions `pages.restored` and
+    `blog_posts.restored`; `restore` in the pages and blogs repositories and services (one transaction:
+    the bin check, the reserved and live slug checks, status `DRAFT` with no schedule, the automatic
+    redirect away from the address removed, the audit entry with before and after; the cache tags after the
+    commit). Moving to the bin now sets `updatedAt`, which the bin sorts by. A restore had nothing to bring
+    back: the soft-delete triggers of migration `20261216033331` deleted a page's or post's SEO row and
+    revisions when it was moved to the bin. Migration `20261218100000_keep_binned_page_and_post_rows`
+    replaces them: a binned page or post loses only its SEO report rows and its menu links; the SEO row
+    and the revisions stay until a hard delete
+    ([BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)). The migration was run
+    by the integration tests' template database; it was not applied to the shared development database.
+  - **Tests (passed, 2026-12-18):** `apps/api` integration `pages.integration.test.ts` and
+    `blogs.integration.test.ts` (56 together; 6 new bin tests for pages, 5 for posts: the list and its
+    order, restore of a published and a scheduled item to a draft with its revisions, SEO row, tags and
+    related posts kept, the redirect removed, the cache refresh and the audit entry, `409` for a live item,
+    `404` for an unknown one, `409 SLUG_TAKEN` with nothing changed, `403` for `seo.manage`);
+    `packages/database` `content-schema.integration.test.ts` (16, with the binned page, the hard-deleted
+    page and the binned post); `route-catalogue.test.ts` and `route-contracts.test.ts` (17); the
+    typechecks of `@zappyo/validation`, `@zappyo/database` and `@zappyo/api`; eslint and prettier on the
+    changed files.
 
 ## Testing summary
 
@@ -738,3 +767,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-14 docs pass built, not ticked: every backend doc compared with the code and fixed (status lines, the feature status table in `kyp/backend/README.md`, the decisions index, wrong paths, codes, limits, key rights and token kinds; list on the step). The second person's review is Blocked. |
 | 2026-12-17 | CI run 50091120270: the statement-timeout test "cancels a real route’s query waiting on a locked table" got `200` once, because the request could reach the table before the other connection had locked it. The test now sends the request only once the lock is held (3 runs passed). |
 | 2026-12-18 | Added P8-BE-15: bin endpoints for pages and posts, for the admin bin of P8-AD-11. |
+| 2026-12-18 | P8-BE-15 ticked: pages and posts list their bin with `?deleted=only` and come back as drafts with `POST …/restore` (`409` for a taken slug or an item not in the bin). The plan text is corrected to the games design that was built. New migration `20261218100000_keep_binned_page_and_post_rows` and [BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md): a binned page or post keeps its SEO row and revisions. |

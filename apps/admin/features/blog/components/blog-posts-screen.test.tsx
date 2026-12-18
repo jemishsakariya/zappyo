@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type {
   AdminBlogAuthor,
   AdminBlogCategory,
+  AdminBlogPost,
   AdminBlogPostSummary,
   AdminBlogTag,
   ListBlogPostsQuery,
@@ -19,6 +20,7 @@ import {
   blogPostsPage,
   sampleBlogAuthor,
   sampleBlogCategory,
+  sampleBlogPost,
   sampleBlogPostSummary,
   taxonomyPage,
 } from '@/test/blog-samples';
@@ -31,6 +33,7 @@ vi.mock('next/navigation', () => import('@/test/memory-router'));
 const posts = vi.hoisted(() => ({
   listBlogPosts: vi.fn<(params: ListBlogPostsQuery) => Promise<ListResult<AdminBlogPostSummary>>>(),
   deleteBlogPost: vi.fn<(id: string) => Promise<void>>(),
+  restoreBlogPost: vi.fn<(id: string) => Promise<AdminBlogPost>>(),
   postPath: (id: string) => `/blog/posts/${id}`,
 }));
 vi.mock('../api/blog-posts.api', () => posts);
@@ -68,6 +71,7 @@ beforeEach(() => {
   toast.clear();
   posts.listBlogPosts.mockReset();
   posts.deleteBlogPost.mockReset();
+  posts.restoreBlogPost.mockReset();
   stored = [
     sampleBlogPostSummary(),
     sampleBlogPostSummary({
@@ -183,7 +187,7 @@ describe('the blog posts table', () => {
     expect(screen.queryByRole('link', { name: 'Ten winter games' })).toBeNull();
     expect(memoryRouter.current()).toBe('/blog/posts?status=DRAFT');
     expect(posts.listBlogPosts).toHaveBeenLastCalledWith(
-      { page: 1, pageSize: 24, status: 'DRAFT', sort: '-updatedAt' },
+      { page: 1, pageSize: 24, status: 'DRAFT', sort: '-updatedAt', deleted: 'exclude' },
       expect.anything(),
     );
   });
@@ -209,6 +213,7 @@ describe('the blog posts table', () => {
           blogCategoryId: GUIDES_CATEGORY_ID,
           authorId: OMAR_AUTHOR_ID,
           sort: '-updatedAt',
+          deleted: 'exclude',
         },
         expect.anything(),
       );
@@ -219,26 +224,56 @@ describe('the blog posts table', () => {
     );
   });
 
-  it('deletes a post after asking', async () => {
+  it('links to the bin', async () => {
+    renderScreen();
+    await rowOf('Old news');
+    expect(screen.getByRole('link', { name: 'Bin' }).getAttribute('href')).toBe(
+      '/blog/posts/trash',
+    );
+  });
+
+  it('moves a post to the bin after asking, and Undo brings it back as a draft', async () => {
+    const oldNews = stored.find((post) => post.id === OLD_ID);
     posts.deleteBlogPost.mockImplementation((id) => {
       stored = stored.filter((post) => post.id !== id);
       return Promise.resolve();
+    });
+    posts.restoreBlogPost.mockImplementation(() => {
+      stored =
+        oldNews === undefined ? stored : [...stored, { ...oldNews, status: 'DRAFT' as const }];
+      return Promise.resolve(sampleBlogPost({ id: OLD_ID, title: 'Old news', status: 'DRAFT' }));
     });
     const user = renderScreen();
     await rowOf('Old news');
     await user.click(screen.getByRole('button', { name: 'Actions for Old news' }));
     await user.click(
-      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Delete…' }),
+      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to bin' }),
     );
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Delete "Old news"?')).toBeDefined();
-    await user.click(within(dialog).getByRole('button', { name: 'Delete post' }));
+    const dialog = await screen.findByRole('alertdialog', { name: "Move 'Old news' to the bin?" });
+    expect(
+      within(dialog).getByText(
+        'It leaves the website at once. Other posts stop listing it as related. You can restore it from the bin as a draft.',
+      ),
+    ).toBeDefined();
+    expect(posts.deleteBlogPost).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Move post to bin' }));
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Old news' })).toBeNull();
     });
     expect(posts.deleteBlogPost).toHaveBeenCalledWith(OLD_ID);
-    expect(currentToasts().map((item) => item.message)).toContain(
-      'Old news deleted. The website updates within a few seconds.',
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    expect(moved?.message).toBe(
+      "'Old news' moved to the bin. The website updates within a few seconds.",
     );
+    const undo = moved?.kind === 'success' ? moved.action : undefined;
+    expect(undo?.label).toBe('Undo');
+    undo?.onAction();
+    await waitFor(() => {
+      expect(currentToasts().map((item) => item.message)).toContain(
+        "'Old news' restored as a draft",
+      );
+    });
+    expect(posts.restoreBlogPost).toHaveBeenCalledWith(OLD_ID);
+    expect(within(await rowOf('Old news')).getByText('Draft')).toBeDefined();
   });
 });

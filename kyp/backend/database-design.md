@@ -5,10 +5,10 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
 
 > **Status (checked against `schema.prisma` and the migrations at the final docs pass, P8-BE-14,
 > 2026-12-17):** built. Every table in this file exists: the 69 Prisma models (sections 3 to 11)
-> and `analytics.analytics_events`, which lives outside Prisma (section 10). They come from the 19
+> and `analytics.analytics_events`, which lives outside Prisma (section 10). They come from the 20
 > migrations in `packages/database/prisma/migrations/`, from `20261205000000_baseline` to
-> `20261217140000_add_performance_indexes` (the three indexes of P8-BE-06,
-> [BE-0042](./decisions/BE-0042-query-tuning-on-the-large-catalogue.md)). One table holds no rows yet on
+> `20261218100000_keep_binned_page_and_post_rows` (the soft-delete triggers of pages and posts, P8-BE-15,
+> [BE-0043](./decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)). One table holds no rows yet on
 > purpose: `ad_reporting_snapshots` is filled only by `fetch-ad-reports`, which is **blocked** (P5-BE-11).
 > When a migration adds or changes a table, update this file in the same commit.
 
@@ -43,9 +43,11 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
   `admin_users`, `player_users`.
 - Repositories filter `deleted_at IS NULL` by default.
 - Unique indexes are partial: `WHERE deleted_at IS NULL`.
-- Only games have a bin with restore. `purge-soft-deleted` deletes a game forever 30 days after it was binned
-  (`GAME_BIN_RETENTION_DAYS`, section 14). The other soft-deleted rows stay as the record of what was deleted
-  ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)).
+- Games, CMS pages and blog posts have a bin with restore (P2-BE-09, P8-BE-15). `purge-soft-deleted` deletes a
+  game forever 30 days after it was binned (`GAME_BIN_RETENTION_DAYS`, section 14). Pages and posts stay in
+  the bin until restored, and the other soft-deleted rows stay as the record of what was deleted
+  ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md),
+  [BE-0043](./decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)).
 
 ### State changes and counters
 
@@ -306,10 +308,13 @@ content can be edited again without loss.
 **Rows without a foreign key** (`seo_metadata`, `seo_report_items`, `navigation_items` of an item type,
 `content_revisions`) point at items of several tables, so they cannot have one. **Decided in P4-BE-01:
 database triggers delete them with their item**, like the search keywords of section 12, so no service has
-to remember: a game deleted forever (not one moved to the trash, which can be restored); a category, tag,
-collection, page or post soft-deleted (deleted or merged away; none of these can be restored) or deleted.
+to remember: a game deleted forever (not one moved to the trash, which can be restored); a category, tag or
+collection soft-deleted (deleted or merged away; none of these can be restored); a page or post deleted.
 `delete_rows_pointing_at(seo_type, link_type, revision_type, ids)` does the work; the trigger function
-`item_removed_delete_rows_pointing_at` passes the item's types. FAQ groups of a game or category have real
+`item_removed_delete_rows_pointing_at` passes the item's types. A page or post moved to the bin can be
+restored (P8-BE-15), so it keeps its SEO row and revisions: its soft delete only deletes its SEO report rows
+and the menu items that link to a page (`item_binned_delete_links_to_it`, migration
+`20261218100000_keep_binned_page_and_post_rows`, [BE-0043](./decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)). FAQ groups of a game or category have real
 foreign keys: a game deleted forever takes them by cascade; a soft-deleted category's groups are moved or
 deleted by the service (P4-BE-10).
 
@@ -425,7 +430,8 @@ Most periods are settings, with these defaults; the few kept in code are named (
 | Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
 | Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
 | Games in the bin | `GAME_BIN_RETENTION_DAYS` (30 days, in code) after `deleted_at` | Deleted forever by `purge-soft-deleted` (daily 03:45 UTC) through `POST /internal/purge-binned-games`, with the rules of the admin's delete forever (P2-BE-29): the row goes with its builds, links and uploads by `ON DELETE CASCADE`, and `delete-game-files` removes the files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). A game with a build or upload still running waits for the next run. An admin can delete a game in the bin forever sooner (P7-BE-12) |
-| Other soft-deleted rows (categories, tags, collections, pages, blog posts, media, developers, admin users) | Kept | Not purged: they have no bin to restore from, other rows and redirects point at them, and they are the record of what was deleted. Admin users are never hard-deleted (`audit_logs` keeps their entries); players are deleted at once ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)) |
+| Pages and blog posts in the bin | Kept | Not purged: they stay in the bin until an admin restores them (P8-BE-15); their rows are small and hold no files ([BE-0043](./decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)) |
+| Other soft-deleted rows (categories, tags, collections, media, developers, admin users) | Kept | Not purged: they have no bin to restore from, other rows and redirects point at them, and they are the record of what was deleted. Admin users are never hard-deleted (`audit_logs` keeps their entries); players are deleted at once ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)) |
 | Storage usage snapshots | 366 days | Deleted by `measure-storage-usage` when it saves the day's snapshot (P7-BE-08) |
 | Rejected submissions and their files | `submissions.rejectedRetentionDays` (90 days) after the `REJECTED` history row | Delete the files (quarantine uploads, `submissions/{id}/` in quarantine and games) and the upload session rows; keep the submission, file rows, reviews and history as the minimal record (`purge-submission-files`, daily, P6-BE-16). Converted submissions are never touched: the converted game's first build keeps `game_builds.upload_session_id` pointing at the submission's upload session (no `ON DELETE` action), so any future deletion of a converted submission must clear that link first |
 | Submissions not verified and finished in time | `submissions.unverifiedExpiryHours` (72 hours); after a change request, `submissions.changesRequestedExpiryDays` (30 days) | Mark `EXPIRED` with a history row and delete the files at once (`expire-submissions`, hourly); `purge-submission-files` deletes anything an expired submission still has (decision 0028 section 1, P6-BE-04) |

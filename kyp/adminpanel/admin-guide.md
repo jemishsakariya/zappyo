@@ -148,6 +148,9 @@ lists, links, images and tables.
 - **Preview** opens the page as it will look, in a new tab.
 - **Publish** shows it on the website. On a published page, **Save** updates it at once.
 - **Revisions** lists every saved version. You can compare one with the current page, or **Restore** it.
+- **Move to bin** takes the page off the website. Press **Undo** in the message to bring it back, or
+  open **Bin** on the Pages list later and choose **Restore**. A restored page comes back as a draft, so
+  publish it again. Blog posts have the same bin.
 
 ## 10. Who to ask for access
 

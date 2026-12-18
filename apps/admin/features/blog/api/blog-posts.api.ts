@@ -29,7 +29,10 @@ export function postPath(postId: string): string {
   return `/blog/posts/${encodeURIComponent(postId)}`;
 }
 
-/** `GET /blog/posts`: a page of posts, searched by title or slug, filtered by status, category, author. */
+/**
+ * `GET /blog/posts`: a page of posts, searched by title or slug, filtered by status, category, author; with
+ * `deleted: 'only'` the posts in the bin instead (P8-BE-15).
+ */
 export function listBlogPosts(
   params: ListBlogPostsQuery,
   signal?: AbortSignal,
@@ -122,7 +125,15 @@ export function restoreBlogPostRevision(
   );
 }
 
-/** `DELETE /blog/posts/:id`: the post leaves every related list; its slug is free again. */
+/**
+ * `DELETE /blog/posts/:id`: the post moves to the bin with its revisions, SEO fields, tags and related list;
+ * it leaves every other post's related list, and its slug is free again.
+ */
 export function deleteBlogPost(postId: string): Promise<void> {
   return apiClient.sendWithoutData('DELETE', postPath(postId));
+}
+
+/** `POST /blog/posts/:id/restore`: the post leaves the bin as a draft. A slug now taken is `409 SLUG_TAKEN`. */
+export function restoreBlogPost(postId: string): Promise<AdminBlogPost> {
+  return apiClient.send('POST', `${postPath(postId)}/restore`, AdminBlogPostSchema);
 }

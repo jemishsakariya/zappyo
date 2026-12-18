@@ -39,8 +39,8 @@ apps/admin/
 │       ├── submissions/
 │       ├── homepage/
 │       ├── navigation/
-│       ├── pages/
-│       ├── blog/
+│       ├── pages/                  /pages, /pages/new, /pages/trash (the bin, P8-AD-11), /pages/[pageId], revisions
+│       ├── blog/                   /blog/posts (with /blog/posts/trash, the bin, P8-AD-11), categories, tags, authors
 │       ├── faqs/
 │       ├── seo/
 │       ├── ads/                    overview, providers (and [providerId]), placements, units, campaigns,
@@ -97,13 +97,15 @@ apps/admin/
 │   │                               lib/menu-form.ts
 │   ├── pages/                      CMS pages (P4-AD-08 to 10): pages.api.ts and pages.queries.ts, the
 │   │                               table, the editor (PageForm, PageStatusCard, lib/page-form.ts), the
-│   │                               revisions screen
+│   │                               revisions screen; the bin (P8-AD-11: pages-bin-screen.tsx,
+│   │                               hooks/use-move-page-to-bin.ts)
 │   ├── blog/                       The blog (P4-AD-11 on): blog-posts and blog-taxonomy api and queries
 │   │                               (posts; categories, tags and authors), the posts table, the post editor
 │   │                               (PostForm, RelatedPostsField, PostStatusCard, PostFactsCard,
 │   │                               lib/post-form.ts) and its revisions screen; the categories, tags and
 │   │                               authors screens on one frame (taxonomy-screen.tsx, lib/taxonomy.ts,
-│   │                               P4-AD-13)
+│   │                               P4-AD-13); the posts bin (P8-AD-11: blog-posts-bin-screen.tsx,
+│   │                               hooks/use-move-post-to-bin.ts)
 │   ├── faqs/                       FAQ groups (P4-AD-14): faqs api and queries, the /faqs screen, the
 │   │                               group card (FaqGroupCard) and dialog, the shared group dialogs
 │   │                               (use-faq-group-dialogs.tsx), the FAQs card of the game and category
@@ -215,7 +217,9 @@ apps/admin/
 │                                   with its own security policy loads itself in full, AD-0011;
 │                                   useOpenItem: the item a drawer shows, from ?open= in the URL, P6-AD-06;
 │                                   useUrlDateRange: the report dates in ?from&to, P7-AD-01;
-│                                   useFocusKeptIn: focus stays in a group whose buttons change, P8-AD-03)
+│                                   useFocusKeptIn: focus stays in a group whose buttons change, P8-AD-03;
+│                                   useMoveToBinWithUndo: a page or post to the bin, Undo in the toast,
+│                                   P8-AD-11)
 │
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
@@ -246,6 +250,8 @@ apps/admin/
 │   ├── url-table-state.ts          A list page's URL query: parse (each key on its own) and write back
 │   ├── transfer-rate.ts            An upload's speed and time left from its recent progress
 │   ├── game-type-labels.ts         The engine names, shared by the games and game-builds features
+│   ├── content-bin.ts              The words of the pages and posts bin: the confirms, toasts and
+│   │                               the failed-restore message (P8-AD-11)
 │   ├── public-site.ts              What admins are told about the website ("The website updates within a
 │   │                               few seconds.", P3-AD-02; savedMessageFor, P3-AD-08)
 │   └── format.ts                   Admin-only formatting (file sizes; the waiting time of a submission

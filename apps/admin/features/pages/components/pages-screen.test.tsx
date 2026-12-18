@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import type { AdminPageSummary, ListPagesQuery } from '@zappyo/validation';
+import type { AdminPage, AdminPageSummary, ListPagesQuery } from '@zappyo/validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { currentToasts, toast } from '@/components/feedback/toast-store';
@@ -7,7 +7,7 @@ import type { ListResult } from '@/services/api-client';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
 import { memoryRouter } from '@/test/memory-router';
-import { pagesPage, samplePageSummary } from '@/test/page-samples';
+import { pagesPage, samplePage, samplePageSummary } from '@/test/page-samples';
 
 import { menusText } from './pages.columns';
 import { PagesScreen } from './pages-screen';
@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => import('@/test/memory-router'));
 const api = vi.hoisted(() => ({
   listPages: vi.fn<(params: ListPagesQuery) => Promise<ListResult<AdminPageSummary>>>(),
   deletePage: vi.fn<(id: string) => Promise<void>>(),
+  restorePage: vi.fn<(id: string) => Promise<AdminPage>>(),
   pagePath: (id: string) => `/pages/${id}`,
 }));
 vi.mock('../api/pages.api', () => api);
@@ -41,6 +42,7 @@ beforeEach(() => {
   toast.clear();
   api.listPages.mockReset();
   api.deletePage.mockReset();
+  api.restorePage.mockReset();
   stored = [
     samplePageSummary(),
     samplePageSummary({
@@ -122,7 +124,7 @@ describe('the pages table', () => {
     expect(screen.queryByRole('link', { name: 'About us' })).toBeNull();
     expect(memoryRouter.current()).toBe('/pages?status=DRAFT');
     expect(api.listPages).toHaveBeenLastCalledWith(
-      { page: 1, pageSize: 24, status: 'DRAFT', sort: '-updatedAt' },
+      { page: 1, pageSize: 24, status: 'DRAFT', sort: '-updatedAt', deleted: 'exclude' },
       expect.anything(),
     );
   });
@@ -133,27 +135,94 @@ describe('the pages table', () => {
     expect(await screen.findByText('No pages match these filters')).toBeDefined();
   });
 
-  it('deletes a page after asking', async () => {
+  it('links to the bin', async () => {
+    renderScreen();
+    await rowOf('About us');
+    expect(screen.getByRole('link', { name: 'Bin' }).getAttribute('href')).toBe('/pages/trash');
+  });
+
+  it('moves a page to the bin after asking, and Undo brings it back as a draft', async () => {
+    const oldTerms = stored.find((page) => page.id === 'old-terms');
     api.deletePage.mockImplementation((id) => {
       stored = stored.filter((page) => page.id !== id);
       return Promise.resolve();
+    });
+    api.restorePage.mockImplementation(() => {
+      stored =
+        oldTerms === undefined ? stored : [...stored, { ...oldTerms, status: 'DRAFT' as const }];
+      return Promise.resolve(samplePage({ id: 'old-terms', title: 'Old terms', status: 'DRAFT' }));
     });
     const user = renderScreen();
     await rowOf('Old terms');
     await user.click(screen.getByRole('button', { name: 'Actions for Old terms' }));
     await user.click(
-      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Delete…' }),
+      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to bin' }),
     );
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Delete "Old terms"?')).toBeDefined();
-    await user.click(within(dialog).getByRole('button', { name: 'Delete page' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: "Move 'Old terms' to the bin?",
+    });
+    expect(
+      within(dialog).getByText(
+        'It leaves the website at once. The menus stop linking to it. You can restore it from the bin as a draft.',
+      ),
+    ).toBeDefined();
+    expect(api.deletePage).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Move page to bin' }));
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Old terms' })).toBeNull();
     });
     expect(api.deletePage).toHaveBeenCalledWith('old-terms');
-    expect(currentToasts().map((item) => item.message)).toContain(
-      'Old terms deleted. The website updates within a few seconds.',
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    expect(moved?.message).toBe(
+      "'Old terms' moved to the bin. The website updates within a few seconds.",
     );
+    const undo = moved?.kind === 'success' ? moved.action : undefined;
+    expect(undo?.label).toBe('Undo');
+    expect(api.restorePage).not.toHaveBeenCalled();
+    undo?.onAction();
+    await waitFor(() => {
+      expect(currentToasts().map((item) => item.message)).toContain(
+        "'Old terms' restored as a draft",
+      );
+    });
+    expect(api.restorePage).toHaveBeenCalledWith('old-terms');
+    expect(within(await rowOf('Old terms')).getByText('Draft')).toBeDefined();
+  });
+
+  it('says why Undo failed when the slug was taken meanwhile', async () => {
+    api.deletePage.mockResolvedValue(undefined);
+    api.restorePage.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'SLUG_TAKEN',
+        message:
+          'Another page now uses this slug. Change that page’s slug first, then restore this one.',
+        requestId: 'req-8',
+      }),
+    );
+    const user = renderScreen();
+    await rowOf('Old terms');
+    await user.click(screen.getByRole('button', { name: 'Actions for Old terms' }));
+    await user.click(
+      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to bin' }),
+    );
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Move page to bin',
+      }),
+    );
+    await waitFor(() => {
+      expect(currentToasts().filter((item) => item.kind === 'success')).toHaveLength(1);
+    });
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    if (moved?.kind === 'success') {
+      moved.action?.onAction();
+    }
+    await waitFor(() => {
+      expect(currentToasts().find((item) => item.kind === 'error')?.message).toBe(
+        'Another page now uses this slug. Change that page’s slug first, then restore this one.',
+      );
+    });
   });
 });
 
