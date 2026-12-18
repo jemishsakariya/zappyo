@@ -450,6 +450,53 @@ team choices for the phase are in
     leaves out by design. CI run 50118966484 on the same commit was green in every job. A run behind
     Cloudflare is not part of this step: the hosting choice is still the owner's (P8-PL-01).
 
+### Follow-ups (2026-12-18)
+
+Gaps the earlier steps recorded as "not built" in [../README.md](../README.md), done while the server-bound
+steps wait for the owner.
+
+- [ ] **P8-AD-11 — A bin with Undo for pages and posts**
+  - **Do:** Give pages and posts what games have (P2-AD-22): Delete moves the item to a bin, the toast offers
+    **Undo**, and a **Bin** screen for each (`/pages/trash`, `/blog/posts/trash`) lists the deleted
+    items with **Restore**. A restored item comes back as a draft (it is off the website while in the bin);
+    a restore whose slug is taken again says so and restores nothing. The bin screens need the permission
+    that deletes the item.
+  - **Where:** `apps/admin/app/(panel)/pages`, `apps/admin/app/(panel)/blog/posts`,
+    `apps/admin/services`, `apps/admin/components`; the API side is P8-BE-15.
+  - **Depends on:** P8-BE-15
+  - **Done when:** a deleted page and a deleted post can be brought back from the toast and from the bin,
+    and [../conventions.md](../conventions.md) section 4 says pages and posts have a bin.
+  - **Tests:** unit — the bin screens' four states, Restore and its slug-taken message, the Undo toast;
+    end-to-end — delete a page, Undo; delete a post, restore it from the bin; a role without the delete
+    permission gets `/no-access` on both bins (role matrix).
+
+- [ ] **P8-AD-12 — A permission refused mid-action reloads the session**
+  - **Do:** When the API answers `403 FORBIDDEN` to an action on a screen the admin could open (their
+    permissions changed since the page loaded), show the toast "You are no longer allowed to do this." and
+    load the session again, so the sidebar and the buttons follow the new permissions at once
+    ([../roles-and-permissions.md](../roles-and-permissions.md) section 6). `403 CSRF_FAILED` keeps its own
+    handling (one token refresh, then the error).
+  - **Where:** `apps/admin/services/api-client.ts`, `apps/admin/lib` (session provider)
+  - **Depends on:** —
+  - **Done when:** a role change made while an admin works takes effect on their next refused action
+    without a manual reload.
+  - **Tests:** unit — the client reports a `FORBIDDEN` answer once, not a `CSRF_FAILED` one; the session is
+    read again; end-to-end — a Super Admin removes a permission from a signed-in admin's role, the admin's
+    next save shows the toast and the button disappears.
+
+- [ ] **P8-AD-13 — Phone note and the upload limits link**
+  - **Do:** Under 768 px, the game upload and the game preview show a short note "A desktop is recommended
+    for this." ([../ui-ux.md](../ui-ux.md) section 14). A refused upload that is over a limit links to
+    **Settings → Game uploads** (`/system/settings/uploads`) for an admin who may change those settings
+    ([../game-management-flow.md](../game-management-flow.md), the upload messages).
+  - **Where:** `apps/admin/components/upload`, the game editor's Builds and Preview tabs (`apps/admin/features`
+    or wherever they live)
+  - **Depends on:** —
+  - **Done when:** both show as described, and the link is absent for an admin without the settings
+    permission.
+  - **Tests:** unit — the note shows only under 768 px; the limit message has the link with the permission
+    and not without; end-to-end — the phone project sees the note on the upload screen.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -505,3 +552,4 @@ team choices for the phase are in
 | 2026-12-17 | P8-AD-10: the second nightly run on the release images (50110265363) left one failure per engine (Chromium 370 passed, Firefox 316, WebKit 369 with one flaky): the signed-out role-matrix test opened the gallery, which the production proxy refuses. It now leaves development-only routes out there; passed locally (Desktop Chromium). Still not ticked until a nightly run is green. |
 | 2026-12-17 | P8-AD-08 follow-up: CI run 50112650798 on the merged sweep passed every job but one site-wide test, which still clicked the feature-flag dialog's old "Turn off" button (now "Turn Ratings off"); fixed in `site-settings-reach-the-website.spec.ts` and passed locally (4). |
 | 2026-12-17 | P8-AD-10 ticked: the admin suite passed on the release images on every engine in nightly run 50118982428 (Chromium 371, Firefox 317, WebKit 370 with one flaky), and CI run 50118966484 was green on the same commit. |
+| 2026-12-18 | Added P8-AD-11 (a bin with Undo for pages and posts), P8-AD-12 (a refused permission reloads the session) and P8-AD-13 (the phone note and the upload limits link): the gaps [../README.md](../README.md) listed as not built. |

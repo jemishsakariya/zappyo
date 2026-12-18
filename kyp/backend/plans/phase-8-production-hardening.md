@@ -655,6 +655,21 @@ questions and team choices for the phase are in
   - **Not done:** the "Done when" asks that a new developer could rebuild their understanding from kyp
     alone, which only a second person reading it can confirm (Blocked items). The step stays open.
 
+### Follow-ups (2026-12-18)
+
+- [ ] **P8-BE-15 — Bin endpoints for pages and posts**
+  - **Do:** Pages and posts are already soft-deleted (`deletedAt`). Add what the admin bin needs (P8-AD-11),
+    as games have it: `GET /v1/admin/pages/trash` and `GET /v1/admin/blog/posts/trash` (paged, newest
+    deleted first) and `POST /v1/admin/pages/:pageId/restore`, `POST /v1/admin/blog/posts/:postId/restore`.
+    A restored item comes back as a draft with no schedule; a slug now used by a live item is refused with
+    `409` and a plain message; each restore is audit logged and refreshes the caches the delete refreshed.
+    The bin routes need the delete permission of the item. Contracts in `@zappyo/validation`.
+  - **Where:** `apps/api/src/modules/pages`, `apps/api/src/modules/blogs`, `packages/validation`
+  - **Depends on:** —
+  - **Done when:** both routes work for an admin with the delete permission and are refused without it.
+  - **Tests:** integration — list, restore, restore of a live item (`404`), slug taken (`409`), the audit
+    entry, the permission (`403`); the route catalogue and contract tests list the new routes.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -722,3 +737,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |
 | 2026-12-17 | P8-BE-14 docs pass built, not ticked: every backend doc compared with the code and fixed (status lines, the feature status table in `kyp/backend/README.md`, the decisions index, wrong paths, codes, limits, key rights and token kinds; list on the step). The second person's review is Blocked. |
 | 2026-12-17 | CI run 50091120270: the statement-timeout test "cancels a real route’s query waiting on a locked table" got `200` once, because the request could reach the table before the other connection had locked it. The test now sends the request only once the lock is held (3 runs passed). |
+| 2026-12-18 | Added P8-BE-15: bin endpoints for pages and posts, for the admin bin of P8-AD-11. |

@@ -730,6 +730,28 @@ Write each one into its step, or in a decision record where it is a real choice.
     test mode or off until Google approves the site (Phase 5 Blocked items); the demo seed refuses
     `NODE_ENV=production` (decision 0024), so it can never fill production with test ads.
 
+- [ ] **P8-PL-14 — Maintenance follow-ups**
+  - **Do:** Close the small gaps the docs passes recorded, none of which needs the server:
+    - **Dependency updates:** a Dependabot configuration (`.github/dependabot.yml`) opens weekly, grouped
+      update pull requests for the pnpm workspace, the GitHub Actions and the Docker base images. They go
+      through CI like any change and are never merged automatically (a decision record:
+      Dependabot is not in [../tech-stack.md](../tech-stack.md)).
+    - **Base images by digest:** the Dockerfiles and `docker-compose.prod.yml` name each outside image by tag
+      and digest (`node:24-alpine@sha256:…`), so a rebuild cannot pick up a different image unseen;
+      Dependabot proposes the new digest.
+    - **Seed menus:** the default footer gets **Contact us** and **Submit a game** (both built in Phase 6).
+    - **Dead code:** the unused `GridSkeleton` of the website goes.
+    - **Docs:** the production HSTS check is the outside header test (already run by `pnpm prod:check`), not
+      "no automated test"; [../conventions.md](../conventions.md)'s example uses the real error codes.
+  - **Where:** `.github/`, `infrastructure/docker`, `docker-compose.prod.yml`,
+    `packages/database/src/seed/navigation.ts`, `apps/web/components/page-skeleton.tsx`, `kyp/`.
+  - **Depends on:** —
+  - **Done when:** each item is in place and its doc says so.
+  - **Tests:** a unit test that every `FROM` and outside `image:` names a digest
+    (`scripts`); the seed integration test lists the two new footer links; the website unit suite
+    without `GridSkeleton`; `pnpm kyp:check-links`; the Dependabot file checked by CI's YAML lint (or a
+    unit test that parses it).
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -809,3 +831,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-AD-10 and P8-PL-11: the admin suite's first nightly run on the release images found a production bug: the upload host let only `PUT` and `OPTIONS` through, so a reviewer's signed download of a submission file was refused with `405`. It now passes a `GET` or `HEAD` that carries a signature (Garage checks it), with `sandbox` and `no-store` added. The admin's gallery stays shut on the release stack, since the proxy refuses `/internal/*`, and its tests skip themselves there ([decision 0036](../decisions/0036-release-stack-gallery-and-signed-downloads.md), replacing 0035 point 1). |
 | 2026-12-17 | P8-PL-11: the nightly run 50110265363 (commit `1157940`) passed the scenarios on the release images on every project, and every nightly job against servers started from source. The admin panel's release-image jobs each had one failure left: the signed-out role-matrix test visited the development-only gallery, which the proxy answers with its own 404 there; it now leaves the gallery out where the gallery cannot be reached (decision 0036). |
 | 2026-12-17 | P8-PL-11: both release-image suites are now green in CI: the scenarios (nightly run 50110265363) and the admin suite (nightly run 50118982428, P8-AD-10 ticked). The step stays open for the smoke set on staging (Blocked). |
+| 2026-12-18 | Added P8-PL-14 (maintenance follow-ups: Dependabot, base images by digest, the seed footer links, `GridSkeleton` removed, two doc fixes), and the follow-up steps P8-BE-15, P8-AD-11, P8-AD-12 and P8-AD-13 in the area plans. |
