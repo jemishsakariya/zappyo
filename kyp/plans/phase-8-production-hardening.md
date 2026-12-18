@@ -772,6 +772,16 @@ Write each one into its step, or in a decision record where it is a real choice.
     removal; `docker buildx build --check` on the six Dockerfiles (no warnings), the API image's base stage
     built from the pinned Node image, and the three pinned base images pulled by digest;
     `pnpm kyp:check-links`. The full image builds and the production-stack check run in CI.
+  - **Follow-up (2026-12-18):** CI's first run with the pinned images failed two jobs. The Trivy scan found
+    busybox CVE-2026-124747 (HIGH, fixed in Alpine `1.38.0-r12`) in the newest `node:24-alpine`, which no
+    rebuilt Node image fixes yet: each runtime stage now runs `apk upgrade --no-cache` first (decision 0037,
+    note). The website's six phone gallery pictures grew 44 px, since the footer's Company column has one
+    more link (Contact us; Submit a game is hidden there because submissions are closed in the test data):
+    they were replaced by the pictures CI drew.
+    **Tests (passed, 2026-12-18):** a sixth test in `pinned-images.test.ts` (every runtime stage upgrades its
+    Alpine packages; it fails on the previous Dockerfiles); `docker buildx build --check` on the six
+    Dockerfiles. This container cannot reach Alpine's mirror, so the image builds and the Trivy scan are
+    checked by CI.
 
 ## Testing summary
 
@@ -854,3 +864,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-11: both release-image suites are now green in CI: the scenarios (nightly run 50110265363) and the admin suite (nightly run 50118982428, P8-AD-10 ticked). The step stays open for the smoke set on staging (Blocked). |
 | 2026-12-18 | Added P8-PL-14 (maintenance follow-ups: Dependabot, base images by digest, the seed footer links, `GridSkeleton` removed, two doc fixes), and the follow-up steps P8-BE-15, P8-AD-11, P8-AD-12 and P8-AD-13 in the area plans. |
 | 2026-12-18 | P8-PL-14 ticked: Dependabot ([decision 0037](../decisions/0037-dependency-update-pull-requests.md)), outside images pinned by digest with one list for the CI pulls, the seed footer's Contact us and Submit a game, `GridSkeleton` removed, the HSTS row and the conventions example corrected. |
+| 2026-12-18 | P8-PL-14 follow-up: the release images' runtime stages run `apk upgrade --no-cache` (Trivy found a busybox advisory that no Node image fixes yet; decision 0037, note), and the phone gallery pictures were redrawn for the longer footer. |

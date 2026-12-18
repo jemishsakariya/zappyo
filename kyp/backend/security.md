@@ -370,7 +370,9 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 - [x] Docker images are scanned in CI ("Image scan (Trivy)", P8-BE-05). The base images and the
       production service images are named by tag and digest (`node:24-alpine@sha256:…`), so a rebuild cannot
       change them unseen; Dependabot proposes the next digest (decision 0037). A unit test
-      (`scripts/src/docker/pinned-images.test.ts`) refuses a tag without a digest.
+      (`scripts/src/docker/pinned-images.test.ts`) refuses a tag without a digest. Each runtime stage runs
+      `apk upgrade --no-cache`, so Alpine's published fixes do not wait for a new base image; the same test
+      requires it (decision 0037, note).
 - [x] The API and worker containers run as the `node` user with a read-only file system (`read_only: true`,
       `cap_drop: ALL`, a `/tmp` tmpfs) in `docker-compose.prod.yml`, except the worker's temp folder (its
       own volume, `WORKER_TEMP_DIR`).

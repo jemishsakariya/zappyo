@@ -141,6 +141,11 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyigno
 On 2026-12-17 the only findings were in the npm that ships with the Node image (its `tar`); the runtime
 images no longer carry npm, and `.trivyignore` lists nothing.
 
+On 2026-12-18 the scan found busybox CVE-2026-124747 (HIGH) in the newest pinned `node:24-alpine`, already
+fixed in Alpine but not yet in a Node image. Each runtime stage now runs `apk upgrade --no-cache` first, so
+Alpine's published fixes do not wait for a new base image ([decision 0037](./decisions/0037-dependency-update-pull-requests.md),
+note). Building an image therefore needs Alpine's package mirror, `cdn.alpinelinux.org`.
+
 ## 4. The reverse proxy
 
 The proxy does five jobs:

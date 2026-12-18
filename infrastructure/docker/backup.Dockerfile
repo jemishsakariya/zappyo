@@ -33,8 +33,10 @@ RUN go mod download "github.com/rclone/rclone@${RCLONE_VERSION}" \
 
 FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS runtime
 # Only the client tools are used: the server's entrypoint and gosu (which only the entrypoint needs) go, so
-# nothing here can start a database or switch user.
-RUN rm -f /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \
+# nothing here can start a database or switch user. `apk upgrade` takes the fixes Alpine has published since
+# the pinned base image was built (decision 0037).
+RUN apk upgrade --no-cache \
+ && rm -f /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \
       /usr/local/bin/docker-enforce-initdb.sh /usr/local/bin/gosu \
  && mkdir -p /usr/local/lib/zappyo-backup /var/lib/zappyo-backup /var/cache/zappyo-backup \
  && chown postgres:postgres /var/lib/zappyo-backup /var/cache/zappyo-backup \

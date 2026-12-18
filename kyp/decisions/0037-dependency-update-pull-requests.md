@@ -40,6 +40,15 @@ Two gaps were recorded in [backend/security.md](../backend/security.md) section 
 5. The development `docker-compose.yml` keeps plain tags: it only runs on developer machines and in the
    tests, where the newest patch of a tag is wanted.
 
+**Note (2026-12-18).** The first CI run with the pinned images showed the limit of a digest alone: Trivy
+found a HIGH busybox advisory (CVE-2026-124747, fixed in Alpine's `1.38.0-r12`) in the newest
+`node:24-alpine`, and no rebuilt Node image existed yet for Dependabot to propose. So the runtime stage of
+each release image now starts with `apk upgrade --no-cache`, which installs the fixes Alpine has published
+for its release branch since the base image was built. The base image stays pinned; only Alpine's own
+security and bug-fix updates can differ between two builds of one commit, and Trivy scans each build. Image
+builds therefore need Alpine's package mirror (`cdn.alpinelinux.org`). A unit test
+(`scripts/src/docker/pinned-images.test.ts`) requires the upgrade in all six runtime stages.
+
 ## Options considered
 
 | Option | For | Against |
