@@ -4,7 +4,7 @@
 # It runs Next.js's standalone server. Configuration comes only from environment variables at run time;
 # nothing environment-specific is built in (no NEXT_PUBLIC_ variables are used).
 
-FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -26,7 +26,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
  && pnpm exec turbo run build --filter "@zappyo/web" \
  && mkdir -p apps/web/public
 
-FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS runtime
 # npm, npx, Corepack and Yarn come with the Node image but nothing here runs them: removing them keeps their
 # own dependencies, and those dependencies' advisories, out of the image (the Trivy scan, kyp/deployment.md
 # section 3). `apk upgrade` takes the fixes Alpine has published since the pinned base image was built, so a
