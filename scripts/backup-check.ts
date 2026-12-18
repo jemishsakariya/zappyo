@@ -46,6 +46,7 @@ import {
   seedSql,
 } from './src/backup-check/plan.js';
 import { buildImage } from './src/docker/build-image.js';
+import { pinnedImageOf } from './src/docker/pinned-images.js';
 import { readProdCheckEnv } from './src/lib/env.js';
 import {
   CHECK_DOMAIN,
@@ -61,7 +62,8 @@ import { makeCheckCertificates } from './src/prod-check/tls.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HOSTS = hostsOf(CHECK_DOMAIN);
-const GARAGE_IMAGE = 'dxflrs/garage:v2.6.0';
+/** The stand-in off-server store runs the stack's own Garage image. */
+const GARAGE_IMAGE = pinnedImageOf('dxflrs/garage');
 
 function say(line: string): void {
   process.stdout.write(`${line}\n`);

@@ -4,9 +4,7 @@
 # It runs Next.js's standalone server. Configuration comes only from environment variables at run time;
 # nothing environment-specific is built in (no NEXT_PUBLIC_ variables are used).
 
-ARG NODE_IMAGE=node:24-alpine
-
-FROM ${NODE_IMAGE} AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -28,7 +26,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
  && pnpm exec turbo run build --filter "@zappyo/admin" \
  && mkdir -p apps/admin/public
 
-FROM ${NODE_IMAGE} AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 # npm, npx, Corepack and Yarn come with the Node image but nothing here runs them: removing them keeps their
 # own dependencies, and those dependencies' advisories, out of the image (the Trivy scan, kyp/deployment.md
 # section 3).

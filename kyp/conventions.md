@@ -24,10 +24,10 @@ someone.** These rules apply to every app and package. Area docs add detail:
 // Good: reads like a sentence, each step has a name.
 export async function publishGame(gameId: string, adminId: string): Promise<Game> {
   const game = await gameRepository.findById(gameId);
-  if (!game) throw new NotFoundError('GAME_NOT_FOUND', 'Game not found');
+  if (!game) throw new NotFoundError('NOT_FOUND', 'This game does not exist.');
 
   const missing = findMissingPublishRequirements(game);
-  if (missing.length > 0) throw new ValidationError('GAME_NOT_READY', 'Game is not ready to publish', { missing });
+  if (missing.length > 0) throw new BusinessRuleError('GAME_NOT_READY', 'This game is not ready to publish.', { missing });
 
   return gameRepository.markPublished(gameId, adminId);
 }
@@ -67,7 +67,7 @@ export async function publishGame(gameId: string, adminId: string): Promise<Game
 | URL paths | kebab-case, plural nouns | `/v1/game-builds` |
 | Environment variables | SCREAMING_SNAKE_CASE with an area prefix | `DATABASE_URL`, `STORAGE_ENDPOINT` |
 | Permissions | `resource.action` | `games.publish` |
-| Error codes | SCREAMING_SNAKE_CASE | `GAME_NOT_FOUND` |
+| Error codes | SCREAMING_SNAKE_CASE | `GAME_NOT_READY` |
 | Queue and job names | kebab-case | `game-processing`, `process-build` |
 | Analytics event names | snake_case | `game_launch_attempt` |
 | Ad placement names | snake_case | `home_leaderboard` |
@@ -169,6 +169,10 @@ Full rules are in [testing.md](./testing.md). In short:
 - A new library must be actively maintained, typed, and worth its size. Record notable additions in
   [tech-stack.md](./tech-stack.md).
 - Pin exact versions. Update on purpose, with tests, not by accident.
+- Dependabot proposes updates each week as pull requests (`.github/dependabot.yml`); a person reviews and
+  merges each one, after CI passes ([decision 0037](./decisions/0037-dependency-update-pull-requests.md)).
+- Outside Docker images are named by tag and digest (`node:24-alpine@sha256:…`) in the Dockerfiles and the
+  production Compose files; only the development `docker-compose.yml` uses plain tags.
 
 ## 14. Accessibility and text
 

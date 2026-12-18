@@ -4,8 +4,8 @@
  * there is no menu at all, so an admin's changes, deletions included, are never undone by a later seed.
  *
  * Run it after `seedPolicyPages`: the footer's About and legal links point at those pages by id, and stay
- * hidden from the public until each page is published. A page that does not exist is left out. Contact us
- * and Submit a game wait for Phase 6, which builds them. The header and social menus start empty.
+ * hidden from the public until each page is published. A page that does not exist is left out. The header
+ * and social menus start empty.
  */
 import { publicPaths, type NavigationLinkType, type NavigationLocation } from '@zappyo/validation';
 
@@ -63,7 +63,12 @@ export const DEFAULT_NAVIGATION_MENUS: readonly DefaultMenu[] = [
     key: 'footer-company',
     location: 'FOOTER',
     title: 'Company',
-    items: [page('About us', 'about-us'), path('Blog', publicPaths.blog())],
+    items: [
+      page('About us', 'about-us'),
+      path('Blog', publicPaths.blog()),
+      path('Contact us', publicPaths.contactUs()),
+      path('Submit a game', publicPaths.submitGame()),
+    ],
   },
   {
     key: 'footer-legal',

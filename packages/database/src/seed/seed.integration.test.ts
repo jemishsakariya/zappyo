@@ -323,6 +323,18 @@ describe('seedNavigationMenus', () => {
       ['Popular', '/popular-games', 'popular'],
       ['Favorites', '/favorites', 'favorites'],
     ]);
+    const company = menus.find((menu) => menu.key === 'footer-company');
+    expect(company?.items.map((item) => [item.label, item.linkType])).toEqual([
+      ['About us', 'PAGE'],
+      ['Blog', 'INTERNAL_PATH'],
+      ['Contact us', 'INTERNAL_PATH'],
+      ['Submit a game', 'INTERNAL_PATH'],
+    ]);
+    expect(company?.items.slice(1).map((item) => item.target)).toEqual([
+      '/blog',
+      '/contact-us',
+      '/submit-game',
+    ]);
     const privacy = await database.contentPage.findFirstOrThrow({
       where: { slug: 'privacy-policy' },
     });

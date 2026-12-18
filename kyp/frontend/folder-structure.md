@@ -175,7 +175,6 @@ apps/web/
 │
 ├── components/                   Small pieces shared by several features of this app only
 │   ├── form-alert.tsx            FormAlert: the message at the top of a form (refused, or a confirmation)
-│   ├── page-skeleton.tsx         GridSkeleton: a Suspense fallback for game grids (FE-0013); unused today
 │   └── rich-text.tsx             RichText: the one renderer of rich text, cleaned again on the server
 ├── hooks/                        Hooks shared by several features of this app only
 │   ├── use-game-tiles.ts         useGameTiles(slugs): the tiles of a device list, each game asked for once

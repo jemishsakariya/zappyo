@@ -119,7 +119,7 @@ Every data-driven block has **loading, success, empty and error** states. In the
 
 | State | How |
 |---|---|
-| Loading | `<Suspense fallback={<…Skeleton />}>` around a slow block, after the page has decided it exists (`GridSkeleton` in `components/page-skeleton.tsx` is ready for game grids; no page uses one today, as every read is cached and runs in parallel). Device lists (favorites, recently played) show `GameGridSkeleton` until the device is read. No route-level `loading.tsx` where a page can 404: it would turn the 404 into a `200` ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md)) |
+| Loading | `<Suspense fallback={<…Skeleton />}>` around a slow block, after the page has decided it exists (`GameGridSkeleton` and `TileGridSkeleton` from `features/catalog` for game grids; no page needs one today, as every read is cached and runs in parallel). Device lists (favorites, recently played) show `GameGridSkeleton` until the device is read. No route-level `loading.tsx` where a page can 404: it would turn the 404 into a `200` ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md)) |
 | Success | The component |
 | Empty | The component checks for an empty list and renders `EmptyState` |
 | Error | `error.tsx` for a route; an error boundary or an inline `ErrorState` with "Try again" for a block |

@@ -6,9 +6,7 @@
 # Run: `setup` (the default) or `first-admin` (invites SEED_ADMIN_EMAIL once). It holds no demo data and
 # no demo seed (decision 0024). Configuration comes only from environment variables at run time.
 
-ARG NODE_IMAGE=node:24-alpine
-
-FROM ${NODE_IMAGE} AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -41,7 +39,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
  && cp node_modules/.pnpm/@prisma+engines@*/node_modules/@prisma/engines/schema-engine-linux-musl-* \
        /out/engines/schema-engine
 
-FROM ${NODE_IMAGE} AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 # npm, npx, Corepack and Yarn come with the Node image but nothing here runs them: removing them keeps their
 # own dependencies, and those dependencies' advisories, out of the image (the Trivy scan, kyp/deployment.md
 # section 3).

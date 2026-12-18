@@ -43,8 +43,9 @@ zappyo/
 │   └── config/              Shared TypeScript, ESLint, Prettier and Tailwind configuration
 │
 ├── infrastructure/          Everything needed to run the system
-│   ├── docker/              Dockerfiles, one per image (web, admin, api, worker, migrate); .dockerignore is
-│   │                        at the root
+│   ├── docker/              Dockerfiles, one per image (web, admin, api, worker, migrate, backup); .dockerignore is
+│   │                        at the root; pinned-images.sh prints the outside images pinned by digest, for CI
+│   │                        to pull (decision 0037)
 │   ├── migrate/             The migrate image's program (workspace @zappyo/migrate): storage setup, migrations,
 │   │                        reference data, first admin (BE-0036); src/garage/ is the Garage admin code that
 │   │                        `pnpm storage:bootstrap` uses too
@@ -97,13 +98,16 @@ zappyo/
 │                            client bundle scan (client-bundle-scan.ts, `pnpm web:bundle-scan`, P8-FE-02,
 │                            P8-FE-07), and the check of the admin screens kyp/runbooks.md names
 │                            (src/runbooks/, P8-BE-13), and the kyp link check (kyp-check-links.ts,
-│                            `pnpm kyp:check-links`, decision 0031). Entry files at the top, tested logic in src/
+│                            `pnpm kyp:check-links`, decision 0031). Entry files at the top, tested logic in src/;
+│                            src/docker/pinned-images.ts and src/repository/ check the digests and the
+│                            Dependabot file (decision 0037)
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml; deploy.yml builds, pushes and deploys the release
 │                            images, decision 0032; nightly.yml, the website on Firefox and WebKit,
 │                            P8-FE-05, the admin panel's other projects, and the end-to-end and admin suites on the
 │                            release images, P8-PL-11, P8-AD-10); .github/actions/ holds the shared steps (setup, services, deploy,
-│                            release-stack)
+│                            release-stack); .github/dependabot.yml asks for the weekly update pull requests
+│                            (decision 0037)
 ├── docker-compose.yml       Local development services
 ├── docker-compose.prod.yml  Production and staging stack (one Compose project each)
 ├── .trivyignore             Image-scan findings accepted, each with its reason

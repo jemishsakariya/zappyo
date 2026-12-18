@@ -14,10 +14,7 @@
 # GOTOOLCHAIN=local keeps the Go of the image. To move to a new release, change the versions below; rclone's
 # x/net is raised to the version named here until rclone's own release carries it.
 
-ARG POSTGRES_IMAGE=postgres:18-alpine
-ARG GO_IMAGE=golang:1.27.5-alpine
-
-FROM ${GO_IMAGE} AS tools
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS tools
 ARG AGE_VERSION=v1.4.0
 ARG RCLONE_VERSION=v1.76.1
 ARG X_NET_VERSION=v0.65.0
@@ -34,7 +31,7 @@ RUN go mod download "github.com/rclone/rclone@${RCLONE_VERSION}" \
  && go build -ldflags "-s -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}" -o /tools/rclone . \
  && rm -rf /src "$(go env GOMODCACHE)" "$(go env GOCACHE)"
 
-FROM ${POSTGRES_IMAGE} AS runtime
+FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS runtime
 # Only the client tools are used: the server's entrypoint and gosu (which only the entrypoint needs) go, so
 # nothing here can start a database or switch user.
 RUN rm -f /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \

@@ -20,8 +20,7 @@ runs:
     - name: Pull the service and base images
       shell: bash
       run: |
-        for image in nginx:1.30-alpine postgres:18-alpine valkey/valkey:9.2-alpine dxflrs/garage:v2.6.0 \
-          clamav/clamav:1.5 axllent/mailpit:v1.28.0 node:24-alpine; do
+        for image in $(sh infrastructure/docker/pinned-images.sh); do
           for attempt in 1 2 3 4; do
             docker pull --quiet "$image" && break
             if [ "$attempt" = 4 ]; then exit 1; fi

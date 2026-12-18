@@ -64,8 +64,8 @@ outside the code can give (the last section of this file).
 | Secret rotation and the log scan | Implemented, drilled locally; **the staging drill blocked** (P8-BE-04) | [security.md](./security.md) sections 5 and 14 |
 | Runbooks | Written and checked against the code by unit tests; **the walk-through by a second person on staging blocked** (P8-BE-13) | [../runbooks.md](../runbooks.md) |
 
-Not built, and not planned as a step: separate database users with fewer rights, and automated dependency
-update pull requests ([security.md](./security.md) sections 11 and 12).
+Not built, and not planned as a step: separate database users with fewer rights ([security.md](./security.md)
+section 12). Automated dependency update pull requests are set up (Dependabot, P8-PL-14, section 11).
 
 ## What to read, in order
 

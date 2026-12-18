@@ -26,7 +26,9 @@ page number beyond the last page (routing-and-rendering.md section 6), and almos
   this wait is usually a few milliseconds.
 - Slow blocks that cannot decide "not found" (related games, "More like this", popular strips) are wrapped
   in `<Suspense fallback={…}>` inside the page, with a skeleton of the same size. `GridSkeleton` in
-  `apps/web/components/page-skeleton.tsx` is the shared fallback for game grids.
+  `apps/web/components/page-skeleton.tsx` is the shared fallback for game grids. (2026-12-18: no page
+  ever used it, so it was removed in P8-PL-14; `GameGridSkeleton` in `features/catalog` is the skeleton of
+  a game grid.)
 - Errors behave the same way: a failure before streaming gives the error page with status `500`.
 
 ## Consequences

@@ -1,0 +1,61 @@
+# Automated dependency update pull requests (P8-PL-14, kyp/decisions/0037-dependency-update-pull-requests.md).
+# Each one goes through CI like any change and is reviewed and merged by a person: none is merged automatically.
+# Minor and patch updates of one kind come as one weekly pull request; a major update comes on its own, as it
+# may need code changes. Security updates come as soon as an advisory is published (a repository setting).
+version: 2
+updates:
+  # The pnpm workspace: the version catalogue in pnpm-workspace.yaml and every package.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      packages:
+        update-types: [minor, patch]
+
+  # The actions the workflows and our composite actions use.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # The base images of the Dockerfiles, pinned by digest: a new digest of the same tag, or a newer tag.
+  - package-ecosystem: docker
+    directory: /infrastructure/docker
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+    groups:
+      base-images:
+        update-types: [minor, patch]
+
+  # The service images of the production Compose files (proxy, PostgreSQL, Valkey, Garage, ClamAV) and the
+  # check overlays, pinned by digest the same way. The development docker-compose.yml names tags only.
+  - package-ecosystem: docker-compose
+    directories:
+      - /
+      - /infrastructure/production/check
+      - /infrastructure/backup/check
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+    groups:
+      service-images:
+        update-types: [minor, patch]

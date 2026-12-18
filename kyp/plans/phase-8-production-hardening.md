@@ -730,7 +730,7 @@ Write each one into its step, or in a decision record where it is a real choice.
     test mode or off until Google approves the site (Phase 5 Blocked items); the demo seed refuses
     `NODE_ENV=production` (decision 0024), so it can never fill production with test ads.
 
-- [ ] **P8-PL-14 — Maintenance follow-ups**
+- [x] **P8-PL-14 — Maintenance follow-ups**
   - **Do:** Close the small gaps the docs passes recorded, none of which needs the server:
     - **Dependency updates:** a Dependabot configuration (`.github/dependabot.yml`) opens weekly, grouped
       update pull requests for the pnpm workspace, the GitHub Actions and the Docker base images. They go
@@ -751,6 +751,27 @@ Write each one into its step, or in a decision record where it is a real choice.
     (`scripts`); the seed integration test lists the two new footer links; the website unit suite
     without `GridSkeleton`; `pnpm kyp:check-links`; the Dependabot file checked by CI's YAML lint (or a
     unit test that parses it).
+  - **Built (2026-12-18):** `.github/dependabot.yml` (npm, GitHub Actions, Docker, Docker Compose; weekly,
+    minor and patch grouped; never merged automatically) and
+    [decision 0037](../decisions/0037-dependency-update-pull-requests.md), with Dependabot in
+    [../tech-stack.md](../tech-stack.md). The six Dockerfiles name their base images in `FROM` lines by tag
+    and digest (the `NODE_IMAGE`, `GO_IMAGE` and `POSTGRES_IMAGE` arguments are gone, as Dependabot updates
+    `FROM` lines only); `docker-compose.prod.yml` and the check overlays name nginx, PostgreSQL, Valkey,
+    Garage, ClamAV and Mailpit the same way; the development `docker-compose.yml` keeps tags.
+    `infrastructure/docker/pinned-images.sh` prints the pinned list, which the CI, deploy and release-stack
+    pull steps now read; the backup check's stand-in store takes the stack's pinned Garage
+    (`pinnedImageOf`). The seed's Company footer has **Contact us** (`/contact-us`) and **Submit a game**
+    (`/submit-game`); it runs only on a database with no menus, so an existing site is not changed.
+    `GridSkeleton` and its test are removed (FE-0013 has a dated note). The admin security doc's HSTS row
+    now names the outside header test that `pnpm prod:check` runs; [../conventions.md](../conventions.md)'s
+    example uses `NOT_FOUND` and `BusinessRuleError('GAME_NOT_READY')`, as the code does.
+  - **Tests (passed, 2026-12-18):** `scripts/src/docker/pinned-images.test.ts` (5: every outside image
+    pinned, the shell list equals the files, the Garage lookup) and `scripts/src/repository/dependabot.test.ts`
+    (4) in the whole scripts unit suite (24 files, 184 tests); `packages/database`
+    `seed.integration.test.ts` (15, with the Company footer's four links); `apps/web` type-check after the
+    removal; `docker buildx build --check` on the six Dockerfiles (no warnings), the API image's base stage
+    built from the pinned Node image, and the three pinned base images pulled by digest;
+    `pnpm kyp:check-links`. The full image builds and the production-stack check run in CI.
 
 ## Testing summary
 
@@ -832,3 +853,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-11: the nightly run 50110265363 (commit `1157940`) passed the scenarios on the release images on every project, and every nightly job against servers started from source. The admin panel's release-image jobs each had one failure left: the signed-out role-matrix test visited the development-only gallery, which the proxy answers with its own 404 there; it now leaves the gallery out where the gallery cannot be reached (decision 0036). |
 | 2026-12-17 | P8-PL-11: both release-image suites are now green in CI: the scenarios (nightly run 50110265363) and the admin suite (nightly run 50118982428, P8-AD-10 ticked). The step stays open for the smoke set on staging (Blocked). |
 | 2026-12-18 | Added P8-PL-14 (maintenance follow-ups: Dependabot, base images by digest, the seed footer links, `GridSkeleton` removed, two doc fixes), and the follow-up steps P8-BE-15, P8-AD-11, P8-AD-12 and P8-AD-13 in the area plans. |
+| 2026-12-18 | P8-PL-14 ticked: Dependabot ([decision 0037](../decisions/0037-dependency-update-pull-requests.md)), outside images pinned by digest with one list for the CI pulls, the seed footer's Contact us and Submit a game, `GridSkeleton` removed, the HSTS row and the conventions example corrected. |

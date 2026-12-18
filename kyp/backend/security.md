@@ -364,10 +364,13 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 - [x] Exact versions pinned (the `pnpm-workspace.yaml` catalogue has no ranges); `pnpm-lock.yaml` committed.
 - [x] `pnpm audit --audit-level=high` runs in CI ("Dependency audit and secret scan"); high and critical
       findings fail the build (P8-BE-05).
-- [ ] Automated dependency update pull requests are reviewed, not auto-merged. **Not set up:** the repository
-      has no Dependabot or Renovate configuration; updates are made by hand.
-- [x] Docker images are scanned in CI ("Image scan (Trivy)", P8-BE-05). The base image is the tag
-      `node:24-alpine` (a major version, not a digest), so a rebuild can pick up a newer Node 24 patch.
+- [x] Automated dependency update pull requests are reviewed, not auto-merged: Dependabot, weekly, for the
+      pnpm workspace, the GitHub Actions, the Dockerfiles and the Compose files (`.github/dependabot.yml`,
+      [decision 0037](../decisions/0037-dependency-update-pull-requests.md), P8-PL-14).
+- [x] Docker images are scanned in CI ("Image scan (Trivy)", P8-BE-05). The base images and the
+      production service images are named by tag and digest (`node:24-alpine@sha256:…`), so a rebuild cannot
+      change them unseen; Dependabot proposes the next digest (decision 0037). A unit test
+      (`scripts/src/docker/pinned-images.test.ts`) refuses a tag without a digest.
 - [x] The API and worker containers run as the `node` user with a read-only file system (`read_only: true`,
       `cap_drop: ALL`, a `/tmp` tmpfs) in `docker-compose.prod.yml`, except the worker's temp folder (its
       own volume, `WORKER_TEMP_DIR`).

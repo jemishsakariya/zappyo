@@ -302,13 +302,14 @@ Actions that must always appear in the audit log (each has its action key in `AU
 ## 15. Verified state
 
 What the security review (P8-AD-05, 2026-12-17) checked against the production build of the panel, and how.
-The browser tests start their own API and panel (`apps/admin/playwright.config.ts`) on plain HTTP; none of
-this has run yet on the production stack with real domains and Cloudflare (P8-AD-10, blocked).
+The browser tests start their own API and panel (`apps/admin/playwright.config.ts`) on plain HTTP; the whole
+suite also runs every night against the release images behind the production proxy (P8-AD-10, decision
+[0035](../decisions/0035-admin-suite-on-the-release-images.md)); real domains and Cloudflare wait for P8-AD-06.
 
 | Rule (section) | Proof | State |
 |---|---|---|
 | Headers and the policy on every route; only `style-src-attr 'unsafe-inline'` relaxed; game hosts framed only on the two preview routes; a new nonce per response; no policy violation; the panel cannot be framed; `robots.txt` (3, 4, 8) | `security-headers.spec.ts` (5 tests), `lib/security-headers.test.ts` | Tested |
-| HSTS from the production reverse proxy on the admin host (4) | `infrastructure/proxy/production/snippets/hsts.conf` | Configured, no automated test |
+| HSTS from the production reverse proxy on the admin host (4) | `infrastructure/proxy/production/snippets/hsts.conf`; `tests/outside-access/src/security-headers.outside.test.ts` ("sends the admin headers") through the production proxy, run by `pnpm prod:check` in CI | Tested on the production-like stack; the real domains wait for P8-AD-06 |
 | Cookie `HttpOnly`, `SameSite=Lax`, host-only, `Path=/`, at most twelve hours, unreadable from the page (2) | `security-review.spec.ts`; the `__Host-` name and `Secure` over HTTPS in the API's `admin-auth.routes.integration.test.ts` | Tested |
 | CSRF: no token, a wrong token, a foreign, preview or `null` Origin, and no Origin each get `403 CSRF_FAILED` (6) | `security-review.spec.ts`, the API's `csrf.integration.test.ts`; the client's single token refresh in `services/api-client.test.ts` | Tested |
 | No third-party request from any screen; no ad script or ad host (4) | `security-review.spec.ts` (every route), `advertising.spec.ts` | Tested |

@@ -86,7 +86,9 @@ starts the same file on the machine it runs on, with production settings except 
 
 Images are multi-stage builds, run as a non-root user, and contain only what the app needs to run.
 
-**As built (P1-PL-07, 2026-12-05).** Every image starts from `node:24-alpine` and is built from the
+**As built (P1-PL-07, 2026-12-05).** Every image starts from `node:24-alpine` (named by tag and digest since
+P8-PL-14, [decision 0037](./decisions/0037-dependency-update-pull-requests.md); the backup image from
+`golang` and `postgres` the same way) and is built from the
 repository root (`docker build -f infrastructure/docker/<app>.Dockerfile .`):
 
 | Image | Runtime contents | Port | Health check |
