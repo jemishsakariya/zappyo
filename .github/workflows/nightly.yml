@@ -69,7 +69,7 @@ jobs:
           CI: 'true'
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-website-${{ matrix.browser.install }}-${{ strategy.job-index }}
           path: apps/web/playwright-report
@@ -110,7 +110,7 @@ jobs:
           CI: 'true'
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-admin-${{ strategy.job-index }}
           path: apps/admin/playwright-report
@@ -161,7 +161,7 @@ jobs:
         run: pnpm release-stack logs
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-release-stack
           path: tests/e2e/playwright-report
@@ -210,7 +210,7 @@ jobs:
         run: pnpm release-stack logs
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-admin-release-stack-${{ matrix.group.install }}
           path: apps/admin/playwright-report
