@@ -280,6 +280,64 @@ describe('the consent settings', () => {
   });
 });
 
+describe('Cookiebot as the consent tool (P8-BE-18)', () => {
+  const DOMAIN_GROUP_ID = '3f2a8c1e-5b7d-4e9f-a1c2-6d8e0b4f7a93';
+
+  async function saveCookiebot(toolId: string | null) {
+    const current = await read('/v1/admin/ads/consent', AdminConsentSettingsSchema);
+    return send('PUT', '/v1/admin/ads/consent', {
+      requireConsent: true,
+      tool: 'COOKIEBOT',
+      toolId,
+      withoutConsent: 'NO_PROVIDER_ADS',
+      updatedAt: current.updatedAt,
+    });
+  }
+
+  it('needs its Domain Group ID, a UUID', async () => {
+    for (const toolId of [null, 'zappyo-site', '3f2a8c1e5b7d4e9fa1c26d8e0b4f7a93']) {
+      const refused = await saveCookiebot(toolId);
+      expect(refused.statusCode, toolId ?? 'null').toBe(400);
+      expect(errorOf(refused).code).toBe('VALIDATION_ERROR');
+    }
+    expect(testApp.cacheRefreshes).toEqual([]);
+    expect((await read('/v1/admin/ads/consent', AdminConsentSettingsSchema)).tool).not.toBe(
+      'COOKIEBOT',
+    );
+  });
+
+  it('reaches the website with its id while every ad is switched off', async () => {
+    const before = await read('/v1/admin/ads/consent', AdminConsentSettingsSchema);
+    ok(await saveCookiebot(DOMAIN_GROUP_ID));
+    expect(await read('/v1/admin/ads/consent', AdminConsentSettingsSchema)).toMatchObject({
+      tool: 'COOKIEBOT',
+      toolId: DOMAIN_GROUP_ID,
+    });
+    ok(await switchAds(false, 'Launching without ads'));
+
+    const { config } = await publicConfig();
+    expect(config.isEnabled).toBe(false);
+    expect(config.placements).toEqual([]);
+    expect(config.consent).toEqual({
+      requireConsent: true,
+      tool: 'COOKIEBOT',
+      toolId: DOMAIN_GROUP_ID,
+      withoutConsent: 'NO_PROVIDER_ADS',
+    });
+    const settings = dataOf(PublicSettingsSchema).parse(
+      ok(await testApp.app.inject({ method: 'GET', url: '/v1/settings' })).json(),
+    ).data;
+    // The policy names the consent tool's hosts with ads off: no provider, but the tool.
+    expect(settings.adSources).toEqual({ providers: [], consentTool: 'COOKIEBOT' });
+    expect((await read('/v1/admin/ads/overview', AdsOverviewSchema)).consentTool).toBe('COOKIEBOT');
+
+    // Put back what the other tests expect.
+    ok(await switchAds(true, 'Back on for the other tests'));
+    const saved = await read('/v1/admin/ads/consent', AdminConsentSettingsSchema);
+    ok(await send('PUT', '/v1/admin/ads/consent', { ...before, updatedAt: saved.updatedAt }));
+  });
+});
+
 describe('ads.txt', () => {
   it('answers 404 while none is saved', async () => {
     const response = await testApp.app.inject({ method: 'GET', url: '/v1/ads/ads-txt' });

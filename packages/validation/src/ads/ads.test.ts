@@ -22,7 +22,13 @@ import {
   missingProviderFields,
 } from './ad-providers.schemas.js';
 import { adReportMetrics, AdReportQuerySchema } from './ad-reports.schemas.js';
-import { AdsSettingsSchema, SaveAdsSettingsBodySchema } from './ads-settings.js';
+import {
+  AdsSettingsSchema,
+  COOKIEBOT_ID_REQUIRED_MESSAGE,
+  ConsentSettingsSchema,
+  SaveAdsSettingsBodySchema,
+  SaveConsentSettingsBodySchema,
+} from './ads-settings.js';
 import { adsTxtProblems, AdsTxtSchema, googleAdsTxtLine, normalizeAdsTxt } from './ads-txt.js';
 
 const MEDIA_ID = '01936f3e-7b1c-7cc2-9a40-1c2a3b4c5d6e';
@@ -232,6 +238,68 @@ describe('settings', () => {
       AdsSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.ads, interstitialMaxPerSession: 0 })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('consent tools (P8-BE-18)', () => {
+  const DOMAIN_GROUP_ID = '3f2a8c1e-5b7d-4e9f-a1c2-6d8e0b4f7a93';
+  const cookiebot = {
+    requireConsent: true,
+    tool: 'COOKIEBOT',
+    toolId: DOMAIN_GROUP_ID,
+    withoutConsent: 'NO_PROVIDER_ADS',
+  } as const;
+
+  /** The messages a value gets, on the tool id. */
+  function toolIdMessages(value: Record<string, unknown>): string[] {
+    const result = ConsentSettingsSchema.safeParse(value);
+    return result.success
+      ? []
+      : result.error.issues
+          .filter((issue) => issue.path.join('.') === 'toolId')
+          .map((issue) => issue.message);
+  }
+
+  it('accepts Cookiebot with its Domain Group ID, in either case', () => {
+    expect(ConsentSettingsSchema.parse(cookiebot)).toEqual(cookiebot);
+    expect(
+      ConsentSettingsSchema.safeParse({ ...cookiebot, toolId: DOMAIN_GROUP_ID.toUpperCase() })
+        .success,
+    ).toBe(true);
+  });
+
+  it('refuses Cookiebot without an id, or with an id that is not a UUID', () => {
+    expect(toolIdMessages({ ...cookiebot, toolId: null })).toEqual([COOKIEBOT_ID_REQUIRED_MESSAGE]);
+    expect(ConsentSettingsSchema.safeParse({ ...cookiebot, toolId: '' }).success).toBe(false);
+    for (const wrong of ['site-id', '3f2a8c1e5b7d4e9fa1c26d8e0b4f7a93', `${DOMAIN_GROUP_ID}0`]) {
+      expect(toolIdMessages({ ...cookiebot, toolId: wrong })).toEqual([
+        'Enter the Domain Group ID as Cookiebot shows it, like 12345678-90ab-cdef-1234-567890abcdef.',
+      ]);
+    }
+  });
+
+  it('leaves the other tools as they were: no id needed, the id pattern still checked', () => {
+    expect(
+      ConsentSettingsSchema.safeParse({ ...cookiebot, tool: 'NONE', toolId: null }).success,
+    ).toBe(true);
+    expect(
+      ConsentSettingsSchema.safeParse({ ...cookiebot, tool: 'STUB', toolId: 'site-1' }).success,
+    ).toBe(true);
+    expect(
+      ConsentSettingsSchema.safeParse({ ...cookiebot, tool: 'STUB', toolId: 'site id!' }).success,
+    ).toBe(false);
+  });
+
+  it('checks the save body the same way', () => {
+    const body = { ...cookiebot, updatedAt: null };
+    expect(SaveConsentSettingsBodySchema.safeParse(body).success).toBe(true);
+    expect(SaveConsentSettingsBodySchema.safeParse({ ...body, toolId: null }).success).toBe(false);
+    expect(SaveConsentSettingsBodySchema.safeParse({ ...body, toolId: 'abc' }).success).toBe(false);
+  });
+
+  it('is the group the settings engine checks', () => {
+    expect(SETTINGS_GROUPS.consent.safeParse({ ...cookiebot, toolId: null }).success).toBe(false);
+    expect(SETTINGS_GROUPS.consent.safeParse(cookiebot).success).toBe(true);
   });
 });
 

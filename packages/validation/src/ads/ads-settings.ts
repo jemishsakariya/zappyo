@@ -38,28 +38,69 @@ export const AdsSettingsSchema = z.strictObject({
 });
 
 /**
- * The consent tools the website has an adapter for. `NONE` until the owner chooses a Google-certified
- * tool (blocked); `STUB` is Zappyo's own test banner for development and tests: it is not certified.
+ * The consent tools the website has an adapter for. `NONE` while no tool is chosen; `COOKIEBOT` is the
+ * owner's choice (2026-12-19, P8-BE-18); `STUB` is Zappyo's own test banner for development and tests: it
+ * is not certified.
  */
-export const CONSENT_TOOLS = ['NONE', 'STUB'] as const;
+export const CONSENT_TOOLS = ['NONE', 'COOKIEBOT', 'STUB'] as const;
 export const ConsentToolSchema = z.enum(CONSENT_TOOLS);
 
 /** What provider ads do while consent is needed and not given. */
 export const WITHOUT_CONSENT_BEHAVIOURS = ['NON_PERSONALISED', 'NO_PROVIDER_ADS'] as const;
 export const WithoutConsentSchema = z.enum(WITHOUT_CONSENT_BEHAVIOURS);
 
-export const ConsentSettingsSchema = z.strictObject({
+/** A consent tool's public id (for example a site id), as the tool shows it. */
+export const ConsentToolIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{1,100}$/, 'Use the id as the consent tool shows it.');
+
+/**
+ * Cookiebot's Domain Group ID: the `data-cbid` of its script, a UUID such as
+ * `00000000-0000-0000-0000-000000000000` (any version: Cookiebot does not say which it makes).
+ */
+export const CookiebotDomainGroupIdSchema = z.guid(
+  'Enter the Domain Group ID as Cookiebot shows it, like 12345678-90ab-cdef-1234-567890abcdef.',
+);
+
+/** The message for Cookiebot chosen without its id. */
+export const COOKIEBOT_ID_REQUIRED_MESSAGE =
+  'Enter the Domain Group ID Cookiebot gave this website.';
+
+/** Cookiebot cannot load without its Domain Group ID, so choosing it needs a valid one. */
+function checkToolId(
+  values: { tool: ConsentTool; toolId: string | null },
+  context: z.RefinementCtx,
+): void {
+  if (values.tool !== 'COOKIEBOT') {
+    return;
+  }
+  if (values.toolId === null || values.toolId === '') {
+    context.addIssue({ code: 'custom', path: ['toolId'], message: COOKIEBOT_ID_REQUIRED_MESSAGE });
+    return;
+  }
+  const checked = CookiebotDomainGroupIdSchema.safeParse(values.toolId);
+  if (!checked.success) {
+    context.addIssue({
+      code: 'custom',
+      path: ['toolId'],
+      message: checked.error.issues[0]?.message ?? COOKIEBOT_ID_REQUIRED_MESSAGE,
+    });
+  }
+}
+
+/** The fields of the `consent` group, before the rule that ties the id to the tool. */
+const ConsentSettingsFieldsSchema = z.strictObject({
   /** Ask before personalised ads and analytics. The tool decides by region where it can. */
   requireConsent: z.boolean(),
   tool: ConsentToolSchema,
-  /** The tool's public id (for example a site id), when it has one. */
-  toolId: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9_-]{1,100}$/, 'Use the id as the consent tool shows it.')
-    .nullable(),
+  /** The tool's public id: Cookiebot's Domain Group ID with `COOKIEBOT` (required there). */
+  toolId: ConsentToolIdSchema.nullable(),
   withoutConsent: WithoutConsentSchema,
 });
+
+/** The `consent` settings group. Cookiebot needs its Domain Group ID (`checkToolId`). */
+export const ConsentSettingsSchema = ConsentSettingsFieldsSchema.superRefine(checkToolId);
 
 export const ADS_SETTINGS_DEFAULTS: z.infer<typeof AdsSettingsSchema> = {
   adsEnabled: true,
@@ -117,14 +158,14 @@ export const AdsStatusSchema = z.object({
 });
 
 /** `GET /v1/admin/ads/consent`. */
-export const AdminConsentSettingsSchema = ConsentSettingsSchema.extend({
+export const AdminConsentSettingsSchema = ConsentSettingsFieldsSchema.extend({
   updatedAt: z.iso.datetime().nullable(),
 });
 
-/** `PUT /v1/admin/ads/consent`. */
-export const SaveConsentSettingsBodySchema = ConsentSettingsSchema.extend({
+/** `PUT /v1/admin/ads/consent`. Cookiebot needs its Domain Group ID, as in the group itself. */
+export const SaveConsentSettingsBodySchema = ConsentSettingsFieldsSchema.extend({
   updatedAt: z.iso.datetime().nullable(),
-});
+}).superRefine(checkToolId);
 
 /** `GET /v1/admin/ads/overview`: the counts of the overview screen. */
 export const AdsOverviewSchema = z.object({

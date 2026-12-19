@@ -93,8 +93,21 @@ move those hosts to names the free certificate covers (decision 0038 point 3).
 
 ### 3.1 In the admin panel
 
-- **Consent tool:** choose Cookiebot and enter its Domain Group ID (Cookiebot's dashboard → Settings → Your
-  scripts) (answer 9).
+- **Consent tool (answer 9):** the website side is built (P8-FE-13,
+  [FE-0036](./frontend/decisions/FE-0036-cookiebot-consent-adapter.md)). In Cookiebot:
+  1. Create the account and add the website's domain (`zappyo.games`). Before choosing a plan, check its
+     limits against the site's size: Cookiebot prices by the size of the site, and a free plan may not cover
+     every page.
+  2. Leave the categories as Cookiebot sets them: Zappyo treats **Statistics** as consent for Google
+     Analytics and error tracking, and **Marketing** as consent for ads. Preferences is not used.
+  3. Copy the **Domain Group ID** (Settings → Your scripts: the `data-cbid` value, like
+     `12345678-90ab-cdef-1234-567890abcdef`). Do not paste Cookiebot's script into the site: the site adds
+     it itself, without automatic blocking and from `consent.cookiebot.com` (not the EU address, which the
+     security policy does not allow).
+  4. In the admin panel, **Advertising → Consent**: turn asking on, choose **Cookiebot**, paste the Domain
+     Group ID and save. The banner then shows on the website, with ads on or off.
+  5. Open the site in a private window: the Cookiebot banner shows; Allow and Decline both work; the
+     footer's "Cookie settings" opens it again.
 - **Policy pages:** fill every `[OWNER: …]` placeholder (the legal name, address, country and contact email),
   have them checked if you can, then publish them (answer 21).
 

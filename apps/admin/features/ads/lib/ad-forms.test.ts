@@ -289,6 +289,41 @@ describe('the consent form', () => {
   });
 });
 
+describe('the consent form with Cookiebot (P8-AD-17)', () => {
+  const DOMAIN_GROUP_ID = '3f2a8c1e-5b7d-4e9f-a1c2-6d8e0b4f7a93';
+  const values = {
+    requireConsent: true,
+    tool: 'COOKIEBOT',
+    toolId: DOMAIN_GROUP_ID,
+    withoutConsent: 'NO_PROVIDER_ADS',
+  } as const;
+
+  /** The form's message on the id, if any. */
+  function toolIdMessage(toolId: string): string | undefined {
+    const result = ConsentFormSchema.safeParse({ ...values, toolId });
+    return result.success
+      ? undefined
+      : result.error.issues.find((issue) => issue.path[0] === 'toolId')?.message;
+  }
+
+  it('needs the Domain Group ID, a UUID', () => {
+    expect(toolIdMessage(DOMAIN_GROUP_ID)).toBeUndefined();
+    expect(toolIdMessage(`  ${DOMAIN_GROUP_ID}  `)).toBeUndefined();
+    expect(toolIdMessage('')).toBe('Enter the Domain Group ID Cookiebot gave this website.');
+    expect(toolIdMessage('site-id')).toBe(
+      'Enter the Domain Group ID as Cookiebot shows it, like 12345678-90ab-cdef-1234-567890abcdef.',
+    );
+  });
+
+  it('sends the id with Cookiebot, trimmed', () => {
+    const loaded = sampleConsentSettings();
+    expect(consentBodyOf({ ...values, toolId: ` ${DOMAIN_GROUP_ID} ` }, loaded)).toEqual({
+      ...values,
+      updatedAt: loaded.updatedAt,
+    });
+  });
+});
+
 describe('a page of a whole list', () => {
   it('slices the list and counts the pages', () => {
     const items = ['a', 'b', 'c', 'd', 'e'];

@@ -133,9 +133,10 @@ apps/web/
 │   ├── consent/                  lib: consent-signals.ts (Consent Mode signals → ConsentState),
 │   │                             consent-rules.ts (effectiveConsent: requireConsent, withoutConsent),
 │   │                             consent-adapter.ts (ConsentToolAdapter), stub-consent.ts (the STUB tool's
-│   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06);
+│   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06),
+│   │                             cookiebot.ts (the Cookiebot adapter, P8-FE-13);
 │   │                             components: ConsentModeScript, ConsentProvider (useConsent),
-│   │                             StubConsentBanner, CookieSettingsButton
+│   │                             StubConsentBanner, CookieSettingsButton, CookiebotScript
 │   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview;
 │   │                             lib/page-text.ts (description from the text, the preview notice)
 │   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage;
@@ -300,13 +301,14 @@ apps/web/
 │   │                             and submit-game.spec.ts (the form, uploads, limits, resume, P6-FE-01 to 04),
 │   │                             analytics-settings.spec.ts (collecting off, Google Analytics and consent,
 │   │                             feature switches, P7-FE-01, 04, 06), rankings.spec.ts (seeded statistics,
-│   │                             the worker's compute-trending, list orders and badges, P7-FE-07)
+│   │                             the worker's compute-trending, list orders and badges, P7-FE-07),
+│   │                             cookiebot.spec.ts (a fake `uc.js`: accept, decline, withdraw, P8-FE-13)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 csp-test.ts (the `test` every spec uses: it fails a test on any CSP
 │                                 violation, P8-FE-07); policy-state.ts waits until the policy follows the
 │                                 ad and analytics settings; live-links.ts finds a link that still answers
 │                                 200 (other specs remove their data meanwhile); site-crawl.ts (the crawl's
-│                                 walk, P4-FE-12); ad-fakes.ts (Google's ad code faked, shared with the
+│                                 walk, P4-FE-12); google-tag-fake.ts (the Google tag faked, P8-FE-13); ad-fakes.ts (Google's ad code faked, shared with the
 │                                 end-to-end scenarios); backend-state.ts (settings written straight to
 │                                 PostgreSQL and Redis); database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;

@@ -6,7 +6,12 @@ import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
 import { AdServicesProvider } from '@/features/ads';
 import { AnalyticsRoot } from '@/features/analytics';
-import { ConsentModeScript, ConsentProvider, CookieSettingsButton } from '@/features/consent';
+import {
+  ConsentModeScript,
+  ConsentProvider,
+  CookiebotScript,
+  CookieSettingsButton,
+} from '@/features/consent';
 import { BrowserErrorMonitoring } from '@/features/monitoring';
 import { loadBrand, loadSiteNavigation, SidebarScript, SiteShell } from '@/features/navigation';
 import {
@@ -84,6 +89,10 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       <head>
         {/* Consent Mode's defaults (everything denied) come before any other script. */}
         <ConsentModeScript nonce={nonce} />
+        {/* Cookiebot, only while it is the chosen tool (P8-FE-13); it answers after the page loads. */}
+        {adsConfig.consent.tool === 'COOKIEBOT' ? (
+          <CookiebotScript toolId={adsConfig.consent.toolId} nonce={nonce} />
+        ) : null}
         <ThemeScript nonce={nonce} />
         <SidebarScript nonce={nonce} />
       </head>

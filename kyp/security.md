@@ -178,7 +178,9 @@ engine the website supports ([FE-0035](./frontend/decisions/FE-0035-cross-origin
 
 ## 6. Privacy and compliance notes
 
-- A Google-certified consent tool is required before serving ads to EU and UK visitors.
+- A Google-certified consent tool is required before serving ads to EU and UK visitors. Zappyo's is
+  Cookiebot ([FE-0036](./frontend/decisions/FE-0036-cookiebot-consent-adapter.md)); its hosts are in the
+  policy only while it is chosen.
 - Child-directed content must not get personalised ads; games carry a content classification to support this.
 - `ads.txt` is managed from the admin panel.
 - The policy pages (Privacy, Terms, Cookies and the rest) are written by the team, at the owner's request

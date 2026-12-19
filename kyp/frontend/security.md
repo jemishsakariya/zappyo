@@ -162,7 +162,11 @@ Rules:
   `adCspSources` in `@zappyo/ad-providers` (`PROVIDER_CSP_SOURCES`, `CONSENT_TOOL_CSP_SOURCES`) to
   `script-src`, `frame-src`, `img-src` and `connect-src`; a disabled provider adds nothing. Only
   `adsense_display` has hosts today (`internal_promo` and `test` load nothing from outside; `h5_games_ads`
-  runs inside the game document). The AdSense list is our reading of the hosts its code uses and is checked
+  runs inside the game document). The consent tool `COOKIEBOT` (P8-FE-13,
+  [FE-0036](./decisions/FE-0036-cookiebot-consent-adapter.md)) adds `https://consent.cookiebot.com` and
+  `https://consentcdn.cookiebot.com` to `script-src` and `connect-src`, the CDN to `frame-src`, and
+  `https://imgsct.cookiebot.com` and the CDN to `img-src`, only while it is chosen; `NONE` and `STUB` add
+  nothing. Its `<script>` carries the nonce, and Cookiebot puts that nonce on the scripts and styles it adds. The AdSense list is our reading of the hosts its code uses and is checked
   against the policy's reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
   nonce with `'strict-dynamic'` instead, which this policy does not use. The one setting source
   (`createCspSettingsSource`, `fetchCspSettings`) reads trusted domains and ad sources together.

@@ -9,7 +9,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > launch with the open-source samples, [decision 0038](../decisions/0038-owner-launch-answers.md) point 14).
 > **Phases 5, 6 and 7 are built and tested**; each waits only for something outside the code: the ad
 > providers' approval before ad reports can be fetched (Phase 5, P5-BE-11, not built), the owner's Gmail
-> details for real email (Phase 6), and ad revenue numbers and the legal review's consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15, 16, 17 and 19 are done; P8-BE-02,
+> details for real email (Phase 6), and ad revenue numbers and the legal review's consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15, 16, 17, 18 and 19 are done; P8-BE-02,
 > 03, 04, 08, 10, 11 and 13 are built and run locally and wait for a staging server (P8-BE-08 also for the
 > target traffic, P8-BE-13 for a second person); P8-BE-14, this docs pass, waits for a second person's
 > review. The plan status of each phase is in [plans/README.md](./plans/README.md); the status of each
@@ -51,7 +51,7 @@ outside the code can give (the last section of this file).
 | Player accounts, favorites, recently played, ratings, saved progress | Implemented, tested | [auth-and-permissions.md](./auth-and-permissions.md) section 11 |
 | SEO settings, redirects, sitemap and robots data, SEO reports | Implemented, tested (the canonical domain value waits for the final domains) | [api-design.md](./api-design.md) |
 | CMS pages, blog, FAQs, navigation | Implemented, tested (the policy pages are seeded as drafts with complete texts, P8-BE-19; publishing them waits for the owner's placeholders and the legal review) | [api-design.md](./api-design.md), [database-design.md](./database-design.md) section 15 |
-| Ad providers, placements, units, campaigns, public ad config, `ads.txt`, consent settings, emergency switch | Implemented, tested with placeholder ids in test mode (real ids and the consent tool wait for the owner) | [api-design.md](./api-design.md) |
+| Ad providers, placements, units, campaigns, public ad config, `ads.txt`, consent settings, emergency switch | Implemented, tested with placeholder ids in test mode (real ids wait for the owner; the consent tool is Cookiebot, P8-BE-18, and needs only the owner's Domain Group ID) | [api-design.md](./api-design.md) |
 | Ad reporting | The report over stored provider numbers is implemented and tested and answers `WAITING_FOR_PROVIDER_APPROVAL`; **fetching the numbers (`fetch-ad-reports`, P5-BE-11) is not built and blocked** on the providers' approval | [jobs-and-worker.md](./jobs-and-worker.md) section 4 |
 | Developer submissions, email verification, review workflow, developers, conversion to a game | Implemented, tested (the bot check's production keys and the terms text wait for the owner) | [api-design.md](./api-design.md) |
 | Contact form, game reports, the inbox | Implemented, tested | [api-design.md](./api-design.md) |
@@ -182,7 +182,7 @@ Each area is one folder in `apps/worker/src/`. Details: [jobs-and-worker.md](./j
 |---|---|---|
 | Optional, if the owner sends them later: a Construct build and a Unity WebGL build with the decompression fallback (every other engine is verified; the owner chose to launch without them, decision 0038 point 14) | Proving the last two engine cases | 2, 8 (P8-FE-06) |
 | The owner's Gmail address and app password (SMTP) | Sending real email | 1, 3, 6 |
-| AdSense and H5 Games Ads approval, real publisher and unit ids, the consent tool | Real ad units, ad reports (P5-BE-11) and ad revenue on the dashboard | 5, 7 |
+| AdSense and H5 Games Ads approval, real publisher and unit ids, the owner's Cookiebot Domain Group ID | Real ad units, ad reports (P5-BE-11) and ad revenue on the dashboard | 5, 7 |
 | Bot-check production keys, the owner's facts in the policy pages (the `[OWNER: …]` placeholders, P8-BE-19), the legal review | Public forms in production, submissions (the developer terms must be published), the policy pages and the consent rule | 4, 6, 7 |
 | Final domain names, the hosting choice and a staging server | Cookie, proxy, canonical and game-domain configuration; every staging run of Phase 8 | 1, 4, 8 |
 | The owner's Sentry project and DSN | Seeing errors and operations events in Sentry | 8 |

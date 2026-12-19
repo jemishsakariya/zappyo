@@ -540,6 +540,55 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     its snippets and shared files the way nginx does and fails on any header a block would send twice; it
     failed on the old config.
 
+### Follow-ups (owner answers, 2026-12-19)
+
+Work the owner's answers of 2026-12-19 call for.
+
+- [x] **P8-FE-13 — The website loads and listens to Cookiebot**
+  - **Do:** When Cookiebot is the chosen tool and its id is a UUID, the root layout loads its script
+    (`https://consent.cookiebot.com/uc.js` with `data-cbid`, the request's nonce, and the attributes chosen
+    in a decision record). A Cookiebot adapter reads `window.Cookiebot` (`hasResponse`,
+    `consent.statistics`, `consent.marketing`) after its documented events (`CookiebotOnLoad`,
+    `CookiebotOnConsentReady`, `CookiebotOnAccept`, `CookiebotOnDecline`) and maps it onto the existing
+    Consent Mode signals: statistics to `analytics_storage`, marketing to `ad_storage`, `ad_user_data` and
+    `ad_personalization`. Consent Mode stays denied until it answers; "Cookie settings" calls
+    `Cookiebot.renew()`. Withdrawing consent stops Google Analytics and Sentry as the stub flow does. The
+    policy names Cookiebot's hosts only while it is the chosen tool. Works with ads switched off.
+  - **Where:** `apps/web/features/consent`, `apps/web/app/layout.tsx`, `packages/ad-providers/src/csp-sources.ts`,
+    `apps/web/tests/support/policy-state.ts`; [../ads-and-consent.md](../ads-and-consent.md) section 6,
+    [../security.md](../security.md) section 3.
+  - **Depends on:** P8-BE-18.
+  - **Done when:** a visitor's answer in Cookiebot decides analytics on the website, and the tests below
+    pass without ever reaching Cookiebot, Google or Cloudflare.
+  - **Tests:** unit tests of the mapping (no Cookiebot yet and no answer are pending, an object that is not
+    Cookiebot's is a failed tool, each combination of statistics and marketing), of the adapter (events
+    re-read, stop listening, `renew` for Cookie settings, the same reading object while nothing changed), of
+    the script tag (id, `data-cbid`, attributes, nonce; none without a valid id), of the provider with
+    Cookiebot, and of the policy rule (Cookiebot's hosts only with Cookiebot). Playwright (Site-wide
+    Chromium) with a fake `uc.js` served by route interception that fires Cookiebot's events: with ads off
+    and a measurement id, accepting loads Google Analytics (faked) and declining does not; withdrawing
+    through Cookie settings stops page views; the policy names Cookiebot's hosts; no policy violation. The
+    existing consent, analytics and security-header specs still pass.
+  - **Built (2026-12-19):** [FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md).
+    `features/consent/lib/cookiebot.ts` (`cookiebotReading`, `cookiebotSignals`,
+    `createCookiebotConsentAdapter`, `COOKIEBOT_EVENTS`) and `components/cookiebot-script.tsx`
+    (`data-blockingmode="none"`, `data-consentmode="disabled"`, the nonce, `async`); the root layout renders it
+    after `ConsentModeScript` only with `COOKIEBOT`. `ConsentProvider` picks the page's adapter (stub or
+    Cookiebot) and reads it with `useSyncExternalStore`; the stub and Cookiebot adapters keep the same reading
+    object while the answer is unchanged (`keepSameReading`). `CONSENT_TOOL_CSP_SOURCES.COOKIEBOT` in
+    `@zappyo/ad-providers`; `policy-state.ts` waits for consent hosts too; the Google tag fake moved to
+    `tests/support/google-tag-fake.ts` for both specs.
+  - **Tests (passed, 2026-12-19):** `apps/web` `features/consent` and `lib/security-headers.test.ts` 7 files,
+    67 (whole unit suite 170 files, 1,051); Playwright `tests/site-wide/cookiebot.spec.ts` 2 ("Site-wide
+    Chromium", a fake `uc.js`; every Cookiebot, Google and Cloudflare host is routed, none reached), with
+    `analytics-settings.spec.ts` and `ads.spec.ts` 22 in all; `security-headers`, `analytics` and
+    `third-parties-and-images` (Desktop Chromium) 18, one of them the expected failure. Two mutations were
+    caught: listening to `CookiebotOnLoad` only failed the accept test, and no Cookiebot hosts in the policy
+    failed the first. Typecheck and lint clean. **Not verified:** the real Cookiebot (its banner's styles,
+    its frame and its requests under the enforced policy) is checked on staging with the owner's Domain
+    Group ID; Sentry's stop on withdrawal is covered by the existing unit tests, not by this spec; only the
+    `.com` hosts are allowed, not Cookiebot's EU CDN.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -603,3 +652,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-19 | P8-FE-12 done and ticked: the game page of a game with cross-origin isolation on is isolated (COOP `same-origin`, COEP `require-corp`), with no ads, and arriving and leaving are full page loads ([FE-0035](../decisions/FE-0035-cross-origin-isolated-game-pages.md)); verified with our threaded test game (`sample-threaded-worker.zip`) in the five browser projects. |
 | 2026-12-19 | P8-FE-12 fix: the production media host sent `Cross-Origin-Resource-Policy` twice on media files (server and location, merged); the server-level line is removed, and `scripts/src/proxy/production-headers.test.ts` now fails on any header the production config would send twice. |
 | 2026-12-19 | `features/ads/components/ad-slot.test.tsx` failed once in CI (run 50467622800): the test said "off screen" before the emptied slot had made its observer (an effect that can run just after the slot shows `emptied`), so nothing collapsed. The test now waits for that observer first. No product change. |
+| 2026-12-19 | P8-FE-13 ticked: the website loads Cookiebot (`uc.js`, the Domain Group ID, the nonce, no automatic blocking, its Consent Mode off) and maps its answer onto Consent Mode; its hosts are in the policy only while chosen ([FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md)). |

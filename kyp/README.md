@@ -260,7 +260,8 @@ to build next. Code and `kyp` must always tell the same story.
 > **Blocked:** sending the AdSense and H5 Games Ads applications (P5-PL-02: they review a live site on its
 > own domain, with the owner's Google accounts); live AdSense and H5 Games Ads delivery and the AdSense
 > host list checked against live reports (P5-FE-07, P5-FE-09, P5-FE-13); the adapter for a Google-certified
-> consent tool, which the owner chooses (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case);
+> consent tool (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case), since built for Cookiebot
+> in Phase 8 (P8-FE-13, P8-AD-17, P8-BE-18);
 > provider report fetching and its numbers (P5-BE-11, P5-AD-10).
 >
 > **Phase 6 — Developer Submission System is built and tested; what is left waits for the owner's Gmail details**
@@ -326,7 +327,10 @@ to build next. Code and `kyp` must always tell the same story.
 > for staging).
 >
 > Follow-ups (2026-12-19): admins choose the website's accent colour (purple, coral, blue, violet or green)
-> in General settings, and every page uses it (P8-BE-16, P8-FE-11, P8-AD-14).
+> in General settings, and every page uses it (P8-BE-16, P8-FE-11, P8-AD-14). Cookiebot is the consent
+> tool (owner's answer 9): admins choose it and enter its Domain Group ID, and the website loads it and
+> follows its answer, with ads on or off (P8-BE-18, P8-FE-13, P8-AD-17,
+> [FE-0036](./frontend/decisions/FE-0036-cookiebot-consent-adapter.md)).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).

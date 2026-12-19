@@ -23,17 +23,18 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 > - **Phase 4 — built, Blocked** on P4-FE-03's check in Google's validators (a person): metadata, sitemaps,
 >   `robots.txt`, structured data, redirects, CMS pages and previews, the blog, the FAQ, the admins' menus,
 >   breadcrumbs and the site crawl, and the maintenance page.
-> - **Phase 5 — built, Blocked** on Google's approval and the owner's consent tool: ad slots, the provider
->   adapters in `packages/ad-providers` (tested with the test provider and mocked Google scripts), Consent
->   Mode with a stub consent banner, in-game ads through the SDK, `ads.txt` and the emergency off switch.
+> - **Phase 5 — built, Blocked** on Google's approval: ad slots, the provider adapters in
+>   `packages/ad-providers` (tested with the test provider and mocked Google scripts), Consent Mode with a
+>   stub consent banner, in-game ads through the SDK, `ads.txt` and the emergency off switch. The consent
+>   tool, Cookiebot, is built in Phase 8 (P8-FE-13); it waits only for the owner's account.
 > - **Phase 6 — built, Blocked** on a real mailbox (the owner's Gmail details): `/submit-game` with uploads
 >   through `packages/upload-client`, the verify and status pages, `/contact-us`, the game report dialog
 >   and the bot check.
 > - **Phase 7 — built, Blocked** on ad revenue numbers and the per-region consent rule: our own analytics
 >   client, the optional Google Analytics after consent, and real trending and popular lists.
 > - **Phase 8 — in progress:** the JavaScript budget and Lighthouse gates in CI (P8-FE-02), the image,
->   font and third-party audit (P8-FE-03) and the admins' accent colour on every page (P8-FE-11, 2026-12-19)
->   are done. Built and tested here, each waiting for something
+>   font and third-party audit (P8-FE-03) the admins' accent colour on every page (P8-FE-11, 2026-12-19)
+>   and Cookiebot as the consent tool (P8-FE-13, 2026-12-19; its account is the owner's) are done. Built and tested here, each waiting for something
 >   outside the code: the Lighthouse numbers on the production build behind the CDN (P8-FE-01), the manual
 >   accessibility review (P8-FE-04), real devices (P8-FE-05), Construct and the Unity fallback (P8-FE-06),
 >   the enforced CSP on the production-like environment (P8-FE-07; it is enforced in the code and every
