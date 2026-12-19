@@ -287,6 +287,8 @@ packages/database/
 │   ├── seed/                      Exported as @zappyo/database/seed: seedReferenceData() (run-seed.ts) runs
 │   │                              seedPermissionsAndRoles(), seedSettings(), seedHomepageSections(), seedPolicyPages(),
 │   │                              seedNavigationMenus() and seedAdvertising(); seedFirstAdmin() (first-admin.ts).
+│   │                              policy-texts/: one file per policy page, the HTML builders and the owner
+│   │                              placeholders (P8-BE-19).
 │   │                              The permission list itself is in @zappyo/validation. No demo data here: the demo
 │   │                              catalogue is `pnpm db:seed:demo` in `scripts/src/demo/` (decision 0024)
 │   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases,

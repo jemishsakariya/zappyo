@@ -799,6 +799,97 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
     reach), so it runs in CI's integration job. **`pnpm prod:check` and `pnpm backup:check` were not run
     here** (not enough disk); CI runs them, and they are what start the real stack with the two users.
 
+### Follow-ups (owner answers, 2026-12-19)
+
+Work that follows from the owner's answers of 2026-12-19.
+
+- [x] **P8-BE-19 — Legal and policy pages written**
+  - **Do:** The owner asked (answer 21) for the best legal pages, modelled on similar platforms. Look at what
+    comparable game sites' legal pages cover (privacy, terms, cookies, children, copyright and takedown,
+    developer distribution terms, acceptable use, content reporting), then replace the starter text of the
+    eleven seeded policy pages (P4-BE-12) with complete pages in plain English, in our own words (nothing
+    copied), that match what the code does: the data each feature stores and for how long, the cookies and
+    browser storage the site sets, account deletion, raw IP addresses never stored, the per-tab analytics id,
+    Cookiebot as the consent tool (answer 9), Gmail SMTP for email (answer 11), Cloudflare and Turnstile
+    (answer 12), Sentry in production and in the browser only after consent (answer 14), no ads at launch
+    (answer 23: the ad paragraphs say what changes when ads start), no off-server backups, and the hosting
+    provider not chosen yet. Facts only the owner knows go in `[OWNER: …]` placeholders, listed below. Keep
+    the slugs; add no page unless the spec or the research needs one. The six pages with legal weight keep
+    `needsLegalReview`: the text is careful but it is not legal advice, and a lawyer still checks it before
+    launch (kyp/security.md section 6). The "Starter text" note goes from every page whose text is complete
+    apart from the placeholders. The seed creates a page only when its slug is missing, so a database seeded
+    before this step keeps the old starter text (no production database exists yet; on a development
+    database, delete the drafts and seed again, or paste the new text in the admin panel).
+  - **Where:** `packages/database/src/seed/policy-pages.ts` and one file per page in
+    `packages/database/src/seed/policy-texts/`; tests beside them and in `apps/api/src/modules/pages/`;
+    [../../security.md](../../security.md) section 6, [../database-design.md](../database-design.md)
+    section 15, [../README.md](../README.md).
+  - **Depends on:** the owner's answers of 2026-12-19.
+  - **Done when:** every page reads as finished text apart from the owner placeholders, says nothing the
+    code does not do, and passes the sanitiser unchanged.
+  - **Tests:** `packages/database` unit `policy-pages.test.ts` (every page has the headings expected for it,
+    no page has the "Starter text" note, every bracketed text is an `[OWNER: …]` placeholder from the known
+    list, the six legal pages are still flagged); `apps/api` unit `pages/policy-pages.test.ts` (each page
+    passes the sanitiser unchanged and fits the page length limit; the cookie names in the cookie policy are
+    the ones the API sets); `packages/database` integration `seed.integration.test.ts`; the whole
+    `packages/database` unit suite; `pnpm kyp:check-links`.
+  - **Built (2026-12-19):** `packages/database/src/seed/policy-texts/`: one file per page (`about-us.ts`,
+    `privacy-policy.ts`, `terms-and-conditions.ts`, `cookie-policy.ts`, `disclaimer.ts`,
+    `developer-terms.ts`, `submission-guidelines.ts`, `copyright-and-takedown.ts`, `advertising-policy.ts`,
+    `community-guidelines.ts`, `content-reporting-policy.ts`), small HTML builders that write exactly what
+    the sanitiser keeps (`policy-html.ts`, which now holds the `PolicyPage` type) and the placeholders
+    (`owner-placeholders.ts`). `policy-pages.ts` keeps the seeder and lists the pages in the same order with
+    the same slugs and titles; no page was added (the spec's list already covers what the research found,
+    and children's privacy, transfers and US state rights are sections of the privacy policy). The starter
+    note is gone from all eleven pages; the six with legal weight stay flagged. Each page file names the code
+    it was checked against.
+    **Research** (structure and topics only, read through a fetch service on 2026-12-19; nothing copied):
+    Poki's Privacy Center (<https://poki.com/en/privacy>) and Terms of Use
+    (<https://poki.com/ua/c/terms-of-use>); CrazyGames' privacy and cookie policy
+    (<https://www.crazygames.com/privacy-policy>) and publishing requirements
+    (<https://docs.crazygames.com/requirements/intro/>); itch.io's Terms of Service
+    (<https://itch.io/docs/legal/terms>); Newgrounds' Terms of Use
+    (<https://www.newgrounds.com/wiki/help-information/terms-of-use>); Kongregate's privacy policy
+    (<https://www.kongregate.com/privacy>) and its Upload Agreement summary
+    (<https://blog.kongregate.com/hc/en-us/articles/44180156178317-CONTRACT-What-is-the-Upload-Agreement>);
+    GameDistribution's developer licence agreement (<https://static.gamedistribution.com/terms/developer.html>).
+    Armor Games' terms, itch.io's DMCA page and GameDistribution's terms page answered 404. The notice and
+    counter-notice lists follow 17 U.S.C. 512 and the EU Digital Services Act (article 16); the reporting
+    policy's statement of reasons and second look follow the DSA's notice-and-action rules.
+    **Owner placeholders** (an admin replaces each in the page editor): `[OWNER: legal name]`,
+    `[OWNER: postal address]`, `[OWNER: country of establishment]`, `[OWNER: contact email]`,
+    `[OWNER: minimum age]` (the code sets none: registration asks no age), `[OWNER: governing law]`,
+    `[OWNER: courts]`, `[OWNER: hosting provider and country]`,
+    `[OWNER: EU and UK representative, if needed]`, `[OWNER: designated copyright agent]`.
+    **Choices in the text for the owner and the lawyer to confirm:** liability limited to 100 euros (terms
+    and developer terms); developers must be adults (or a parent accepts); a game removed within 14 days of
+    the developer's request; reports reviewed within 7 days; a second look asked within 6 months; developers
+    told by email before ads start on their game's page; ad revenue is Zappyo's unless a separate agreement
+    says otherwise. **Not legal advice:** the texts are careful but a lawyer still reviews the six flagged
+    pages before launch (kyp/security.md section 6). **Existing databases** keep the old starter text (the
+    seed skips a slug that exists); there is no production database yet. On a development database, move the
+    eleven drafts to the bin and delete them forever, then run `pnpm db:seed`, or paste the text in.
+    **Where code and docs differ, written down:** the player sign-up records no age and no acceptance of the
+    terms; there is no admin screen to suspend a player account (the terms reserve the right; `is_active`
+    exists); reporters get no automatic email about the outcome (the text says "may write"); a failing daily
+    check of an outside game does not hide it on its own (the text says "may be hidden"); kyp/security.md
+    still lists backups (decision 0033) although the owner keeps none off the server, so the privacy policy
+    promises no backup period; the admin panel still calls a flagged page a "starter text"; the footer's
+    Legal menu does not link the cookie policy (admins can add it in Navigation).
+  - **Tests (passed, 2026-12-19):** `packages/database` unit `src/seed/policy-pages.test.ts` (38: the
+    eleven pages in order; each page's `h2` sections exactly as written; no "Starter text" note, no writer's
+    instructions such as "Describe…", no "TODO"; every bracketed text is a known `[OWNER: …]` placeholder and
+    every placeholder is used; the six legal pages flagged; every internal link leads to a seeded page,
+    `/contact-us` or `/submit-game`; the privacy policy says there are no ads and names Cookiebot, Gmail,
+    Cloudflare, Turnstile and Sentry), then the whole `packages/database` unit suite (7 files, 124 passed).
+    `apps/api` unit `src/modules/pages/policy-pages.test.ts` (12: each page's slug valid and unreserved, its
+    HTML unchanged by the sanitiser, within `PAGE_CONTENT_HTML_MAX_LENGTH`; the cookie policy names
+    `playerSessionCookie(true)` and `ratingVoterCookie(true)`), then the whole `apps/api` unit suite (75
+    files, 761 passed). `packages/database` integration `seed.integration.test.ts` (15 passed). `apps/web`
+    `components/rich-text.test.tsx` and `features/cms` (2 files, 7 passed: the renderer of CMS pages,
+    including tables). Typechecks of `@zappyo/database` and `@zappyo/api`; eslint and prettier on the
+    changed files; `pnpm kyp:check-links`.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -871,3 +962,4 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 (the site accent setting) and P8-BE-17 (separate database users). |
 | 2026-12-19 | P8-BE-16 ticked: `accent` in the `general` settings group (purple, coral, blue, violet or green; purple by default and for a group stored before it, without a migration) and in `GET /v1/settings`. |
 | 2026-12-19 | P8-BE-17 ticked: the API and the worker connect as `zappyo_app` (rows only), the migrate step creates or resets it after every migration with `POSTGRES_APP_PASSWORD`, the analytics partition functions run with their owner's rights, and a restore leaves the dump's grants out ([BE-0044](../decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). `pnpm prod:check`, `pnpm backup:check` and the backup image test are left to CI. |
+| 2026-12-19 | P8-BE-19 ticked: the eleven policy pages have complete texts (one file per page in `seed/policy-texts/`), written after reviewing comparable game sites' legal pages and checked against the code; ten `[OWNER: …]` placeholders; the six legal pages stay flagged for the lawyer. |

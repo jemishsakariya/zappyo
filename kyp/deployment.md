@@ -530,7 +530,8 @@ Completed in Phase 8.
   (decision 0031 section 3).
 - [ ] Core Web Vitals targets met on key pages.
 - [ ] `robots.txt`, sitemap and Search Console verification in place; admin and game hosts are noindex.
-- [ ] Policy pages written by the team, reviewed by a lawyer (decided 2026-12-05; scope in
+- [ ] Policy pages written by the team (texts done, P8-BE-19; the owner fills in the `[OWNER: …]`
+  placeholders), reviewed by a lawyer (decided 2026-12-05; scope in
   [security.md](./security.md#6-privacy-and-compliance-notes) section 6) and published.
 - [ ] Application sent to add `play.zappyo.games` to the Public Suffix List ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
 - [ ] Consent tool (Cookiebot, decision 0038 point 7) live. Ads, `ads.txt` and the ad providers come after
