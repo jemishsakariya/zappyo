@@ -29,8 +29,9 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 >   and the bot check.
 > - **Phase 7 — built, Blocked** on ad revenue numbers and the per-region consent rule: our own analytics
 >   client, the optional Google Analytics after consent, and real trending and popular lists.
-> - **Phase 8 — in progress:** the JavaScript budget and Lighthouse gates in CI (P8-FE-02) and the image,
->   font and third-party audit (P8-FE-03) are done. Built and tested here, each waiting for something
+> - **Phase 8 — in progress:** the JavaScript budget and Lighthouse gates in CI (P8-FE-02), the image,
+>   font and third-party audit (P8-FE-03) and the admins' accent colour on every page (P8-FE-11, 2026-12-19)
+>   are done. Built and tested here, each waiting for something
 >   outside the code: the Lighthouse numbers on the production build behind the CDN (P8-FE-01), the manual
 >   accessibility review (P8-FE-04), real devices (P8-FE-05), Construct and the Unity fallback (P8-FE-06),
 >   the enforced CSP on the production-like environment (P8-FE-07; it is enforced in the code and every

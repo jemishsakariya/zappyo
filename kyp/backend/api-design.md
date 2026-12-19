@@ -623,7 +623,11 @@ gives no such badge; `googleAnalyticsMeasurementId`, empty or a `G-` id, upper-c
 `orientation`, `isFullscreenAllowed`, `loadingTimeoutSeconds` 5–600, defaults those of
 `DEFAULT_RUNTIME_CONFIG`). `playerDefaults` has a schema default, so a save from a screen built before it
 (the Games screen sends only its three fields) stores the defaults; a screen that edits it must send it back.
-No Phase 7 group has a secret field.
+No Phase 7 group has a secret field. Phase 8 adds `accent` to `general` (P8-BE-16: `purple`, the default,
+`coral`, `blue`, `violet` or `green`, [../frontend/ui-ux-design-system.md](../frontend/ui-ux-design-system.md)
+section 3.3). Like `playerDefaults` it has a schema default, so a save without it stores `purple`; a row
+stored before it reads as `purple` because a stored group is always read on top of its defaults, so no
+migration was needed.
 
 How the Phase 7 settings are read (built, P7-BE-10 and P7-BE-11,
 [BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)):
@@ -657,8 +661,10 @@ How the settings endpoints behave (built in P1-BE-21):
   schema (`400 VALIDATION_ERROR`, details `values.<field>`). In `secrets` a string sets a secret, `null`
   clears it and a missing name keeps it; an unknown name is `400`. An `updatedAt` that is not the stored one
   is `409 STALE_UPDATE`. An unknown group is `400` (the path is validated against the group list).
-- `GET /v1/settings` answers `{ siteName, tagline, defaultTheme, branding: { logoUrl, iconUrl, faviconUrl },
-  maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built field by field.
+- `GET /v1/settings` answers `{ siteName, tagline, defaultTheme, accent, branding: { logoUrl, iconUrl,
+  faviconUrl }, maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built
+  field by field. `accent` (P8-BE-16) is the `general` group's accent colour (`purple`, `coral`, `blue`,
+  `violet` or `green`); an answer without it reads as `purple`.
   `trustedExternalDomains` (from the `games` group, P2-FE-08) is what the website's `frame-src` allows
   ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md));
   an answer without it reads as an empty list. `registrationOpen` (P3-BE-09), `adSources` (P5) and

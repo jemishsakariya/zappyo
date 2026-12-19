@@ -8,7 +8,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > only for something outside the code: the owner's Construct build and a Unity build with the decompression
 > fallback (Phase 2), the ad providers' approval before ad reports can be fetched (Phase 5, P5-BE-11, not
 > built), the owner's Gmail details for real email (Phase 6), and ad revenue numbers and the legal review's
-> consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09 and 12 are done; P8-BE-02,
+> consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15 and 16 are done; P8-BE-02,
 > 03, 04, 08, 10, 11 and 13 are built and run locally and wait for a staging server (P8-BE-08 also for the
 > target traffic, P8-BE-13 for a second person); P8-BE-14, this docs pass, waits for a second person's
 > review. The plan status of each phase is in [plans/README.md](./plans/README.md); the status of each

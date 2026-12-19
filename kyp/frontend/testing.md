@@ -105,7 +105,9 @@ collecting off, set a Google Analytics id with the STUB consent banner (the Goog
 every public game: the test seeds daily statistics and play counts for six games of its own, sets the badge
 counts to 2 and 3, runs the real job once (`pnpm --filter @zappyo/worker run-job compute-trending`, BE-0034),
 checks `/popular-games`, `/trending-games` and the homepage's trending, most-played and category sections
-(also on a Pixel 7 context), and puts every game's scores, the homepage and the settings back.
+(also on a Pixel 7 context), and puts every game's scores, the homepage and the settings back. The accent
+test (`tests/site-wide/accent.spec.ts`, P8-FE-11) stores `green`, then `purple`, in the `general` group,
+checks `data-accent` on `<html>` and the colour `--acc` paints, and puts the group back.
 
 **Known limitations of the other browsers (P8-FE-05),** each skipped in its test with the reason: headless
 Firefox crashes (the page process) while axe reads the contact form and the report dialog with their field

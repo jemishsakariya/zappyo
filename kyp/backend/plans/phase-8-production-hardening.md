@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 7 done; platform step P8-PL-01 in [../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md) (plan review). Several steps run together with platform steps P8-PL-04 to P8-PL-12. |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -703,7 +703,7 @@ questions and team choices for the phase are in
 
 Work that needs nothing from the owner, recorded as gaps in the docs passes.
 
-- [ ] **P8-BE-16 — The site accent setting**
+- [x] **P8-BE-16 — The site accent setting**
   - **Do:** Add `accent` to the `general` settings group: one of `purple` (the default, from the logo),
     `coral`, `blue`, `violet` or `green` ([../../frontend/ui-ux-design-system.md](../../frontend/ui-ux-design-system.md)
     section 3.3, [FE-0009](../../frontend/decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)).
@@ -715,6 +715,28 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
   - **Tests:** validation unit tests (the five accepted, anything else refused, a stored group without the
     field reads `purple`); the settings integration test (save `general` with an accent; `GET /v1/settings`
     answers it; an old stored row without it answers `purple`).
+  - **Built (2026-12-19):** `ACCENTS`, `AccentSchema`, `Accent` and `DEFAULT_ACCENT` in
+    `packages/validation/src/settings/settings.schemas.ts`; `GeneralSettingsSchema.accent` and
+    `PublicSettingsSchema.accent` are `AccentSchema.default('purple')`, and `SETTINGS_DEFAULTS.general`
+    holds `accent: 'purple'`. No migration: the API already reads a stored group on top of its defaults
+    (`valuesOf` in `settings.service.ts`), so a row saved before the field reads as purple, and the schema
+    default also lets a save from a screen built before the field store purple. `buildPublicSettings` adds
+    `accent` from the `general` group. Saving `general` refreshes the `settings` (and `seo`) cache tags as
+    before, so the website sees the change at once.
+  - **Tests (passed, 2026-12-19):** `packages/validation` `settings.schemas.test.ts` with
+    `branding.schemas.test.ts` (26; new: the five accepted and `pink`, `Green`, empty, `null` and a number
+    refused; purple by default and for a group stored without the field; the public answer carries the
+    accent and reads an old answer as purple), then the whole `packages/validation` suite (59 files, 1,122
+    passed). `apps/api` integration `src/modules/settings` (7 files) with
+    `src/common/cache/cache-refresh.integration.test.ts`: 8 files, 83 passed; new in
+    `settings.routes.integration.test.ts`: saving `general` with `green` shows it in `GET /v1/settings` at
+    once, `pink` is refused on `values.accent` with nothing saved, and a stored row without the field reads as
+    purple in the admin group and the public answer; the public answer's full shape and the save of an old
+    screen's values (stored as purple) are updated; `settings.public-secrets.integration.test.ts` lists
+    `accent` among the public keys. `packages/database` integration `seed.integration.test.ts` (15 passed).
+    The whole `apps/api` unit suite (75 files, 760 passed); typechecks of `@zappyo/validation` and
+    `@zappyo/api`; eslint and prettier on the changed files. The admin save reaching `GET /v1/settings` is
+    also checked in a browser by P8-AD-14's Playwright test.
 
 - [ ] **P8-BE-17 — Separate database users**
   - **Do:** The API and the worker connect as `zappyo_app`, which can read and write rows but not change the
@@ -804,3 +826,4 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
 | 2026-12-18 | Added P8-BE-15: bin endpoints for pages and posts, for the admin bin of P8-AD-11. |
 | 2026-12-18 | P8-BE-15 ticked: pages and posts list their bin with `?deleted=only` and come back as drafts with `POST …/restore` (`409` for a taken slug or an item not in the bin). The plan text is corrected to the games design that was built. New migration `20261218100000_keep_binned_page_and_post_rows` and [BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md): a binned page or post keeps its SEO row and revisions. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 (the site accent setting) and P8-BE-17 (separate database users). |
+| 2026-12-19 | P8-BE-16 ticked: `accent` in the `general` settings group (purple, coral, blue, violet or green; purple by default and for a group stored before it, without a migration) and in `GET /v1/settings`. |

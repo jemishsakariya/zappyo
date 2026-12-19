@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 to 7 done. A production-like environment from the Phase 8 overview plan (real domains or staging domains, CDN in front). |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -451,7 +451,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 
 ### Follow-ups (2026-12-19)
 
-- [ ] **P8-FE-11 — The accent on the website**
+- [x] **P8-FE-11 — The accent on the website**
   - **Do:** The root layout sets `data-accent` on `<html>` from the public settings' `accent` (P8-BE-16);
     purple, the default, sets nothing. The tokens exist (`tokens.css`).
   - **Where:** `apps/web/app/layout.tsx` and the settings reader.
@@ -459,6 +459,29 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Done when:** an accent chosen in the admin panel shows on the website.
   - **Tests:** a unit test of the attribute for each accent and for purple; a Playwright test that sets
     `green` through the API, sees `data-accent="green"` and the green `--acc` on a page, and sets purple back.
+  - **Built (2026-12-19):** `apps/web/features/theme/lib/site-accent.ts`: `loadSiteAccent()` reads `accent`
+    from the cached public settings (purple when the API cannot answer, like `loadDefaultTheme`) and
+    `accentAttributeOf()` gives the `data-accent` value (none for purple). The root layout
+    (`app/layout.tsx`) sets `data-accent` on `<html>` next to `data-theme`. The inline theme script and
+    `global-error.tsx` (its own `<html>`, always dark) are unchanged: the accent is the same for every
+    visitor, so nothing has to be applied before paint, and the error page stays purple. The Playwright
+    test sets the setting as the other site-wide tests do: written to the stored `general` group as an
+    admin save writes it, the API's cached public settings dropped and the website's `settings` tag
+    refreshed (`tests/support/accent-state.ts`); the admin save through the API is P8-AD-14's test. The
+    comment above the accents in `packages/ui/src/tokens/tokens.css` now says where they are set.
+  - **Tests (passed, 2026-12-19):** unit `features/theme/lib/site-accent.test.ts` (8: no attribute for
+    purple, the name for coral, blue, violet and green, every accent covered; the accent from the settings,
+    purple when the API fails) with the files whose settings samples gained `accent` and the settings
+    service test (5 files, 33 passed); then the whole `apps/web` unit suite (165 files, 984 passed).
+    Playwright `tests/site-wide/accent.spec.ts` in "Site-wide Chromium" (`--no-deps`): with `green` stored,
+    `<html>` has `data-accent="green"` and its `--acc` paints the dark theme's green token, then with purple
+    stored the attribute is gone and `--acc` is purple; the `general` group is put back (1 passed; the first
+    run failed because the build writes the tokens in `lab()`, so the colours are now compared painted on a
+    canvas). `tests/theme.spec.ts` and `tests/visual-review.spec.ts` in Desktop Chromium (11 passed, with
+    `--update-snapshots none`: purple adds no attribute, so no approved picture changed). The other
+    screenshot files (`home`, `shell`, `gallery`, `category`, `game-page-content`) were not run.
+    `packages/ui` `src/tokens` unit tests (78 passed, after the comment change). `apps/web` typecheck;
+    eslint and prettier on the changed files; `pnpm kyp:check-links`.
 
 - [ ] **P8-FE-12 — Cross-origin isolated games, verified**
   - **Do:** Prove the per-game cross-origin isolation option with a threaded game of our own (a worker that
@@ -536,3 +559,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-17 | P8-FE-10 docs pass done (not ticked, Blocked row: the second person's review): every `kyp/frontend` doc read against the code and corrected; see the step's "Built" note. |
 | 2026-12-18 | The six Phone Chromium gallery pictures (`gallery`, `game-surfaces`, `sections`, dark and light) replaced by the ones CI drew: the seed footer's new Contact us link (P8-PL-14) adds a row to the Company column on phones, 44 px. The desktop pictures did not change. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-FE-11 (the accent on the website) and P8-FE-12 (cross-origin isolated games, verified with a threaded test game). |
+| 2026-12-19 | P8-FE-11 ticked: the root layout sets `data-accent` on `<html>` from the public settings' accent; purple sets nothing. |

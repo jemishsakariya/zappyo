@@ -317,6 +317,9 @@ to build next. Code and `kyp` must always tell the same story.
 > (`pnpm test:smoke`) runs after each staging deploy (P8-PL-11 waits for the first green nightly run and
 > for staging).
 >
+> Follow-ups (2026-12-19): admins choose the website's accent colour (purple, coral, blue, violet or green)
+> in General settings, and every page uses it (P8-BE-16, P8-FE-11, P8-AD-14).
+>
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).
 > Owner answers and team choices: [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md)

@@ -13,6 +13,7 @@ describe('loadBrand', () => {
       siteName: 'Zappyo Games',
       tagline: 'Play now',
       defaultTheme: 'dark',
+      accent: 'purple',
       branding: {
         logoUrl: 'https://media.zappyo.games/media/logo.webp',
         iconUrl: null,
