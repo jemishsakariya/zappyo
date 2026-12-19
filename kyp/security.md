@@ -375,11 +375,11 @@ from the outside that the separation still holds:
 
 | What | Check | Result |
 |---|---|---|
-| One wildcard (`domain`, `*.domain`) covers every host, game and preview hosts included | The production-stack check's test certificate names only those two (`scripts/src/prod-check/tls.ts`, `plan.test.ts`); every outside check verifies it. `game-isolation.outside.test.ts` connects to a game and a preview host | Runs in CI's "Production stack check" |
-| A name two labels deep (`x.play.zappyo.games`, `admin.{key}.zappyo.games`) gets no certificate | `game-isolation.outside.test.ts`, `production-hosts.test.ts` | Unit test passed; the outside check runs in CI |
+| One wildcard (`domain`, `*.domain`) covers every host, game and preview hosts included | The production-stack check's test certificate names only those two (`scripts/src/prod-check/tls.ts`, `plan.test.ts`); every outside check verifies it. `game-isolation.outside.test.ts` connects to a game and a preview host | Verified: CI run 50494790523, "Production stack check" |
+| A name two labels deep (`x.play.zappyo.games`, `admin.{key}.zappyo.games`) gets no certificate | `game-isolation.outside.test.ts`, `production-hosts.test.ts` | Verified (unit test, and CI run 50494790523) |
 | Each name reaches its own server block, on production and staging values; the other stack's names are refused; no production name starts with `s` | `scripts/src/proxy/production-hosts.test.ts` (32 cases) and, by hand on 2026-12-19, the real `nginx:1.30-alpine` with the template and a `zappyo.games`/`*.zappyo.games` test certificate (all named, game and preview hosts verified; deeper names and the other stack's names refused at the handshake) | Verified |
-| A game host serves no website, admin or API path; a preview host refuses them | `game-isolation.outside.test.ts` (`/`, `/login`, `/games`, `/api/v1/settings`, `/api/v1/admin/auth/session`) | Runs in CI |
-| One game's build is not served on another game's host | `game-isolation.outside.test.ts` | Runs in CI |
-| A game origin gets no CORS answer from the API, and its logins (website and admin) are refused with `CSRF_FAILED` | `game-isolation.outside.test.ts` | Runs in CI |
-| The session cookie is `__Host-`, `Secure`, `Path=/`, without `Domain` | `player-access.outside.test.ts` | Runs in CI |
+| A game host serves no website, admin or API path; a preview host refuses them | `game-isolation.outside.test.ts` (`/`, `/login`, `/games`, `/api/v1/settings`, `/api/v1/admin/auth/session`) | Verified: CI run 50494790523 |
+| One game's build is not served on another game's host | `game-isolation.outside.test.ts` | Verified: CI run 50494790523 |
+| A game origin gets no CORS answer from the API, and its logins (website and admin) are refused with `CSRF_FAILED` | `game-isolation.outside.test.ts` | Verified: CI run 50494790523 |
+| The session cookie is `__Host-`, `Secure`, `Path=/`, without `Domain` | `player-access.outside.test.ts` | Verified: CI run 50494790523 |
 | The website's `frame-src` (`https://*.zappyo.games`) also matches our named hosts | The admin panel sends `frame-ancestors 'none'` (`game-isolation.outside.test.ts`, `security-headers.outside.test.ts`); assets and uploads serve no pages | Accepted (decision 0039) |

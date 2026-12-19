@@ -802,7 +802,7 @@ Write each one into its step, or in a decision record where it is a real choice.
     **Tests (passed, 2026-12-18):** a fifth test in `scripts/src/repository/dependabot.test.ts` (both image
     entries ignore major versions; it fails on the previous file).
 
-- [ ] **P8-PL-15 — Every host one label under `zappyo.games` (decision 0039)**
+- [x] **P8-PL-15 — Every host one label under `zappyo.games` (decision 0039)**
   - **Do:** The owner keeps Cloudflare's free plan, with no second domain and no paid certificate
     (2026-12-19). Move the game and preview hosts from `{gameKey}.play.zappyo.games` to
     `{gameKey}.zappyo.games` (the game's key, not its slug), and staging from `*.staging.zappyo.games` to
@@ -826,7 +826,7 @@ Write each one into its step, or in a decision record where it is a real choice.
     (`scripts/src/prod-check/plan.test.ts`); the outside-access target for production and staging
     (`target.test.ts`); `tests/outside-access/src/game-isolation.outside.test.ts` and the `__Host-` cookie
     check in `player-access.outside.test.ts`, run by `pnpm prod:check` (CI's "Production stack check").
-  - **Built (2026-12-19), not ticked until CI's "Production stack check" passes:** the API makes keys
+  - **Built (2026-12-19):** the API makes keys
     starting with `GAME_KEY_PREFIX` (default `g`) for games, drafts and submission previews; the Compose file
     reads `ZAPPYO_SITE_HOST`, `ZAPPYO_HOST_PREFIX` and `GAME_KEY_PREFIX`, and `GAME_DOMAIN` is
     `ZAPPYO_DOMAIN`; the production proxy's named hosts use the prefix and its game and preview patterns
@@ -852,6 +852,16 @@ Write each one into its step, or in a decision record where it is a real choice.
     the other stack's names were refused at the handshake. Not run here: `pnpm prod:check`, because this
     container cannot reach Alpine's package mirror to build the images (`apk upgrade` exits 99); it runs in
     CI.
+  - **Tests (passed, 2026-12-19), in CI:** run 50494790523 (commit `83a4180`), job "Production stack check":
+    the stack served with a certificate for `zappyo.test` and `*.zappyo.test` only;
+    `game-isolation.outside.test.ts` 16 of 16, the other outside checks 173 passed (the player file skipped in
+    that run, as designed), then `player-access.outside.test.ts` with registered players 5 of 5 (the
+    `__Host-` cookie check included), plain HTTP and the game-file headers through the proxy. The release
+    stack scenarios (with scenario 5's `g` key) passed in the same run. Its one failed job, the admin
+    panel's Chromium tests, was `security-review.spec.ts` sending a contact message: `429` three times, from
+    the shared 300-a-minute public limit that the parallel tests fill from one address, which the helper did
+    not clear. `apps/admin/tests/support/inbox.ts` now clears it too; `security-review.spec.ts` and
+    `inboxes.spec.ts` pass locally on Desktop Chromium (10 tests).
 
 ## Testing summary
 
@@ -943,3 +953,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-19 | Area plan: P8-BE-19 ticked (owner's answer 21): the policy pages are written in full, from a review of comparable game sites' legal pages and the code, with `[OWNER: …]` placeholders for the legal name, address, country, contact email, minimum age, governing law, courts, hosting provider, EU and UK representative and copyright agent. The lawyer's review is still needed before the six legal pages are published. |
 | 2026-12-19 | Area plans: Cookiebot built as the consent tool (owner's answer 9): P8-BE-18, P8-FE-13 and P8-AD-17 ticked ([FE-0036](../frontend/decisions/FE-0036-cookiebot-consent-adapter.md)). Works with ads switched off. The owner's Cookiebot account and Domain Group ID are steps in [../owner-launch-steps.md](../owner-launch-steps.md) section 3.1. |
 | 2026-12-19 | P8-PL-15 added and built (owner's choice: no second domain, no paid certificate; games by ID): every host one label under `zappyo.games`, staging `staging.`/`staging-…` with `s` game keys, the Cloudflare setup rewritten for the free plan, new isolation checks; decision 0039 supersedes the `play.` level and the Public Suffix List entry of decision 0016, whose blocked row is removed. Ticked after CI's production stack check. |
+| 2026-12-19 | P8-PL-15 ticked: CI run 50494790523 passed the production stack check with the new isolation checks; the admin test helper for public posts also clears the shared public per-minute limit (a `429` in that run's admin Chromium job). |
