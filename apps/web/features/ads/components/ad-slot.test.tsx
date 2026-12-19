@@ -57,8 +57,14 @@ function scrollNear(): void {
   });
 }
 
-/** The emptied slots are seen on the screen (`true`) or have left it (`false`). */
-function onScreen(isIntersecting: boolean): void {
+/**
+ * The emptied slots are seen on the screen (`true`) or have left it (`false`). Waits first for the observer
+ * an emptied slot makes in an effect, which can run a moment after the slot shows `emptied`.
+ */
+async function onScreen(isIntersecting: boolean): Promise<void> {
+  await waitFor(() => {
+    expect(observers.some(({ options }) => options === undefined)).toBe(true);
+  });
   act(() => {
     for (const { callback, options } of observers) {
       if (options === undefined) {
@@ -181,10 +187,10 @@ describe('AdSlot', () => {
       expect(screen.getByTestId('ad-box').textContent).toBe('');
 
       // Still seen: the room stays, so nothing under it moves.
-      onScreen(true);
+      await onScreen(true);
       expect(slot?.getAttribute('data-ad-state')).toBe('emptied');
       // Off the screen: label and box go together.
-      onScreen(false);
+      await onScreen(false);
       await waitFor(() => {
         expect(container.innerHTML).toBe('');
       });
@@ -266,7 +272,7 @@ describe('AdSlot', () => {
         'emptied',
       );
     });
-    onScreen(false);
+    await onScreen(false);
     await waitFor(() => {
       expect(screen.queryByTestId('ad-box')).toBeNull();
     });
