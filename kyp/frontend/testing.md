@@ -173,7 +173,7 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 | 2 | Theme switch changes the theme, survives a reload, and causes no flash | 1 |
 | 3 | 404 page for an unknown URL with a real 404 status | 1 |
 | 4 | A real HTML5 game: Play → loading → playing; Restart; Fullscreen and exit (Play, playing and Restart on the game page: `tests/game-page.spec.ts`, P2-FE-13; the real upload and serving, and Fullscreen: `tests/e2e/real-builds/game-page.spec.ts`, P2-FE-15) | 2 |
-| 5 | A real Phaser game and a real Unity WebGL game reach `playing` (both in `tests/e2e/real-builds/game-page.spec.ts`; Unity with an open-source Brotli build and its Gzip and uncompressed variants re-packed from it, decision 0023; the decompression-fallback mode waits for the owner's build) | 2 |
+| 5 | A real Phaser game and a real Unity WebGL game reach `playing` (both in `tests/e2e/real-builds/game-page.spec.ts`; Unity with an open-source Brotli build and its Gzip and uncompressed variants re-packed from it, decision 0023; the decompression-fallback mode is not verified: there is no build, and the owner chose to launch without it, [decision 0038](../decisions/0038-owner-launch-answers.md) point 14) | 2 |
 | 6 | An SDK game reports progress and `game_ready`; the progress bar moves (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
 | 7 | A game that never becomes ready shows the timeout state; Retry works (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
 | 8 | A desktop-only game on a phone shows the unsupported state and creates no iframe (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |

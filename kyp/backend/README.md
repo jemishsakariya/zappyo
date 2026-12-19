@@ -4,11 +4,12 @@ This folder explains the Zappyo backend: the API, the background worker, the dat
 Read [../README.md](../README.md) first. It holds the working rule: **read → plan → code → test → update kyp.**
 
 > **Current state (update when it changes):** checked against the code at the final docs pass (P8-BE-14,
-> 2026-12-17). **Phases 1, 3 and 4 are done.** **Phases 2, 5, 6 and 7 are built and tested**; each waits
-> only for something outside the code: the owner's Construct build and a Unity build with the decompression
-> fallback (Phase 2), the ad providers' approval before ad reports can be fetched (Phase 5, P5-BE-11, not
-> built), the owner's Gmail details for real email (Phase 6), and ad revenue numbers and the legal review's
-> consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15, 16, 17 and 19 are done; P8-BE-02,
+> 2026-12-17). **Phases 1, 3 and 4 are done.** **Phase 2 is done** (2026-12-19), with the owner's exception:
+> Construct and Unity's decompression fallback are not verified, because no build exists (the owner chose to
+> launch with the open-source samples, [decision 0038](../decisions/0038-owner-launch-answers.md) point 14).
+> **Phases 5, 6 and 7 are built and tested**; each waits only for something outside the code: the ad
+> providers' approval before ad reports can be fetched (Phase 5, P5-BE-11, not built), the owner's Gmail
+> details for real email (Phase 6), and ad revenue numbers and the legal review's consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15, 16, 17 and 19 are done; P8-BE-02,
 > 03, 04, 08, 10, 11 and 13 are built and run locally and wait for a staging server (P8-BE-08 also for the
 > target traffic, P8-BE-13 for a second person); P8-BE-14, this docs pass, waits for a second person's
 > review. The plan status of each phase is in [plans/README.md](./plans/README.md); the status of each
@@ -44,7 +45,7 @@ outside the code can give (the last section of this file).
 | Email (templates, the `send-email` job, SMTP) | Implemented, tested through Mailpit; **real delivery blocked** (the owner's Gmail details) | [jobs-and-worker.md](./jobs-and-worker.md) section 4 |
 | Categories, tags, media and image variants | Implemented, tested | [api-design.md](./api-design.md), [storage.md](./storage.md) |
 | Games, uploads (ZIP and folder), the build pipeline, archive safety, malware scan | Implemented, tested (hostile fixtures locally; the staging run **blocked**, P8-BE-02) | [game-pipeline.md](./game-pipeline.md) |
-| Engine support | Detection and headers implemented and tested for every engine; verified with real builds for HTML5 Canvas, Phaser, Godot, PlayCanvas, Three.js, Unity (Brotli, Gzip, uncompressed) and an external iframe; **Unity's decompression fallback and Construct blocked** (no build) | [game-pipeline.md](./game-pipeline.md) status and section 15 |
+| Engine support | Detection and headers implemented and tested for every engine; verified with real builds for HTML5 Canvas, Phaser, Godot, PlayCanvas, Three.js, Unity (Brotli, Gzip, uncompressed) and an external iframe; **Unity's decompression fallback and Construct not verified** (no build; the owner launches without them, decision 0038 point 14) | [game-pipeline.md](./game-pipeline.md) status and section 15 |
 | Preview, activation, rollback, publication, scheduled publishing, bulk actions, delete forever | Implemented, tested | [game-pipeline.md](./game-pipeline.md), [api-design.md](./api-design.md) |
 | Public catalogue, search, collections, homepage, website cache refresh, Redis cache | Implemented, tested | [api-design.md](./api-design.md), [caching.md](./caching.md) |
 | Player accounts, favorites, recently played, ratings, saved progress | Implemented, tested | [auth-and-permissions.md](./auth-and-permissions.md) section 11 |
@@ -179,7 +180,7 @@ Each area is one folder in `apps/worker/src/`. Details: [jobs-and-worker.md](./j
 
 | Item | Needed for | Phase |
 |---|---|---|
-| A Construct build and a Unity WebGL build with the decompression fallback (every other engine is verified) | Proving the last two engine cases | 2 |
+| Optional, if the owner sends them later: a Construct build and a Unity WebGL build with the decompression fallback (every other engine is verified; the owner chose to launch without them, decision 0038 point 14) | Proving the last two engine cases | 2, 8 (P8-FE-06) |
 | The owner's Gmail address and app password (SMTP) | Sending real email | 1, 3, 6 |
 | AdSense and H5 Games Ads approval, real publisher and unit ids, the consent tool | Real ad units, ad reports (P5-BE-11) and ad revenue on the dashboard | 5, 7 |
 | Bot-check production keys, the owner's facts in the policy pages (the `[OWNER: …]` placeholders, P8-BE-19), the legal review | Public forms in production, submissions (the developer terms must be published), the policy pages and the consent rule | 4, 6, 7 |

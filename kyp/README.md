@@ -14,8 +14,11 @@ to build next. Code and `kyp` must always tell the same story.
 > pages); the admin panel foundation (sign-in, guards, layout shell, building blocks, admin users, roles, My
 > account, dashboard); Dockerfiles for the four apps; CI (the admin panel's tests and the end-to-end
 > scenarios on every browser); and end-to-end scenario 1. Waiting for the owner: the Gmail details for real email, the final domain names, and a
-> branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is in progress**
-> (started 2026-12-06, [plan](./plans/phase-2-game-management.md)): the plans are reviewed (P2-PL-01), the
+> branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is done, with the
+> owner's exception** (2026-12-19, started 2026-12-06, [plan](./plans/phase-2-game-management.md)): Construct
+> and Unity's decompression fallback are not verified, because no build exists, and the owner chose to launch
+> with the tested open-source samples ([decision 0038](./decisions/0038-owner-launch-answers.md) point 14).
+> What it built: the plans are reviewed (P2-PL-01), the
 > test fixtures are generated (P2-PL-02), and ClamAV and the local proxy for game hosts, previews and media
 > run in Compose (P2-PL-03), with an automated test of the headers every kind of game file is served with
 > (P2-PL-04). Backend: the catalogue and game tables exist (P2-BE-01) and every Phase 2 route has its
@@ -53,8 +56,7 @@ to build next. Code and `kyp` must always tell the same story.
 > may upload can read the upload limits, so the panel shows them before a file is chosen (P2-BE-28). A game in
 > the bin can be deleted forever, with its versions and every stored file; if the cleanup cannot be queued,
 > nothing is deleted (P2-BE-29). The backend
-> steps of Phase 2 are done except the check with real game builds (P2-BE-26), which waits for the owner's
-> builds. The website steps have started: the game and the site now share one definition of every message
+> steps of Phase 2 are done, the check with real game builds (P2-BE-26) last. The website steps have started: the game and the site now share one definition of every message
 > they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01). The
 > player's states (waiting, checking, loading, playing, timed out, failed, unsupported, rotate) and the only
 > moves between them are plain tested code, with the loading timeout and the limit of three retries
@@ -178,8 +180,10 @@ to build next. Code and `kyp` must always tell the same story.
 > upload to published and playing, and CI frames a real external game (scenario 15). The security code meets its
 > 95% coverage floors. The Phase 2 docs and the Phase 3 plans were reviewed against the code (P2-PL-07, part
 > 1), which also moved the last hand-written storage keys onto `storageKeys` and audit-logs every preview
-> token. **What is left of Phase 2 waits only for the owner's Construct build and a Unity WebGL build with
-> the decompression fallback.** Every admin panel step of Phase 2 is ticked.
+> token. **Phase 2 closed on 2026-12-19** (P2-PL-06, P2-PL-07, P2-BE-26, P2-FE-15; CI run 50470290464 green
+> on every job): Construct, Unity's decompression fallback and the Unity bridge stay "not verified" until the
+> owner sends a build. Not checked: a very large Unity build on a slow connection and a real phone (checks on
+> real devices come after launch, decision 0038 point 15).
 >
 > **Phase 3 — Public Gaming Experience is done** (2026-12-16, started 2026-12-15 at the owner's request,
 > [plan](./plans/phase-3-public-experience.md)). Its four plans were reviewed against the code first

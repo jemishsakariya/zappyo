@@ -201,8 +201,9 @@ the job "Browser tests (scenarios, all browsers)", and every night against the r
 
 **A game engine is only marked "verified" after its row above has passed with a real build of that engine.**
 Real builds are kept in `tests/fixtures/`. Unity is verified with an open-source Unity 6 build downloaded at
-test time (decision 0023); only the decompression fallback still waits for the owner's own build
-([../testing.md](../testing.md)). A test that waits for something is `Blocked`, never skipped quietly.
+test time (decision 0023); only the decompression fallback is not verified: there is no build, and the owner
+chose to launch with the open-source samples ([decision 0038](../decisions/0038-owner-launch-answers.md)
+point 14; [../testing.md](../testing.md)). A test that waits for something is `Blocked`, never skipped quietly.
 
 ## 4. Permission tests per role
 
