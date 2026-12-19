@@ -11,7 +11,7 @@ this file.
 > | Phase | Admin plan status |
 > |---|---|
 > | 1 Foundation | Done (2026-12-05) |
-> | 2 Game management | Every step ticked and tested (P2-AD-24's Unity scenarios with an open-source Unity 6 build, 2026-12-15); the plan stays In progress until the root phase review P2-PL-07 |
+> | 2 Game management | Done (2026-12-19, in the root phase review P2-PL-07); P2-AD-24's Unity scenarios run with an open-source Unity 6 build (2026-12-15) |
 > | 3 Public experience | Done (2026-12-16) |
 > | 4 SEO and CMS | Done (2026-12-16) |
 > | 5 Advertising | Blocked: the real consent tool (P5-AD-09) and the providers' report numbers (P5-AD-10) wait for the owner and the providers; every other step is done and tested |

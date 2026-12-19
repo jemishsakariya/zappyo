@@ -11,10 +11,12 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 > - **Phase 1 — done** (2026-12-05): the `apps/web` skeleton and tooling, the design tokens, fonts and base
 >   components in `packages/ui` with the gallery, the API client, cache tags, route helpers, the theme switch,
 >   the security headers, the site shell and the 404 and error pages.
-> - **Phase 2 — built, Blocked:** the `packages/game-adapters` player (state machine, adapters, checks, host
->   messenger, frame builder, React stage), the `packages/game-sdk` script with its examples, and the game
->   page. Only P2-FE-15 is open: the owner's Construct build and a Unity WebGL build with the decompression
->   fallback (Unity with Brotli, Gzip and no compression is verified, 2026-12-15).
+> - **Phase 2 — done, with the owner's exception** (2026-12-19): the `packages/game-adapters` player (state
+>   machine, adapters, checks, host messenger, frame builder, React stage), the `packages/game-sdk` script
+>   with its examples, and the game page. Every engine plays with a real build (Unity with Brotli, Gzip and
+>   no compression since 2026-12-15) except Construct, Unity's decompression fallback and the Unity bridge,
+>   which are not verified: no build exists, and the owner chose to launch with the open-source samples
+>   ([decision 0038](../decisions/0038-owner-launch-answers.md) point 14).
 > - **Phase 3 — done** (2026-12-16): the homepage from admin sections, the list, category, tag, collection
 >   and search pages, the full game page (votes, favorites, share), favorites and recently played on the
 >   device and synced to a player account, and the account pages.

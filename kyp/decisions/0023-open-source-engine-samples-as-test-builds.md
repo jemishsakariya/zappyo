@@ -101,3 +101,8 @@ samples instead.
 When the owner sends real Unity, Godot or Construct builds: test those as well, the Unity
 decompression-fallback mode and the Unity bridge first, then Unity Gzip and uncompressed exports beside
 the re-packed variants.
+
+**Note (2026-12-19):** the owner chose to launch with these samples
+([0038](./0038-owner-launch-answers.md) point 14). Construct, the Unity decompression-fallback mode and the
+Unity bridge are no longer awaited: they stay "not verified" and Phase 2 is closed without them. This
+record is unchanged otherwise; a build the owner sends later is tested as above.
