@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -568,7 +568,7 @@ steps wait for the owner.
 
 ### Follow-ups (2026-12-19)
 
-- [ ] **P8-AD-14 — Accent picker in General settings**
+- [x] **P8-AD-14 — Accent picker in General settings**
   - **Do:** General settings shows the five accents as a labelled choice with a colour sample each, and
     saves `accent` with the group (P8-BE-16).
   - **Where:** `apps/admin/app/(panel)/system/settings/general`, its feature folder.
@@ -576,6 +576,23 @@ steps wait for the owner.
   - **Done when:** an admin with `settings.manage` can choose the website's accent.
   - **Tests:** a unit test of the form (five choices, the saved value selected, the body sent); a Playwright
     test that chooses Green, saves, reloads and sees Green, then sets Purple back; axe on the screen.
+  - **Built (2026-12-19):** General settings has an "Accent colour" radio group after "Theme for new
+    visitors": Purple ("From the logo. The default."), Coral, Blue, Violet and Green, each a native radio
+    button named by its label (the arrow keys move between them) with a round sample of the accent's fill
+    before the name. The sample is hidden from screen readers and coloured by the website's own tokens
+    (`data-accent` on the sample, `bg-acc-fill`), so the name, not the colour, tells the choices apart.
+    `RadioOption` (`components/form/choice-fields.tsx`) gained an optional `sample`; `ACCENT_OPTIONS` and
+    the form schema's `accent` are in `features/settings/lib/general-settings.ts`; the whole group is sent
+    on save as before.
+  - **Tests (passed, 2026-12-19):** unit `features/settings/components/general-settings-screen.test.tsx`
+    (3: the five choices by name, each with a hidden sample carrying its accent; the saved accent, Blue, is
+    the one checked; choosing Green sends the whole group with `accent: 'green'`) with
+    `phase-7-settings-screens.test.tsx` (2 files, 27 passed); then the whole `apps/admin` unit suite (277
+    files, 2,038 passed). Playwright `tests/accent-settings.spec.ts` in Desktop Chromium: Green chosen,
+    saved, axe clean, still checked after a reload and `GET /v1/settings` answers `green`; Purple chosen
+    with the arrow key from Green, saved, checked after a reload and answered as `purple`; the group put
+    back. Run with `tests/phase-7-settings.spec.ts` and `tests/keyboard.spec.ts`: 20 passed. `apps/admin`
+    typecheck; eslint and prettier on the changed files.
 
 - [ ] **P8-AD-15 — The isolation option says what it costs**
   - **Do:** The game configuration's "Cross-origin isolation" hint says that ads and other embeds are off
@@ -661,3 +678,4 @@ steps wait for the owner.
 | 2026-12-18 | P8-AD-11 ticked: pages and posts have a bin. Delete is **Move to bin** with Undo in the toast; `/pages/trash` and `/blog/posts/trash` restore an item as a draft, and a taken slug stays in the dialog. [../conventions.md](../conventions.md) section 4, [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md) and the known gaps in [../README.md](../README.md) updated. The step text names the folders that were changed. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-AD-14 (accent picker), P8-AD-15 (the isolation hint) and P8-AD-16 (guide pictures after the bin). |
 | 2026-12-19 | P8-AD-16 ticked: the guide pictures drawn again; the page editor now shows Move to bin. |
+| 2026-12-19 | P8-AD-14 ticked: General settings offers the five accent colours as named radio choices with a colour sample each, saved with the group. |

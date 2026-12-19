@@ -16,7 +16,7 @@ import {
   organizationJsonLd,
   webSiteJsonLd,
 } from '@/features/seo';
-import { loadDefaultTheme, ThemeScript } from '@/features/theme';
+import { accentAttributeOf, loadDefaultTheme, loadSiteAccent, ThemeScript } from '@/features/theme';
 import { accountsOpen } from '@/lib/accounts';
 import { loadAdsConfig } from '@/lib/ads-config';
 import { loadAnalyticsSettings } from '@/lib/analytics-settings';
@@ -48,6 +48,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   await connection();
   const [
     defaultTheme,
+    accent,
     brand,
     navigation,
     registrationEnabled,
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
     analytics,
   ] = await Promise.all([
     loadDefaultTheme(),
+    loadSiteAccent(),
     loadBrand(),
     loadSiteNavigation(),
     accountsOpen(),
@@ -69,11 +71,13 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   ]);
 
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
-  // is why React must not warn that `data-theme` changed before hydration.
+  // is why React must not warn that `data-theme` changed before hydration. The accent is the admins'
+  // choice for everyone (P8-FE-11): purple, the default, sets no attribute.
   return (
     <html
       lang="en"
       data-theme={defaultTheme}
+      data-accent={accentAttributeOf(accent)}
       className={`${bricolage.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

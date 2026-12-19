@@ -128,10 +128,12 @@ describe('admin settings', () => {
 
     expect(response.statusCode).toBe(200);
     const saved = GroupBody.parse(response.json()).data;
+    // A save without the accent, from a screen built before it, stores the default.
     expect(saved.values).toEqual({
       siteName: 'Zappyo Games',
       tagline: 'Play now.',
       defaultTheme: 'light',
+      accent: 'purple',
     });
     expect(saved.updatedAt).not.toBe(before.updatedAt);
     expect(await readGroup(testApp, actor, 'general')).toEqual(saved);
@@ -269,6 +271,7 @@ describe('public settings', () => {
         siteName: SETTINGS_DEFAULTS.general.siteName,
         tagline: SETTINGS_DEFAULTS.general.tagline,
         defaultTheme: SETTINGS_DEFAULTS.general.defaultTheme,
+        accent: 'purple',
         branding: {
           logoUrl: 'https://assets.zappyo.test/media/brand/logo/original.png',
           iconUrl: null,
@@ -319,6 +322,61 @@ describe('public settings', () => {
     const { settings } = await publicSettings(testApp);
 
     expect(settings.registrationOpen).toBe(true);
+    await testApp.close();
+  });
+
+  it('shows the accent saved in the general group, at once (P8-BE-16)', async () => {
+    const testApp = await settingsApp();
+    const actor = await settingsAdmin();
+    expect((await publicSettings(testApp)).settings.accent).toBe('purple');
+    const general = await readGroup(testApp, actor, 'general');
+
+    const response = await save(testApp, actor, 'general', {
+      values: { ...SETTINGS_DEFAULTS.general, accent: 'green' },
+      updatedAt: general.updatedAt,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(GroupBody.parse(response.json()).data.values).toMatchObject({ accent: 'green' });
+    expect((await publicSettings(testApp)).settings.accent).toBe('green');
+    await testApp.close();
+  });
+
+  it('refuses an accent that is not one of the five', async () => {
+    const testApp = await settingsApp();
+    const actor = await settingsAdmin();
+    const general = await readGroup(testApp, actor, 'general');
+
+    const response = await save(testApp, actor, 'general', {
+      values: { ...SETTINGS_DEFAULTS.general, accent: 'pink' },
+      updatedAt: general.updatedAt,
+    });
+
+    expect(response.statusCode).toBe(400);
+    const details = ValidationDetails.parse(ErrorBodySchema.parse(response.json()).error.details);
+    expect(details.map((issue) => issue.path)).toEqual(['values.accent']);
+    expect((await readGroup(testApp, actor, 'general')).values).toMatchObject({ accent: 'purple' });
+    await testApp.close();
+  });
+
+  it('reads a general group stored before the accent existed as purple', async () => {
+    const { accent: _added, ...storedBeforeAccent } = {
+      ...SETTINGS_DEFAULTS.general,
+      siteName: 'Stored before the accent',
+    };
+    await database.client.siteSetting.update({
+      where: { groupKey: 'general' },
+      data: { value: storedBeforeAccent },
+    });
+    const testApp = await settingsApp();
+    const actor = await settingsAdmin();
+
+    expect((await readGroup(testApp, actor, 'general')).values).toEqual({
+      ...storedBeforeAccent,
+      accent: 'purple',
+    });
+    const { settings } = await publicSettings(testApp);
+    expect(settings).toMatchObject({ siteName: 'Stored before the accent', accent: 'purple' });
     await testApp.close();
   });
 

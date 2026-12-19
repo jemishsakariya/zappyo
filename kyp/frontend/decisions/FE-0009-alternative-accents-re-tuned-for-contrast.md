@@ -52,6 +52,9 @@ fill 5.0–5.1:1. A unit test (`packages/ui/src/tokens/tokens.test.ts`) checks e
 - The admin accent setting (a later phase) offers these five accents; it sets `data-accent` on `<html>`.
   Not built yet (checked 2026-12-17): the tokens exist, but there is no accent setting and nothing sets
   `data-accent`.
+- **Note (2026-12-19):** the setting is now built: `accent` in the `general` settings group (P8-BE-16),
+  the **Accent colour** choice in the admin panel's General settings (P8-AD-14), and `data-accent` on
+  `<html>` from the public settings, none for purple (P8-FE-11). The values in this decision are unchanged.
 
 ## When to revisit
 

@@ -138,9 +138,11 @@ These do not change with the theme.
 ### 3.3 Accent options
 
 The prototype offers five accents. Purple is the default and the Zappyo brand accent, from the logo. The
-others exist so admins can later pick an accent in settings ("selected theme settings" in the spec), which
-would set `data-accent` on `<html>`. The tokens for the four are built (`tokens.css`), but the setting is
-not: nothing sets `data-accent` today, so the site is always purple. Choosing another accent changes only `--acc`, `--accHi` and `--accFill`;
+others let admins pick an accent in settings ("selected theme settings" in the spec): **Accent colour** in
+the admin panel's General settings (P8-AD-14) saves `accent` in the `general` settings group (P8-BE-16),
+and the root layout sets it as `data-accent` on `<html>` (P8-FE-11, `features/theme/lib/site-accent.ts`).
+Purple sets no attribute: its values are the tokens' defaults. The accent is the same for every visitor and
+is sent with the page, so no script applies it. Choosing another accent changes only `--acc`, `--accHi` and `--accFill`;
 orange and yellow stay, because they are part of the logo. Every accent passes 4.5:1 as text on `--bg`,
 `--surf` and `--surf2`, and white on its `--accFill`, in both themes. The four alternatives were re-tuned
 from the prototype's values to reach that ([FE-0009](./decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)).

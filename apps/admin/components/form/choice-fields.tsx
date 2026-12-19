@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { Controller, useFormContext, type FieldValues } from 'react-hook-form';
 
 import { Field, Select, cn, hintId } from '@zappyo/ui';
@@ -125,8 +125,14 @@ export function MultiSelectField<Values extends FieldValues>({
   );
 }
 
-/** A choice with a line of help under its label ("ZIP upload" — "One ZIP of an exported game."). */
-export type RadioOption = FieldOption & { hint?: string | undefined };
+/**
+ * A choice with a line of help under its label ("ZIP upload" — "One ZIP of an exported game."), and
+ * optionally a small sample before it (a colour). The sample is decoration: the label names the choice.
+ */
+export type RadioOption = FieldOption & {
+  hint?: string | undefined;
+  sample?: ReactNode | undefined;
+};
 
 /**
  * One choice from a few that each need a line of explanation: a group of radio buttons under one legend.
@@ -174,6 +180,11 @@ export function RadioField<Values extends FieldValues>({
               aria-describedby={option.hint === undefined ? undefined : hintId(optionId)}
               {...register(name)}
             />
+            {option.sample === undefined ? null : (
+              <span aria-hidden="true" className="flex shrink-0">
+                {option.sample}
+              </span>
+            )}
             <span className="flex flex-col gap-0.5">
               <span id={nameId} className="font-semibold text-ink">
                 {option.label}

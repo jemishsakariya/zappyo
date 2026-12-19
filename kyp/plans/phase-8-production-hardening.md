@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phases 1–7 done (blocked ad items excepted) |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -874,3 +874,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-18 | P8-PL-14 follow-up: the release images' runtime stages run `apk upgrade --no-cache` (Trivy found a busybox advisory that no Node image fixes yet; decision 0037, note), and the phone gallery pictures were redrawn for the longer footer. |
 | 2026-12-18 | P8-PL-14: CI green on `16effcd` (run 50218451956, Trivy clean). Dependabot's first run proposed `node:25-alpine`; image entries now ignore major versions, which are planned with a decision record (decision 0037, second note). |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 and P8-BE-17, P8-FE-11 and P8-FE-12, P8-AD-14 to P8-AD-16 in the area plans (the accent setting, cross-origin isolation verified, separate database users, the guide pictures). |
+| 2026-12-19 | P8-BE-16, P8-FE-11 and P8-AD-14 ticked: the site accent. Admins choose purple, coral, blue, violet or green in General settings; the website sets it as `data-accent` on every page. |
