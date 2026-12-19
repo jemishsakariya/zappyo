@@ -80,6 +80,7 @@ export function checkEnvironment(options: {
     ZAPPYO_EDGE_SUBNET: CHECK_EDGE_SUBNET,
     ZAPPYO_PROXY_ADDRESS: CHECK_PROXY_ADDRESS,
     POSTGRES_PASSWORD: random(24),
+    POSTGRES_APP_PASSWORD: random(24),
     REDIS_PASSWORD: random(24),
     API_INTERNAL_SECRET: random(32),
     API_WEBSITE_SECRET: random(32),

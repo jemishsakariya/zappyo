@@ -190,6 +190,12 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 | Secret settings (for example SMTP password, if managed in the admin panel)                                                                                                                                                                                                                                                                      | `site_settings.secret_value_encrypted`                                                         |
 | TOTP secrets                                                                                                                                                                                                                                                                                                                                    | `admin_users.totp_secret_encrypted`                                                            |
 
+The database has two passwords in production ([BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)):
+`POSTGRES_PASSWORD`, the owner's, reaches only PostgreSQL, the migrate step and the backup;
+`POSTGRES_APP_PASSWORD`, the app role's, reaches only the API, the worker and the migrate step, which sets
+it on the role as a SCRAM-SHA-256 verifier made in Node, so no statement text holds it. Both are random and
+must differ (the migrate step refuses the same value).
+
 Encryption rules:
 
 - AES-256-GCM with a random nonce per value. Stored as `version:nonce:ciphertext:tag`.
@@ -385,7 +391,7 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 
 | Component                       | Access                                                              |
 | ------------------------------- | ------------------------------------------------------------------- |
-| Database user                   | **One user, `zappyo`, for the API, the worker and the migration step** (`docker-compose.prod.yml`). Separate users with fewer rights (no `CREATE` or `DROP` for the apps) are not built |
+| Database users                  | **Two** (P8-BE-17, [BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). The API and the worker connect as `zappyo_app`: rows of every table (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), sequences, functions and temporary tables; no `CREATE`, `ALTER`, `DROP` or `TRUNCATE`, nothing on `_prisma_migrations`, owner of nothing; the two analytics partition functions run with their owner's rights. The owner `zappyo` (a superuser, made by the postgres image) is used only by the migrate step, which creates or resets `zappyo_app` after every `prisma migrate deploy`, and by the backup and the restore. Development and the integration tests use the owner alone |
 | API storage key                 | Read and write on the three buckets, owner of none (Garage grants per bucket, not per key prefix; BE-0036); the code keeps to its own prefixes |
 | Worker storage key              | Read and write on the three buckets, owner of none (BE-0036)        |
 | Proxy                           | No key: it reads the games and media buckets through Garage's website endpoint; quarantine has no website access |
@@ -431,7 +437,8 @@ Logs are JSON lines from Pino (`apps/api/src/common/logger/`, `apps/worker/src/c
 - **The log scan** (P8-BE-04): `pnpm logs:scan <file>…` (`scripts/log-scan.ts`, rules in
   `scripts/src/log-scan/`) reads log files and reports, masked, any password, token, cookie, authorization
   header, signed storage URL, private key, JWT, secret in a query string, value of the environment's own
-  secrets (the secret variables and the passwords inside `*_URL` values), email address (the `EMAIL_FROM`
+  secrets (the secret variables, the server file's `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD` and
+  `REDIS_PASSWORD` among them, and the passwords inside `*_URL` values), email address (the `EMAIL_FROM`
   address aside) and client IP address (public addresses anywhere; `remoteAddress`-style fields whatever
   their value). It exits `1` on a finding. Run it over the API and worker logs after a release on staging.
   Run on 2026-12-17 over a local run of scenarios 01, 04, 05, 08, 16, 17, 21 and 22: the first capture had

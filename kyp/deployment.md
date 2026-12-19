@@ -77,7 +77,7 @@ starts the same file on the machine it runs on, with production settings except 
 | `admin` | Built from `infrastructure/docker/admin.Dockerfile` | Next.js standalone output |
 | `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
 | `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction: each build being processed uses up to its extracted size in `WORKER_TEMP_DIR` (default: the system temp folder) |
-| `migrate` | Built from `infrastructure/docker/migrate.Dockerfile` | One-off: prepares storage, applies migrations, loads the reference data, then exits ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)) |
+| `migrate` | Built from `infrastructure/docker/migrate.Dockerfile` | One-off: prepares storage, applies migrations, creates or resets the app role `zappyo_app`, loads the reference data, then exits ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md), [BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)) |
 | `backup` | Built from `infrastructure/docker/backup.Dockerfile` (on `postgres:18-alpine`, with age and rclone) | One-off, Compose profile `backup`, never started by `up`: the daily backup (host systemd timer) and the dump before each deploy (section 11, [decision 0033](./decisions/0033-backups-from-one-container.md)). Networks `data` and `offsite` (its only way out) |
 | `postgres` | Official PostgreSQL 18 (`postgres:18-alpine`) | Data on a named volume |
 | `redis` | Valkey 9.2 | `REDIS_PASSWORD`, `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (queues must never lose a job) |
@@ -127,7 +127,11 @@ repository root (`docker build -f infrastructure/docker/<app>.Dockerfile .`):
 | Images | `${ZAPPYO_IMAGE_REPOSITORY}/<app>:${ZAPPYO_IMAGE_TAG}`; the image a deploy runs is the tag in the environment file |
 
 Each service receives only the variables it reads. `GARAGE_ADMIN_TOKEN` goes to Garage and `migrate`, never
-to an app; each app has its own storage key (`STORAGE_API_*`, `STORAGE_WORKER_*`).
+to an app; each app has its own storage key (`STORAGE_API_*`, `STORAGE_WORKER_*`). The API and the worker
+connect to PostgreSQL as `zappyo_app` (`POSTGRES_APP_PASSWORD`), which reads and writes rows but cannot
+change the schema; the owner `zappyo` (`POSTGRES_PASSWORD`) is used only by PostgreSQL itself, `migrate` and
+`backup` ([BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). A unit test
+(`scripts/src/prod-check/database-users.test.ts`) keeps the Compose file so.
 
 **Image scan (P8-BE-05).** The CI job "Image scan (Trivy)" builds the five images and fails on any HIGH or
 CRITICAL finding not listed in `.trivyignore` with its reason. To scan locally:
@@ -278,6 +282,9 @@ with the checks to run once they are set. Nothing is set yet: it waits for the o
   (P8-BE-04). On the server the re-encryption script is in the API image:
   `docker compose -f docker-compose.prod.yml --env-file <env file> run --rm --no-deps api node dist/reencrypt-secrets.js`.
   `HASH_KEY` is never rotated, and production refuses one equal to an `ENCRYPTION_KEY`.
+- Two database passwords: `POSTGRES_PASSWORD` (the owner) and `POSTGRES_APP_PASSWORD` (the app role of the
+  API and the worker), both random, never equal; the migrate step sets the app role's password on every
+  deploy. Development keeps the one owner user (`.env`).
 - Database connections: each API and worker process keeps a pool of `DATABASE_POOL_MAX` (default 10). One API
   and one worker use 20 of PostgreSQL's default 100 (`max_connections`); keep the total under 80 when adding
   replicas ([backend security](./backend/security.md) section 15, P8-BE-07).
@@ -453,7 +460,7 @@ no capabilities, on the `data` network and on `offsite`, its only way out.
 | Off-server store | Any S3-compatible store that keeps object metadata (`BACKUP_S3_*`); the layout is under `<bucket>/<prefix>/`: `database/daily/zappyo-<UTC time>.dump.age`, `database/monthly/zappyo-<YYYY-MM>.dump.age`, `database/before-deploy/…`, `storage/…`. Production and staging use different prefixes or buckets |
 | Retention | Every daily run deletes daily and before-deploy dumps older than 30 days, keeps the 12 newest monthly dumps (the month's first daily dump, copied on the store) and removes deleted-file folders older than 30 days. Names it does not recognise are left alone |
 | Success marker | Only after a good daily run: `/var/lib/zappyo-backup/last-success` on the `backup-state` volume, read-only in the worker; `operations.backup-stale` fires after 26 hours (section 10). A failed run exits non-zero and leaves it alone |
-| Restore | Into an empty database only; the steps are runbooks.md "Restore a backup" |
+| Restore | Into an empty database only, without the dump's grants (`pg_restore --no-privileges`: the app role does not exist yet on a new server; the `migrate` step after it grants them again, BE-0044); the steps are runbooks.md "Restore a backup" |
 
 Times measured by `pnpm backup:check` on 2026-12-17 (a small stack: one game, 24 files, 285 KB encrypted
 dump): daily backup 1.8 s; restore of the database 1.2 s, the `migrate` step 5.3 s, the buckets 0.9 s,

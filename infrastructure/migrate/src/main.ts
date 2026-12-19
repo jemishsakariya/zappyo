@@ -1,6 +1,8 @@
 /**
  * Entry of the migrate image: `node dist/main.js [setup | first-admin | status]` (commands.ts).
  */
+import { setUpAppDatabaseRole } from '@zappyo/database';
+
 import { applyMigrations, checkMigrations } from './prisma-cli.js';
 import { parseCommand, runCommand, seedFirstAdminAt, seedReferenceDataAt } from './commands.js';
 import { readEnvironment } from './config/config.js';
@@ -18,6 +20,7 @@ try {
     write,
     applyMigrations: (databaseUrl) => applyMigrations(databaseUrl, environment),
     checkMigrations: (databaseUrl) => checkMigrations(databaseUrl, environment),
+    setUpAppRole: (databaseUrl, password) => setUpAppDatabaseRole(databaseUrl, { password }),
     setUpStorage,
     seedReferenceData: seedReferenceDataAt,
     seedFirstAdmin: seedFirstAdminAt,

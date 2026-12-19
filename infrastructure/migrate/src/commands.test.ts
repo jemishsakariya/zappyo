@@ -4,8 +4,11 @@ import { parseCommand, runCommand, type MigrateDependencies } from './commands.j
 
 const KEY_HEX = 'a'.repeat(64);
 
+const APP_PASSWORD = 'd'.repeat(64);
+
 const SETUP_ENVIRONMENT = {
   DATABASE_URL: 'postgresql://zappyo:secret@postgres:5432/zappyo',
+  POSTGRES_APP_PASSWORD: APP_PASSWORD,
   GARAGE_ADMIN_URL: 'http://garage:3903',
   GARAGE_ADMIN_TOKEN: 'g'.repeat(40),
   STORAGE_API_ACCESS_KEY_ID: 'GK000000000000000000000002',
@@ -27,7 +30,7 @@ const SETUP_ENVIRONMENT = {
 /** Fake steps that record the order they ran in. */
 function recordingDependencies(
   environment: Record<string, string | undefined>,
-  failAt?: 'storage' | 'migrations',
+  failAt?: 'storage' | 'migrations' | 'app-role',
 ): { dependencies: MigrateDependencies; steps: string[]; lines: string[] } {
   const steps: string[] = [];
   const lines: string[] = [];
@@ -53,6 +56,12 @@ function recordingDependencies(
         steps.push(`status:${databaseUrl}`);
         return Promise.resolve();
       },
+      setUpAppRole: (databaseUrl, password) => {
+        steps.push(`app-role:${databaseUrl}:${password === APP_PASSWORD ? 'password' : 'other'}`);
+        return failAt === 'app-role'
+          ? Promise.reject(new Error('role setup failed'))
+          : Promise.resolve({ created: true });
+      },
       seedReferenceData: () => {
         steps.push('reference-data');
         return Promise.resolve();
@@ -77,7 +86,7 @@ describe('parseCommand', () => {
 });
 
 describe('runCommand', () => {
-  it('prepares storage, applies the migrations, then loads the reference data', async () => {
+  it('prepares storage, migrates, sets up the app role as the owner, then loads the reference data', async () => {
     const run = recordingDependencies(SETUP_ENVIRONMENT);
 
     await runCommand('setup', run.dependencies);
@@ -85,8 +94,11 @@ describe('runCommand', () => {
     expect(run.steps).toEqual([
       'storage:api+worker+backup',
       `migrations:${SETUP_ENVIRONMENT.DATABASE_URL}`,
+      `app-role:${SETUP_ENVIRONMENT.DATABASE_URL}:password`,
       'reference-data',
     ]);
+    expect(run.lines).toContain('Database: created the app role zappyo_app and its rights.');
+    expect(run.lines.join('\n')).not.toContain(APP_PASSWORD);
     expect(run.lines.at(-1)).toBe('Setup finished.');
   });
 
@@ -100,6 +112,32 @@ describe('runCommand', () => {
       'migration failed',
     );
     expect(badMigration.steps).not.toContain('reference-data');
+    expect(badMigration.steps.some((step) => step.startsWith('app-role'))).toBe(false);
+
+    const badRole = recordingDependencies(SETUP_ENVIRONMENT, 'app-role');
+    await expect(runCommand('setup', badRole.dependencies)).rejects.toThrow('role setup failed');
+    expect(badRole.steps).not.toContain('reference-data');
+  });
+
+  it('refuses an app password that is missing, short, not URL-safe or the owner password', async () => {
+    const refusals = [
+      { POSTGRES_APP_PASSWORD: undefined },
+      { POSTGRES_APP_PASSWORD: 'short' },
+      { POSTGRES_APP_PASSWORD: `${'e'.repeat(30)}@host` },
+      {
+        DATABASE_URL: `postgresql://zappyo:${APP_PASSWORD}@postgres:5432/zappyo`,
+        POSTGRES_APP_PASSWORD: APP_PASSWORD,
+      },
+    ];
+    for (const refusal of refusals) {
+      const run = recordingDependencies({ ...SETUP_ENVIRONMENT, ...refusal });
+
+      const failure = runCommand('setup', run.dependencies);
+
+      await expect(failure).rejects.toThrow(/POSTGRES_APP_PASSWORD/);
+      await expect(failure).rejects.not.toThrow(/eeeeeeeeee|dddddddddd/);
+      expect(run.steps).toEqual([]);
+    }
   });
 
   it('names every missing variable before touching anything', async () => {

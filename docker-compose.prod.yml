@@ -177,7 +177,8 @@ services:
       # Only our proxy's X-Forwarded-For and X-Request-Id are believed; it passes the visitor's address,
       # which it takes from Cloudflare only on Cloudflare's own ranges (proxy/production/cloudflare-ips.conf).
       API_TRUSTED_PROXIES: ${ZAPPYO_PROXY_ADDRESS:?}
-      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      # The app role: rows only, never the schema (BE-0044); the migrate step creates it.
+      DATABASE_URL: postgresql://zappyo_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/zappyo
       DATABASE_POOL_MAX: ${API_DATABASE_POOL_MAX:-10}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
@@ -223,7 +224,8 @@ services:
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      # The app role, as the API (BE-0044).
+      DATABASE_URL: postgresql://zappyo_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/zappyo
       DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-10}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
@@ -293,8 +295,10 @@ services:
           cpus: '2'
           memory: ${ZAPPYO_WORKER_MEMORY:-1536M}
 
-  # One-off: prepares storage, applies the migrations and loads the reference data, then exits. The API and
-  # the worker start only after it succeeded. Invite the first admin once with
+  # One-off: prepares storage, applies the migrations, creates or updates the app role zappyo_app (its
+  # password and rights) and loads the reference data, then exits. It is the only service that connects as
+  # the owner `zappyo` besides the backup. The API and the worker start only after it succeeded. Invite the
+  # first admin once with
   #   docker compose -p zappyo -f docker-compose.prod.yml --env-file … run --rm migrate first-admin
   migrate:
     <<: *app
@@ -307,6 +311,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
       GARAGE_ADMIN_URL: http://garage:3903
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
       STORAGE_API_ACCESS_KEY_ID: ${STORAGE_API_ACCESS_KEY_ID:?}
@@ -353,6 +358,7 @@ services:
       garage:
         condition: service_healthy
     environment:
+      # The owner: pg_dump reads every table, and a restore makes them (BE-0044).
       PGHOST: postgres
       PGPORT: '5432'
       PGUSER: zappyo

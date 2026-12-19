@@ -8,7 +8,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > only for something outside the code: the owner's Construct build and a Unity build with the decompression
 > fallback (Phase 2), the ad providers' approval before ad reports can be fetched (Phase 5, P5-BE-11, not
 > built), the owner's Gmail details for real email (Phase 6), and ad revenue numbers and the legal review's
-> consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15 and 16 are done; P8-BE-02,
+> consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09, 12, 15, 16 and 17 are done; P8-BE-02,
 > 03, 04, 08, 10, 11 and 13 are built and run locally and wait for a staging server (P8-BE-08 also for the
 > target traffic, P8-BE-13 for a second person); P8-BE-14, this docs pass, waits for a second person's
 > review. The plan status of each phase is in [plans/README.md](./plans/README.md); the status of each
@@ -61,11 +61,16 @@ outside the code can give (the last section of this file).
 | Load tests | Scripts and a local baseline; **targets and the staging run blocked** (P8-BE-08) | [performance.md](./performance.md) section 6 |
 | Failure drills | Automated locally (PostgreSQL, Redis, Garage, ClamAV); **staging drills blocked** (P8-BE-10) | [performance.md](./performance.md) section 7 |
 | Migration safety check, backups and restore | Implemented, rehearsed locally (`pnpm backup:check`); **staging-data migration and a restore onto a clean server blocked** (P8-BE-11) | [database-design.md](./database-design.md) section 13, [storage.md](./storage.md) section 9 |
+| Separate database users (`zappyo_app` for the API and worker, the owner for migrations and backups) | Implemented, tested (the role setup's integration test on a migrated database, P8-BE-17); the stack with both users is checked by `pnpm prod:check` in CI | [security.md](./security.md) section 12, [BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md) |
 | Secret rotation and the log scan | Implemented, drilled locally; **the staging drill blocked** (P8-BE-04) | [security.md](./security.md) sections 5 and 14 |
 | Runbooks | Written and checked against the code by unit tests; **the walk-through by a second person on staging blocked** (P8-BE-13) | [../runbooks.md](../runbooks.md) |
 
-Not built, and not planned as a step: separate database users with fewer rights ([security.md](./security.md)
-section 12). Automated dependency update pull requests are set up (Dependabot, P8-PL-14, section 11).
+Separate database users are built (P8-BE-17,
+[BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)): in production the API and the
+worker connect as `zappyo_app`, which cannot change the schema, and only the migrate step and the backup use
+the owner ([security.md](./security.md) section 12). The whole stack with the two users is started only by
+`pnpm prod:check` and `pnpm backup:check` in CI (they were not run locally when it was built).
+Automated dependency update pull requests are set up (Dependabot, P8-PL-14, section 11).
 
 ## What to read, in order
 

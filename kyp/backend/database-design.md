@@ -414,6 +414,14 @@ Details and formulas: [analytics.md](./analytics.md).
    PostgreSQL schema, `analytics`, which Prisma does not read, and change only through hand-written
    migrations ([BE-0032](./decisions/BE-0032-analytics-raw-events-and-day-partitions.md)).
 10. Timestamps are `@db.Timestamptz(3)` (Prisma's default would be `timestamp` without time zone).
+11. Migrations run as the owner, `zappyo`. In production the API and the worker connect as `zappyo_app`
+    ([BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)), which the migrate step
+    creates or resets after every `prisma migrate deploy` (`setUpAppDatabaseRole`,
+    `packages/database/src/app-role/`): rows, sequences and functions in `public` and `analytics`, now and
+    for later tables, and never the schema. So a migration needs no grants of its own, but: a new schema goes
+    into `APP_SCHEMAS`, and a function that changes the schema for the app (as the analytics partition
+    functions do) into `OWNER_RIGHTS_FUNCTIONS`, which runs it with the owner's rights. Development and the
+    tests use the owner alone.
 
 ## 14. Data retention
 

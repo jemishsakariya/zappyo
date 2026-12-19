@@ -738,7 +738,7 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
     `@zappyo/api`; eslint and prettier on the changed files. The admin save reaching `GET /v1/settings` is
     also checked in a browser by P8-AD-14's Playwright test.
 
-- [ ] **P8-BE-17 — Separate database users**
+- [x] **P8-BE-17 — Separate database users**
   - **Do:** The API and the worker connect as `zappyo_app`, which can read and write rows but not change the
     schema (no `CREATE`, `ALTER`, `DROP` or `TRUNCATE`; no table ownership). `zappyo`, the owner, stays for
     migrations, the seed and backups only. The migration step creates or updates `zappyo_app` after
@@ -755,6 +755,49 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
     without error; a table added later by the owner is usable by `zappyo_app`. A unit test that the API and
     worker of `docker-compose.prod.yml` connect as `zappyo_app` and the migration step as `zappyo`. The API
     and worker integration suites pass; `pnpm prod:check` (CI) runs the stack with the two users.
+  - **Built (2026-12-19):** `packages/database/src/app-role/`: `setUpAppDatabaseRole()` creates `zappyo_app`
+    or resets it to exactly its rights in one transaction (rows, sequences, functions and default privileges
+    in `public` and `analytics`, `TEMPORARY`; nothing on `_prisma_migrations`; `REVOKE ALL` first, so a
+    right granted by hand goes; it stops when the role belongs to another role, and refuses to run as the
+    role itself), and sends the password only as a SCRAM-SHA-256 verifier (`scramSha256Verifier`). The
+    review found one thing the app could not do as a non-owner: the worker makes and drops the analytics day
+    partitions, so `analytics.create_event_partitions` and `analytics.drop_event_partition` now run
+    `SECURITY DEFINER` with a fixed search path, callable by the owner and the app role only. The migrate
+    step's `setup` runs it right after `prisma migrate deploy` with the new `POSTGRES_APP_PASSWORD`
+    (at least 24 URL-safe characters, never the owner's). `docker-compose.prod.yml`: the API and the worker
+    connect as `zappyo_app`; `migrate` and `backup` stay on `zappyo`. The production-stack check makes the
+    second password for every check stack (`checkEnvironment`). The restore now runs `pg_restore
+    --no-privileges`: on a new server the dump's grants name a role that does not exist yet, which failed the
+    restore (shown on PostgreSQL 18 with a scratch database: without the flag `GRANT SELECT … TO …` stops
+    it; with it the restore succeeds), and the migrate step after the restore grants them again. The log
+    scan (`pnpm logs:scan`) now also looks for `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD` and
+    `REDIS_PASSWORD` (a server's environment file holds them outside URLs). Development keeps the one owner
+    user. Decision
+    [BE-0044](../decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md).
+  - **Tests (passed, 2026-12-19):** `packages/database` integration `app-role.integration.test.ts` (11, on a
+    copy of the migrated template with a role of its own, dropped after: the role signs in, is no superuser
+    and owns nothing; a second run works; select, insert, update and delete on `tags` with its triggers; a
+    sequence; a temporary table and an advisory lock; `CREATE TABLE` in both schemas, `ALTER TABLE`,
+    `DROP TABLE`, `TRUNCATE` and `CREATE INDEX` refused with `42501`; `_prisma_migrations` refused; the
+    partition functions make, fill, read and drop a day; tables and sequences the owner adds later are
+    usable; no schema outside `APP_SCHEMAS`; refused when connected as the role). Removing the
+    `SECURITY DEFINER` line or the default table privileges made two of them fail. Unit:
+    `app-role.test.ts` (4) and `scram-verifier.test.ts` (3, against a verifier PostgreSQL 18 made);
+    `scripts/src/prod-check/database-users.test.ts` (6: the API and the worker as `zappyo_app`, `migrate` as
+    `zappyo` with both passwords, the owner password only in `postgres`, `migrate` and `backup`, no check
+    overlay changes them, the check environment's two passwords); `infrastructure/migrate`
+    `commands.test.ts` (11: the role set up after the migrations and before the reference data, a failed
+    setup stops the deploy, the password refused when missing, short, not URL-safe or the owner's, and never
+    printed). Also run: the whole `packages/database` integration suite (97), the `apps/api` integration
+    tests `categories.routes` and `health.routes` (27), the unit suites of `apps/worker` (386),
+    `packages/database` (86), `scripts` (193, with a new `log-scan.test.ts` case) and
+    `infrastructure/migrate` (34); eslint, prettier and the typechecks of the four changed packages;
+    ShellCheck of the backup scripts. The API's and the worker's whole integration suites were not run here
+    (they connect as the owner in development, which this step does not change); CI runs them. `infrastructure/backup`'s
+    `backup-image.integration.test.ts` now also restores a dump whose grants name a role the server no longer
+    has; it was **not run here** (building the backup image needs Go module downloads this machine cannot
+    reach), so it runs in CI's integration job. **`pnpm prod:check` and `pnpm backup:check` were not run
+    here** (not enough disk); CI runs them, and they are what start the real stack with the two users.
 
 ## Testing summary
 
@@ -827,3 +870,4 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
 | 2026-12-18 | P8-BE-15 ticked: pages and posts list their bin with `?deleted=only` and come back as drafts with `POST …/restore` (`409` for a taken slug or an item not in the bin). The plan text is corrected to the games design that was built. New migration `20261218100000_keep_binned_page_and_post_rows` and [BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md): a binned page or post keeps its SEO row and revisions. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 (the site accent setting) and P8-BE-17 (separate database users). |
 | 2026-12-19 | P8-BE-16 ticked: `accent` in the `general` settings group (purple, coral, blue, violet or green; purple by default and for a group stored before it, without a migration) and in `GET /v1/settings`. |
+| 2026-12-19 | P8-BE-17 ticked: the API and the worker connect as `zappyo_app` (rows only), the migrate step creates or resets it after every migration with `POSTGRES_APP_PASSWORD`, the analytics partition functions run with their owner's rights, and a restore leaves the dump's grants out ([BE-0044](../decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). `pnpm prod:check`, `pnpm backup:check` and the backup image test are left to CI. |

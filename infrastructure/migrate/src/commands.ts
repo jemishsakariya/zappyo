@@ -2,14 +2,14 @@
  * The migrate image's commands (decision 0031 section 3, BE-0036):
  *
  * - `setup` (what Compose runs before the API and the worker start, on every deploy): prepare storage, apply
- *   the database migrations with `prisma migrate deploy`, then load the reference data. Each part is safe
- *   to repeat. It never loads demo data: the demo seed is not in this image (decision 0024).
+ *   the database migrations with `prisma migrate deploy`, create or update the app role `zappyo_app` the API
+ *   and the worker connect as (BE-0044), then load the reference data. Each part is safe to repeat. It never loads demo data: the demo seed is not in this image (decision 0024).
  * - `first-admin`: invite the first Super Admin (`SEED_ADMIN_EMAIL`) and print the one-time link. Run by
  *   hand once, with `docker compose run --rm migrate first-admin`.
  * - `status`: check that every migration is applied, changing nothing (`prisma migrate status`). Used by
  *   `pnpm docker:smoke`, and by hand to see whether a database is up to date.
  */
-import { createDatabaseClient } from '@zappyo/database';
+import { APP_DATABASE_ROLE, createDatabaseClient } from '@zappyo/database';
 import { seedFirstAdminWithReport, seedReferenceData } from '@zappyo/database/seed';
 
 import { parseDatabaseConfig, parseFirstAdminConfig, parseSetupConfig } from './config/config.js';
@@ -26,6 +26,8 @@ export interface MigrateDependencies {
   applyMigrations: (databaseUrl: string) => Promise<void>;
   /** Runs `prisma migrate status`; rejects when a migration is missing. */
   checkMigrations: (databaseUrl: string) => Promise<void>;
+  /** Creates or updates the app role through the owner's connection (`setUpAppDatabaseRole`). */
+  setUpAppRole: (databaseUrl: string, password: string) => Promise<{ created: boolean }>;
   setUpStorage: typeof setUpStorage;
   seedReferenceData: (databaseUrl: string, write: (line: string) => void) => Promise<void>;
   seedFirstAdmin: (
@@ -63,6 +65,10 @@ export async function runCommand(
   await dependencies.setUpStorage(config, write);
   write('Database: applying migrations.');
   await dependencies.applyMigrations(config.databaseUrl);
+  const role = await dependencies.setUpAppRole(config.databaseUrl, config.appDatabasePassword);
+  write(
+    `Database: ${role.created ? 'created' : 'updated'} the app role ${APP_DATABASE_ROLE} and its rights.`,
+  );
   await dependencies.seedReferenceData(config.databaseUrl, write);
   write('Setup finished.');
 }
