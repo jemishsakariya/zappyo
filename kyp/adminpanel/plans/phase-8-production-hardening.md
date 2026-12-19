@@ -480,7 +480,7 @@ steps wait for the owner.
     **Restore** asked first; the API's slug-taken words stay in the dialog. `routes.pagesBin()` and
     `routes.blogPostsBin()`. The role matrix has the two screens, the two `?deleted=only` reads and the two
     restore writes. [../admin-guide.md](../admin-guide.md) section 9 says how the bin works; its page
-    editor picture was not taken again, so it still shows the old Delete button.
+    editor picture was not taken again, so it still shows the old Delete button. (Taken again in P8-AD-16, 2026-12-19.)
   - **Tests (passed, 2026-12-18):** unit (`apps/admin`) — `pages-bin-screen.test.tsx` (5) and
     `blog-posts-bin-screen.test.tsx` (5): loading, content with `deleted: 'only'`, error with the request
     id, empty, Restore asked first, and the slug-taken message kept in the dialog; `pages-screen.test.tsx`
@@ -585,13 +585,19 @@ steps wait for the owner.
   - **Done when:** the hint matches what the website does.
   - **Tests:** the form's unit test checks the hint.
 
-- [ ] **P8-AD-16 — Admin guide pictures after the bin**
+- [x] **P8-AD-16 — Admin guide pictures after the bin**
   - **Do:** Draw the guide pictures again (the page editor shows **Move to bin**, not Delete) and update the
     guide's text where the bin changed it.
   - **Where:** `kyp/adminpanel/guide-images/`, [../admin-guide.md](../admin-guide.md).
   - **Depends on:** P8-AD-11.
   - **Done when:** the guide matches the panel.
   - **Tests:** the picture script runs (`pnpm --filter @zappyo/admin guide:images`); `pnpm kyp:check-links`.
+  - **Built (2026-12-19):** the picture script drew all thirteen pictures again from the current panel; five
+    changed: `page-editor.png` (Revisions and **Move to bin**), `game-builds.png`, `game-publication.png`,
+    `no-access.png` and `submission-review.png` (small changes since 2026-12-17). The guide's text already
+    described the bin (P8-AD-11), so it needed no change. 852 KiB in all.
+  - **Tests (passed, 2026-12-19):** `pnpm --filter @zappyo/admin guide:images` (1 passed); each changed
+    picture looked at; `pnpm kyp:check-links`.
 
 ## Testing summary
 
@@ -654,3 +660,4 @@ steps wait for the owner.
 | 2026-12-18 | P8-AD-12 review fix: the refusal "You can only give or take away permissions you hold yourself." (roles and admins, `403 FORBIDDEN` with `missingPermissions`) is a rule of the form, so it no longer shows "You are no longer allowed to do this." or reloads the session; `api-client.test.ts` covers it (with `features/auth`: 14 files, 115 tests passed). |
 | 2026-12-18 | P8-AD-11 ticked: pages and posts have a bin. Delete is **Move to bin** with Undo in the toast; `/pages/trash` and `/blog/posts/trash` restore an item as a draft, and a taken slug stays in the dialog. [../conventions.md](../conventions.md) section 4, [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md) and the known gaps in [../README.md](../README.md) updated. The step text names the folders that were changed. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-AD-14 (accent picker), P8-AD-15 (the isolation hint) and P8-AD-16 (guide pictures after the bin). |
+| 2026-12-19 | P8-AD-16 ticked: the guide pictures drawn again; the page editor now shows Move to bin. |
