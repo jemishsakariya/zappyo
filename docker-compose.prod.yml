@@ -35,7 +35,7 @@ x-app: &app
 services:
   proxy:
     <<: *hardening
-    image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    image: nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     read_only: true
     # The master process starts as root to read the certificate and drops to the nginx user; it listens on
     # unprivileged ports inside the container, so it needs no NET_BIND_SERVICE.
