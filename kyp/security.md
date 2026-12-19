@@ -181,8 +181,14 @@ engine the website supports ([FE-0035](./frontend/decisions/FE-0035-cross-origin
 - A Google-certified consent tool is required before serving ads to EU and UK visitors.
 - Child-directed content must not get personalised ads; games carry a content classification to support this.
 - `ads.txt` is managed from the admin panel.
-- The policy pages (Privacy, Terms, Cookies and the rest) are written by the team from standard practice,
-  at the owner's request.
+- The policy pages (Privacy, Terms, Cookies and the rest) are written by the team, at the owner's request
+  (2026-12-05 and 2026-12-19): complete texts in plain English, written after reviewing what comparable game
+  sites' legal pages cover and checked against the code (P8-BE-19; one file per page in
+  `packages/database/src/seed/policy-texts/`). Facts only the owner knows (legal name, address, country,
+  contact email, minimum age for accounts, governing law and courts, hosting provider, EU and UK
+  representative, copyright agent) are `[OWNER: …]` placeholders an admin fills in before publishing.
+  The texts must change when the code does: a new cookie, a new kind of personal data, a new provider (an
+  ad network when ads start) or a new retention period means editing the cookie and privacy policies.
 - **A professional legal review is required before launch.** The owner asked the team to decide
   (2026-12-05). A lawyer reviews the pages with legal weight — Privacy Policy, Cookie Policy, Terms of Use,
   Developer Terms, Submission Guidelines, and Copyright and Takedown — and the rule for what may run before
