@@ -82,12 +82,23 @@ GitHub → Settings → **Secrets and variables → Actions**:
 
 ### 2.3 Cloudflare (free plan, answer 3)
 
-Follow [infrastructure/cloudflare/README.md](../infrastructure/cloudflare/README.md). **Before that, one
-choice is open:** the free plan's certificate does not cover the game hosts (`{key}.play.zappyo.games`) or the
-staging hosts, so no hosted game would load. Either pay for Advanced Certificate Manager, or let the team
-move those hosts to names the free certificate covers (decision 0038 point 3).
+Follow [infrastructure/cloudflare/README.md](../infrastructure/cloudflare/README.md). Everything is on the
+free plan: every host is one label under `zappyo.games` (games `{gameKey}.zappyo.games`, staging
+`staging.zappyo.games`, `staging-admin.zappyo.games`, …), so the free Universal certificate covers them all
+and nothing needs to be bought ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)).
+In short:
 
-- [ ] Chosen (date: )
+1. Add the site `zappyo.games` on the free plan and point the registrar's name servers to Cloudflare.
+2. DNS: proxied `A` records for `@`, `www`, `admin`, `assets`, `uploads`, `staging`, `staging-www`,
+   `staging-admin`, `staging-assets`, `staging-uploads`, and one proxied wildcard `*` (all games and
+   previews). Never add a name two labels deep.
+3. SSL/TLS: Full (strict); check Universal SSL is Active; create one Origin CA certificate for
+   `zappyo.games` and `*.zappyo.games` and copy it to both certificate folders on the server.
+4. Rules: the Origin Rule `staging to 8443`, the seven cache rules and the compression rule, exactly as
+   written in the README (they match hosts by their first letter: games `g`, staging `s`).
+5. Never give a new production host a name starting with `s` or `g`.
+
+- [ ] Done (date: )
 
 ## 3. After the first deploy
 
@@ -127,8 +138,8 @@ Google's tools refuse automated use, so this is done by hand, in a browser:
 
 ## 4. After the domain is registered
 
-- **Public Suffix List** (answer 24): [security.md](./security.md) section 9.6 has the steps. Only for the
-  `play.zappyo.games` names, so it waits for the certificate choice in 2.3.
+- **Public Suffix List** (answer 24): nothing to do. With every host one label under `zappyo.games` no
+  entry is possible ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md) point 6).
 
 ## 5. After launch
 

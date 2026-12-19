@@ -14,7 +14,7 @@ const local = createPublicUrls({
 });
 const production = createPublicUrls({
   mediaPublicBaseUrl: 'https://assets.zappyo.games',
-  gameDomain: 'play.zappyo.games',
+  gameDomain: 'zappyo.games',
   gameDomainProtocol: 'https',
 });
 
@@ -23,7 +23,7 @@ describe('public URLs', () => {
     expect(local.media(MEDIA_KEY)).toBe(`http://localhost:8080/${MEDIA_KEY}`);
     expect(production.media(MEDIA_KEY)).toBe(`https://assets.zappyo.games/${MEDIA_KEY}`);
     expect(production.gameEntry('g7k2m9xq', BUILD, 'index.html')).toBe(
-      `https://g7k2m9xq.play.zappyo.games/${BUILD}/index.html`,
+      `https://g7k2m9xq.zappyo.games/${BUILD}/index.html`,
     );
     expect(local.gameEntry('g7k2m9xq', BUILD, 'index.html')).toBe(
       `http://g7k2m9xq.games.localhost:8080/${BUILD}/index.html`,
@@ -32,7 +32,7 @@ describe('public URLs', () => {
 
   it('use the preview host for previews, with the token as the first segment of the path', () => {
     expect(production.gamePreview('g7k2m9xq', BUILD, 'Build/index.html', TOKEN)).toBe(
-      `https://preview-g7k2m9xq.play.zappyo.games/${TOKEN}/${BUILD}/Build/index.html`,
+      `https://preview-g7k2m9xq.zappyo.games/${TOKEN}/${BUILD}/Build/index.html`,
     );
     expect(local.gamePreview('g7k2m9xq', BUILD, 'My Game/index.html', TOKEN)).toBe(
       `http://preview-g7k2m9xq.games.localhost:8080/${TOKEN}/${BUILD}/My%20Game/index.html`,
@@ -52,7 +52,7 @@ describe('public URLs', () => {
 
   it('encode each part of the path but keep the slashes', () => {
     expect(production.gameEntry('g7k2m9xq', BUILD, 'My Game/play #1.html')).toBe(
-      `https://g7k2m9xq.play.zappyo.games/${BUILD}/My%20Game/play%20%231.html`,
+      `https://g7k2m9xq.zappyo.games/${BUILD}/My%20Game/play%20%231.html`,
     );
   });
 

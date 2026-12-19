@@ -33,7 +33,7 @@ export interface FrameGame {
 
 /** Where games are hosted, from the website's configuration. */
 export interface FrameHosting {
-  /** `GAME_DOMAIN`: `play.zappyo.games` in production, `games.localhost:8080` locally. */
+  /** `GAME_DOMAIN`: `zappyo.games` in production, `games.localhost:8080` locally. */
   readonly gameDomain: string | undefined;
   /** `GAME_DOMAIN_PROTOCOL`: `https` in production, `http` locally. */
   readonly protocol: 'http' | 'https';

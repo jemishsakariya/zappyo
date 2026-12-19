@@ -19,8 +19,9 @@ describe('generateGameKey', () => {
   });
 
   it('draws every character from the random source', () => {
-    expect(generateGameKey(() => 0)).toBe('gaaaaaaaaa');
-    expect(generateGameKey(() => 35)).toBe('g999999999');
+    expect(generateGameKey('g', () => 0)).toBe('gaaaaaaaaa');
+    expect(generateGameKey('g', () => 35)).toBe('g999999999');
+    expect(generateGameKey('s', () => 0)).toBe('saaaaaaaaa');
   });
 
   it('gives different keys', () => {

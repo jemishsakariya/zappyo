@@ -86,9 +86,9 @@ describe('buildContentSecurityPolicy', () => {
     ).toEqual(["'none'"]);
     const preview = buildContentSecurityPolicy({
       ...PRODUCTION,
-      frameSources: ['https://*.play.zappyo.games'],
+      frameSources: ['https://*.zappyo.games'],
     });
-    expect(directives(preview).get('frame-src')).toEqual(['https://*.play.zappyo.games']);
+    expect(directives(preview).get('frame-src')).toEqual(['https://*.zappyo.games']);
     // The panel itself still may not be framed by anyone.
     expect(directives(preview).get('frame-ancestors')).toEqual(["'none'"]);
   });

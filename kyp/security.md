@@ -46,8 +46,8 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 
 | Threat | Protection |
 |---|---|
-| Game script reads our cookies or calls our API as the visitor | Each game has its own origin under `play.zappyo.games`; our cookies are `__Host-` (host-only) and HTTP-only, so a game can neither read nor overwrite them; a request a game sends to our hosts is refused by the exact `Origin` check and the CSRF token ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)) |
-| Game abuses sharing the `zappyo.games` site: reads cookies that ad or consent scripts set for the whole domain, or floods the visitor with cookies for `zappyo.games` | Zappyo never sets a cookie with a `Domain` attribute and reads only its own cookie names; games are reviewed before publishing and can be disabled at once; apply for a Public Suffix List entry for `play.zappyo.games`. A known risk, listed in decision 0016 |
+| Game script reads our cookies or calls our API as the visitor | Each game has its own origin, `{gameKey}.zappyo.games` ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)); our cookies are `__Host-` (host-only) and HTTP-only, so a game can neither read nor overwrite them; a request a game sends to our hosts is refused by the exact `Origin` check and the CSRF token ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)) |
+| Game abuses sharing the `zappyo.games` site: reads cookies that ad or consent scripts set for the whole domain, or floods the visitor with cookies for `zappyo.games` | Zappyo never sets a cookie with a `Domain` attribute and reads only its own cookie names; games are reviewed before publishing and can be disabled at once. A known, permanent risk: with one-label game hosts no Public Suffix List entry is possible (decisions 0016 and 0039) |
 | One game reads another game's saved data | One subdomain per game, so one origin per game |
 | Game navigates the whole page away (phishing) | Iframe `sandbox` without top-navigation permission; popups and downloads restricted |
 | Game uses camera, microphone, location, payments | Restrictive `Permissions-Policy` and iframe `allow` list; a capability is granted per game only when configured |
@@ -240,7 +240,7 @@ named by file; `scenario N` is `tests/e2e/scenarios/N-*.spec.ts`. The plan step 
 |---|---|---|---|
 | **4.1** Own origin per game, `__Host-` HTTP-only cookies, exact `Origin` and CSRF token | `packages/game-adapters/src/frame/frame-builder.ts`, `apps/api/src/common/auth/session-cookie.ts`, `csrf.ts` | `csrf.integration.test.ts` (a game-host origin, no origin, no token, a cookie without the prefix), `admin-auth.routes.integration.test.ts` (cookie attributes), scenario 5 (the previewed game's call to the admin API refused with the admin cookie), `tests/e2e/public-site/hostile-game.spec.ts` (new: the game sees no cookie and cannot reach our API) | Verified |
 | 4.1 Sharing the `zappyo.games` site: no `Domain` cookie, only our own names read | `session-cookie.ts`, the cookie readers of `admin-session.ts` and `player-session.ts` | `admin-auth.routes.integration.test.ts`, `player-auth.routes.integration.test.ts` and `ratings.integration.test.ts` (no `Domain`; the player and voter checks are new), `player-auth.routes.integration.test.ts` "reads only its own __Host- cookie…" (new: the name without the prefix and 40 tossed cookies change nothing) | Verified |
-| 4.1 Public Suffix List entry for `play.zappyo.games` | Owner action (9.6) | — | Blocked |
+| 4.1 Public Suffix List entry | Withdrawn by [decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md): not possible for one-label hosts | — | Not applicable |
 | 4.1 One game cannot read another's data | One host per game (`frame-builder.ts`, the proxy's `game-host.inc.template`) | `proxy.integration.test.ts` "builds the key from the host…", `frame-builder.test.ts` | Verified |
 | 4.1 No top navigation, popups and downloads restricted | `buildSandbox` in `frame-builder.ts` (only `allow-popups` and `allow-forms` can be added, by an admin) | `frame-builder.test.ts` "never gives an external game a forbidden sandbox token…", `real-builds/game-page.spec.ts` (`FORBIDDEN_SANDBOX_TOKENS`), `hostile-game.spec.ts` (new: `top.location` and `window.open` fail on the website and in the admin preview) | Verified |
 | 4.1 Camera, microphone, location, payments | `buildPermissionsPolicy` (`apps/api/src/modules/game-builds/game-document-headers.ts`), `buildAllow` | `game-document-headers.test.ts`, `frame-builder.test.ts`, scenario 5 (`camera=()` on the served preview) | Verified |
@@ -312,7 +312,7 @@ cannot frame its own other pages, because their `frame-ancestors` names only the
 `frame-src` allows (another game host or a trusted external game); its sandbox stays, and the player drops
 every message from it (`wrong-origin`).
 
-### 9.3 What decision 0016 requires for game hosts under `play.zappyo.games`
+### 9.3 What decision 0016 requires for game hosts (now `{gameKey}.zappyo.games`, decision 0039)
 
 | Rule | Test | Result |
 |---|---|---|
@@ -321,7 +321,7 @@ every message from it (`wrong-origin`).
 | 5.3 `Cross-Origin-Resource-Policy: same-origin` on API answers | `apps/api/src/app.test.ts` "answers /health/live with the security headers…" | Verified |
 | 5.4 `document.domain` never set; `Origin-Agent-Cluster: ?1` | **New lint rule** refusing `document.domain` in every workspace (`security-rules.test.js`); the header in `apps/web/lib/security-headers.test.ts`, `apps/web/tests/security-headers.spec.ts`, `apps/admin/lib/security-headers.test.ts` (new check) and `security-headers.outside.test.ts` | Fixed (no test existed; the code never used `document.domain`) |
 | 5.5 No cookie on a game host | `proxy.integration.test.ts` "sets none on a game or preview host, served or refused" (new). The preview cookie the rule allowed was never built: the token is in the path (BE-0007) | Verified |
-| 5.6 Public Suffix List entry | Owner action (9.6) | Blocked |
+| 5.6 Public Suffix List entry | Withdrawn (decision 0039) | Not applicable |
 
 ### 9.4 The content security policy of each host type
 
@@ -362,13 +362,24 @@ for staging: Blocked.
 
 No high-severity finding was found. No weakness was found by the hand attacks.
 
-**Public Suffix List application (owner action).** Before launch the owner submits a pull request to
-<https://github.com/publicsuffix/list> adding `play.zappyo.games` to the PRIVATE DOMAINS section, under a
-comment naming Zappyo and a contact address, following the guidelines at
-<https://github.com/publicsuffix/list/wiki/Guidelines>. The request needs a DNS proof: a `TXT` record at
-`_psl.play.zappyo.games` whose value is the pull request's URL (`https://github.com/publicsuffix/list/pull/<number>`),
-kept for as long as the entry exists. The pull request explains why: every game is served from
-`{gameKey}.play.zappyo.games`, written by other people, and must not share cookies or a site with the other
-games or with `zappyo.games` (decision 0016). The domain must stay registered for at least two years from
-the request. Acceptance can take months and browsers ship the list later still, so none of the rules in
-9.3 may be relaxed because of it.
+**Public Suffix List application: withdrawn (2026-12-19).** With every host one label under
+`zappyo.games` ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)), no entry is
+possible: listing `zappyo.games` would split the website from its own admin and asset hosts. The rules in
+9.3 are the whole defence, and 9.7 adds the outside checks that prove them on the real hosts.
+
+### 9.7 Game hosts one label under `zappyo.games` (decision 0039, 2026-12-19)
+
+Games moved from `{gameKey}.play.zappyo.games` to `{gameKey}.zappyo.games`, next to `admin.zappyo.games`,
+so that Cloudflare's free certificate covers them. Nothing in 9.3 changed; these checks were added to prove
+from the outside that the separation still holds:
+
+| What | Check | Result |
+|---|---|---|
+| One wildcard (`domain`, `*.domain`) covers every host, game and preview hosts included | The production-stack check's test certificate names only those two (`scripts/src/prod-check/tls.ts`, `plan.test.ts`); every outside check verifies it. `game-isolation.outside.test.ts` connects to a game and a preview host | Runs in CI's "Production stack check" |
+| A name two labels deep (`x.play.zappyo.games`, `admin.{key}.zappyo.games`) gets no certificate | `game-isolation.outside.test.ts`, `production-hosts.test.ts` | Unit test passed; the outside check runs in CI |
+| Each name reaches its own server block, on production and staging values; the other stack's names are refused; no production name starts with `s` | `scripts/src/proxy/production-hosts.test.ts` (32 cases) and, by hand on 2026-12-19, the real `nginx:1.30-alpine` with the template and a `zappyo.games`/`*.zappyo.games` test certificate (all named, game and preview hosts verified; deeper names and the other stack's names refused at the handshake) | Verified |
+| A game host serves no website, admin or API path; a preview host refuses them | `game-isolation.outside.test.ts` (`/`, `/login`, `/games`, `/api/v1/settings`, `/api/v1/admin/auth/session`) | Runs in CI |
+| One game's build is not served on another game's host | `game-isolation.outside.test.ts` | Runs in CI |
+| A game origin gets no CORS answer from the API, and its logins (website and admin) are refused with `CSRF_FAILED` | `game-isolation.outside.test.ts` | Runs in CI |
+| The session cookie is `__Host-`, `Secure`, `Path=/`, without `Domain` | `player-access.outside.test.ts` | Runs in CI |
+| The website's `frame-src` (`https://*.zappyo.games`) also matches our named hosts | The admin panel sends `frame-ancestors 'none'` (`game-isolation.outside.test.ts`, `security-headers.outside.test.ts`); assets and uploads serve no pages | Accepted (decision 0039) |

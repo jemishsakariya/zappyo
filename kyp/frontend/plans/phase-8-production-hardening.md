@@ -630,7 +630,7 @@ Work the owner's answers of 2026-12-19 call for.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names `zappyo.games` and `play.zappyo.games` are decided | 2026-12-04 |
+| P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names are decided: every host one label under `zappyo.games`, games `{gameKey}.zappyo.games` (decision 0039, 2026-12-19) | 2026-12-04 |
 | P8-FE-08 | The owner's Sentry project and DSN (a forced error on staging seen in the tool) and its upload token (source maps from CI) | 2026-12-17 |
 | P8-FE-01 | The production build behind the CDN (P8-PL-05, waiting for the owner's hosting choice): the Lighthouse numbers on it, and the phone homepage's blocking time (just over 200 ms here) | 2026-12-17 |
 | P8-FE-04 | A person for the manual review: keyboard-only pass, a desktop and a phone screen reader, 200% zoom, the player's screens (checklist in [../testing.md](../testing.md) section 5) | 2026-12-17 |

@@ -28,7 +28,7 @@ protections are in [../security.md](../security.md); this file covers what the f
 This is the most important rule. Full design: [game-player.md](./game-player.md).
 
 - A game is **never** served from the website's own origin. It runs on its own host under the game domain
-  (`{gameKey}.play.zappyo.games`), one host per game ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
+  (`{gameKey}.zappyo.games`), one host per game ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md), [decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)).
 - The iframe always has a `sandbox` attribute. `allow-top-navigation`, `allow-modals`, `allow-downloads`
   and `allow-popups-to-escape-sandbox` are never given.
 - `allow-same-origin` is given only because the game's origin is never the website's origin, so the game

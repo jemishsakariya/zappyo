@@ -41,6 +41,8 @@ export interface SubmissionsModuleDependencies {
   webOrigin: string;
   adminOrigin: string;
   internalSecret: string;
+  /** The first letter of new preview keys (`GAME_KEY_PREFIX`, decision 0039). */
+  gameKeyPrefix?: string;
 }
 
 export function submissionsModule(
@@ -57,6 +59,9 @@ export function submissionsModule(
     logger,
     webOrigin: dependencies.webOrigin,
     adminOrigin: dependencies.adminOrigin,
+    ...(dependencies.gameKeyPrefix === undefined
+      ? {}
+      : { gameKeyPrefix: dependencies.gameKeyPrefix }),
   });
   registerPublicSubmissionRoutes(app, {
     service: createSubmissionsService({

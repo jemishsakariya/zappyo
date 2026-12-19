@@ -20,7 +20,7 @@ import {
   type MessageEventLike,
 } from './host-messenger.js';
 
-const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+const ORIGIN = 'https://g7k2m9xq4.zappyo.games';
 const SESSION = 'session_0123456789';
 
 /** A fake page window that delivers `message` events to its listeners. */
@@ -114,8 +114,8 @@ describe('createHostMessenger', () => {
     it('1. from another origin', () => {
       const { deliver, received, dropped } = setUp();
       deliver(fromGame('game_ready'), { origin: 'https://evil.example' });
-      deliver(fromGame('game_ready'), { origin: 'https://g7k2m9xq4.play.zappyo.games:444' });
-      deliver(fromGame('game_ready'), { origin: 'http://g7k2m9xq4.play.zappyo.games' });
+      deliver(fromGame('game_ready'), { origin: 'https://g7k2m9xq4.zappyo.games:444' });
+      deliver(fromGame('game_ready'), { origin: 'http://g7k2m9xq4.zappyo.games' });
       expect(received).toEqual([]);
       expect(dropped).toEqual(['wrong-origin', 'wrong-origin', 'wrong-origin']);
     });
@@ -517,10 +517,10 @@ describe('createHostMessenger', () => {
     '*',
     'null',
     '',
-    'play.zappyo.games',
-    'https://g7k2m9xq4.play.zappyo.games/',
-    'https://g7k2m9xq4.play.zappyo.games/index.html',
-    'ftp://g7k2m9xq4.play.zappyo.games',
+    'zappyo.games',
+    'https://g7k2m9xq4.zappyo.games/',
+    'https://g7k2m9xq4.zappyo.games/index.html',
+    'ftp://g7k2m9xq4.zappyo.games',
     'javascript:alert(1)',
   ])('refuses the game origin %j', (gameOrigin) => {
     expect(() => setUp({ gameOrigin })).toThrow(TypeError);

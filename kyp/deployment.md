@@ -5,7 +5,8 @@ How Zappyo runs in production and how changes reach it.
 > **Status:** target design. Infrastructure files are created in Phase 1 (local development) and Phase 8
 > (production). The main domain is `zappyo.games`. The hosting provider and server size are **not decided**:
 > the owner will choose after the platform is built (2026-12-04), so nothing in this file may depend on one
-> provider. Games are served under `play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
+> provider. Every host is one label under `zappyo.games`, games included (`{gameKey}.zappyo.games`), so
+> Cloudflare's free certificate covers them all ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)).
 
 ## 1. Launch setup
 
@@ -57,9 +58,11 @@ docker compose -p zappyo-staging -f docker-compose.prod.yml --env-file /etc/zapp
 ```
 
 The project name keeps their containers, volumes and networks apart. In the staging file, besides its own
-value for **every** secret: `ZAPPYO_DOMAIN=staging.zappyo.games` (hosts `staging.zappyo.games`,
-`admin.staging…`, `assets.staging…`, `uploads.staging…`, `*.play.staging…`), its own certificate folder
-(`ZAPPYO_TLS_DIR`), its own ports (`ZAPPYO_HTTP_PORT=8080`, `ZAPPYO_HTTPS_PORT=8443`; a Cloudflare Origin
+value for **every** secret: the same `ZAPPYO_DOMAIN=zappyo.games`, with `ZAPPYO_SITE_HOST=staging.zappyo.games`,
+`ZAPPYO_HOST_PREFIX=staging-` and `GAME_KEY_PREFIX=s` (hosts `staging.zappyo.games`, `staging-www.`,
+`staging-admin.`, `staging-assets.`, `staging-uploads.zappyo.games`, games `s….zappyo.games` and
+`preview-s….zappyo.games`: every one a single label under the domain, decision 0039), its own copy of the
+certificate (`ZAPPYO_TLS_DIR`), its own ports (`ZAPPYO_HTTP_PORT=8080`, `ZAPPYO_HTTPS_PORT=8443`; a Cloudflare Origin
 Rule sends the staging hosts to 8443), its own edge network (`ZAPPYO_EDGE_SUBNET=172.31.0.0/24`,
 `ZAPPYO_PROXY_ADDRESS=172.31.0.10`), smaller memory limits and `WEB_ALLOW_INDEXING=false`.
 
@@ -203,14 +206,15 @@ production configuration from it.
 
 | Host | Goes to | Notes |
 |---|---|---|
-| `zappyo.games` | `web:3000`; `/api/*` → `api:4000` without the `/api` prefix | `www.` redirects here (308) |
+| `zappyo.games` (`ZAPPYO_SITE_HOST`) | `web:3000`; `/api/*` → `api:4000` without the `/api` prefix | `www.` redirects here (308) |
 | `admin.zappyo.games` | `admin:3001`; `/api/*` → `api:4000` | |
 | `assets.zappyo.games` | Garage's web endpoint, media bucket, `/media/<key>` only | Never an `original.*` file; `Content-Security-Policy: default-src 'none'; …; sandbox` so a file opened alone runs nothing |
 | `uploads.zappyo.games` | Garage's S3 API, quarantine bucket, `PUT` and `OPTIONS`, and `GET`/`HEAD` only with a signature ([decision 0036](./decisions/0036-release-stack-gallery-and-signed-downloads.md)) | Garage checks the signature (the Host header is passed unchanged) and its CORS rule; parts up to 65 MB; nothing is read without a signed link, nothing can be listed, nothing is cached |
-| `{key}.play.zappyo.games`, `preview-{key}.play.zappyo.games` | Garage's web endpoint, games bucket | The local rules, from the shared include templates (`infrastructure/proxy/templates/game-host.inc.template`, `preview-host.inc.template`, `game-maps.inc.template`, `media-locations.inc.template`) |
+| `{key}.zappyo.games`, `preview-{key}.zappyo.games` (the key starts with `GAME_KEY_PREFIX`: `g`, staging `s`) | Garage's web endpoint, games bucket | The local rules, from the shared include templates (`infrastructure/proxy/templates/game-host.inc.template`, `preview-host.inc.template`, `game-maps.inc.template`, `media-locations.inc.template`). The named hosts above are exact server names, which nginx always picks before the game pattern; a name two labels deep (`x.play.zappyo.games`) matches nothing and its handshake is refused |
 
 - **TLS.** Port 8443 (published as 443) serves every host with the Cloudflare origin certificate in
   `ZAPPYO_TLS_DIR` (`origin.pem`, and `origin.key` owned by root with mode 600), TLS 1.2 and 1.3, HTTP/2.
+  One certificate for `zappyo.games` and `*.zappyo.games` covers every host, staging's too (decision 0039).
   Any other name gets no certificate (`ssl_reject_handshake`), and a request whose Host header names another
   host than the one it connected for is refused (`421`). Port 8080 (published as 80) only redirects known
   hosts to HTTPS and closes the connection for the rest.
@@ -240,26 +244,35 @@ network, and that the API serves no `/docs` in production; plain HTTP; the heade
 (`game-headers.integration.test.ts` with `GAME_HEADERS_TEST_BASE_URL` and `GAME_HEADERS_TEST_CONNECT_TO`);
 the outside-access checks (`tests/outside-access`: refused paths on every host, Swagger UI, quarantine, a
 build that is not live, the security headers of each host type, an admin route with a player session,
-CSRF, another player's account); and that the visitor's address is believed from Cloudflare's ranges only.
-On staging, run the same checks against the real hosts:
+CSRF, another player's account, the session cookie's `__Host-` form, and the game isolation checks of
+decision 0039: the certificate on game and preview hosts, deeper names refused, no website, admin or API
+path on a game host, one game's files not served on another's host, no CORS and no login from a game
+origin); and that the visitor's address is believed from Cloudflare's ranges only. Its test certificate
+names only `zappyo.test` and `*.zappyo.test`, like Cloudflare's free certificate, so every request it makes
+proves the one-level wildcard covers that host. On staging, run the same checks against the real hosts
+(the deploy workflow does, without players):
 
 ```bash
-OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games OUTSIDE_ACCESS_PLAYERS='a@…:…,b@…:…' \
-  pnpm --filter @zappyo/outside-access check:outside
+OUTSIDE_ACCESS_DOMAIN=zappyo.games OUTSIDE_ACCESS_SITE_HOST=staging.zappyo.games \
+  OUTSIDE_ACCESS_HOST_PREFIX=staging- OUTSIDE_ACCESS_GAME_KEY_PREFIX=s \
+  OUTSIDE_ACCESS_PLAYERS='a@…:…,b@…:…' pnpm --filter @zappyo/outside-access check:outside
 ```
 
 ## 5. Cloudflare
 
 | Setting | Value |
 |---|---|
-| DNS | All hosts proxied through Cloudflare, including the wildcard `*.play.zappyo.games` for game and preview hosts |
-| TLS | Full (strict), with an origin certificate on the server. The edge certificate must cover `*.play.zappyo.games`, a wildcard one level deeper than Cloudflare's free certificate covers: it needs Cloudflare's paid Advanced Certificate Manager or an equivalent. Check the price when the hosting is chosen. **The owner chose the free plan (2026-12-19, [decision 0038](./decisions/0038-owner-launch-answers.md) point 3)**, whose certificate covers only `zappyo.games` and `*.zappyo.games`; how the game and staging hosts get a certificate is still the owner's choice there |
-| Game domain caching | Cache everything; long edge and browser lifetimes; build URLs are immutable |
+| Plan | Free ([decision 0038](./decisions/0038-owner-launch-answers.md) point 3) |
+| DNS | Every host proxied (orange cloud): `zappyo.games`, `www`, `admin`, `assets`, `uploads`, `staging`, `staging-www`, `staging-admin`, `staging-assets`, `staging-uploads`, and one wildcard record `*.zappyo.games` for the game and preview hosts. Proxied wildcard records work on every plan |
+| Edge certificate | Cloudflare's free **Universal SSL** certificate, which covers `zappyo.games` and `*.zappyo.games`: every host, because every host is one label deep ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)). No Advanced Certificate Manager |
+| TLS to the server | Full (strict), with one Cloudflare Origin CA certificate for `zappyo.games` and `*.zappyo.games` on the server (production and staging each keep a copy). Always Use HTTPS on; minimum TLS 1.2 |
+| Staging routing | One Origin Rule: when `starts_with(http.host, "s") or starts_with(http.host, "preview-s")`, destination port 8443. **No production host name may start with `s`** (a unit test checks the proxy template) |
+| Game hosts caching | Cache everything; long edge and browser lifetimes; build URLs are immutable. Rules match game hosts by their first letter: `starts_with(http.host, "g")` |
 | Assets host caching | Cache everything, long lifetime |
 | Main site | Respect the cache headers the site sends; never cache `/api/*` or anything with a session cookie |
 | Admin host | No caching. Optionally behind Cloudflare Access |
 | Preview hosts | Bypass cache |
-| Compression | Left on for HTML, CSS and JS; **off for the game domain's pre-compressed files** |
+| Compression | Left on for HTML, CSS and JS; **off for the game hosts' pre-compressed files** |
 | Firewall | Bot protection on; rate limiting on forms and login; Turnstile for public forms |
 | Emergency purge | The worker's `disable-game-origin` job purges the disabled game's host from the edge (purge by hostname, every plan; `apps/worker/src/common/edge-cache.ts`, P8-PL-05). It needs `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN`, an API token limited to "Zone → Cache Purge" on the zone; both empty, the job logs that no CDN is configured and the HTML expires after 60 seconds. A refused purge (bad token) fails the job at once with Cloudflare's error code; a timeout or `5xx` is retried |
 
@@ -533,7 +546,6 @@ Completed in Phase 8.
 - [ ] Policy pages written by the team (texts done, P8-BE-19; the owner fills in the `[OWNER: …]`
   placeholders), reviewed by a lawyer (decided 2026-12-05; scope in
   [security.md](./security.md#6-privacy-and-compliance-notes) section 6) and published.
-- [ ] Application sent to add `play.zappyo.games` to the Public Suffix List ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
 - [ ] Consent tool (Cookiebot, decision 0038 point 7) live. Ads, `ads.txt` and the ad providers come after
   launch (decision 0038 point 17).
 - [ ] Rollback rehearsed once.

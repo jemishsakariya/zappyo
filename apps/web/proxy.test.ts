@@ -28,7 +28,7 @@ vi.mock('@/lib/config', () => ({
     apiInternalUrl: 'http://api:4000',
     trustedDomainsMaxAgeMs: 300_000,
     mediaOrigin: 'https://media.zappyo.test',
-    gameFrameSource: 'https://*.play.zappyo.test',
+    gameFrameSource: 'https://*.zappyo.test',
     storageUploadOrigin: 'https://upload.zappyo.test',
   }),
 }));
@@ -158,9 +158,7 @@ describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
   it('allows no ad host while no outside provider is switched on', async () => {
     const policy = policyOf(await runProxy('/'));
     expect(policy).not.toContain('googlesyndication');
-    expect(policy).toContain(
-      'frame-src https://*.play.zappyo.test https://challenges.cloudflare.com;',
-    );
+    expect(policy).toContain('frame-src https://*.zappyo.test https://challenges.cloudflare.com;');
   });
 
   it('allows the AdSense hosts once the settings list AdSense', async () => {

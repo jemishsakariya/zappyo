@@ -415,6 +415,7 @@ export async function buildApp({
     faqs: faqs.publicFaqs,
     notifier,
     adminOrigin: config.sites.adminOrigin,
+    gameKeyPrefix: config.games.keyPrefix,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });
@@ -548,6 +549,7 @@ export async function buildApp({
     webOrigin: config.sites.webOrigin,
     adminOrigin: config.sites.adminOrigin,
     internalSecret: config.internal.secret,
+    gameKeyPrefix: config.games.keyPrefix,
   });
   const contact = contactModule(app, {
     database,

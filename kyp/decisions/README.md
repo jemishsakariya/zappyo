@@ -56,7 +56,7 @@ Numbers go up by one and are never reused.
 | [0013](./0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids everywhere and a random, permanent game key for game subdomains | Accepted |
 | [0014](./0014-nginx-as-the-reverse-proxy.md) | Use Nginx as the reverse proxy | Accepted |
 | [0015](./0015-sanitize-html-for-rich-text.md) | Use sanitize-html to clean rich text on the server | Accepted |
-| [0016](./0016-game-hosts-under-play-zappyo-games.md) | Serve games from subdomains of the main domain, under `play.zappyo.games` | Accepted |
+| [0016](./0016-game-hosts-under-play-zappyo-games.md) | Serve games from subdomains of the main domain, under `play.zappyo.games` | Superseded in part by 0039 (protections stay) |
 | [0017](./0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) | Internal packages are compiled with `tsc`; tools read their source through a custom condition | Accepted |
 | [0018](./0018-lefthook-and-tsx-for-developer-tooling.md) | Use Lefthook for git hooks and tsx to run TypeScript scripts | Accepted |
 | [0019](./0019-optional-admin-two-factor.md) | Admin two-factor is optional and off by default | Accepted |
@@ -78,7 +78,8 @@ Numbers go up by one and are never reused.
 | [0035](./0035-admin-suite-on-the-release-images.md) | The admin panel's whole browser suite runs nightly on the release stack of 0034, one job per browser engine; `compose.e2e.yml` also opens the admin's building-blocks gallery (`ADMIN_ENABLE_GALLERY`), and the admin Playwright config reads `E2E_EXTERNAL_SERVERS` | Accepted; point 1 replaced by 0036 |
 | [0036](./0036-release-stack-gallery-and-signed-downloads.md) | On the release stack the admin gallery stays shut (the proxy refuses `/internal/*`) and its tests skip themselves there; the upload host passes a `GET` or `HEAD` that carries a signature, so a reviewer's download of a submission file works in production | Accepted |
 | [0037](./0037-dependency-update-pull-requests.md) | Dependabot opens weekly, grouped update pull requests for the pnpm workspace, the GitHub Actions, the Dockerfiles and the Compose files, each reviewed and merged by a person; outside images are named by tag and digest, and CI pulls the list `infrastructure/docker/pinned-images.sh` prints | Accepted |
-| [0038](./0038-owner-launch-answers.md) | The owner's launch answers: Cloudflare free plan (the game-host certificate still to choose), no backups, no uptime service, the load-test target, Cookiebot, the audit log enough for F4, Gmail SMTP, Sentry in production only, launch without ads, open-source engine samples accepted, legal pages written by the team | Accepted |
+| [0038](./0038-owner-launch-answers.md) | The owner's launch answers: Cloudflare free plan (the game-host certificate settled by 0039), no backups, no uptime service, the load-test target, Cookiebot, the audit log enough for F4, Gmail SMTP, Sentry in production only, launch without ads, open-source engine samples accepted, legal pages written by the team | Accepted |
+| [0039](./0039-game-hosts-one-label-under-zappyo-games.md) | Every host one label under `zappyo.games` so Cloudflare's free certificate covers it: games at `{gameKey}.zappyo.games` (the ID, not the slug), staging at `staging.zappyo.games` and `staging-…` hosts with `s` game keys; no Public Suffix List entry; 0016's protections stay | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

@@ -62,7 +62,10 @@ services:
     environment:
       NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/conf.d
       ZAPPYO_DOMAIN: ${ZAPPYO_DOMAIN:?}
-      PROXY_GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      ZAPPYO_SITE_HOST: ${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ZAPPYO_HOST_PREFIX: ${ZAPPYO_HOST_PREFIX:-}
+      GAME_KEY_PREFIX: ${GAME_KEY_PREFIX:-g}
+      PROXY_GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       PROXY_GARAGE_WEB_ROOT_DOMAIN: web.garage.localhost
       API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
@@ -112,15 +115,15 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
       API_INTERNAL_URL: http://api:4000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
       API_WEBSITE_SECRET: ${API_WEBSITE_SECRET:?}
       WEB_ALLOW_INDEXING: ${WEB_ALLOW_INDEXING:-false}
       WEB_ENABLE_GALLERY: 'false'
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      STORAGE_UPLOAD_ORIGIN: https://uploads.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      STORAGE_UPLOAD_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}uploads.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       BOT_CHECK_SITE_KEY: ${BOT_CHECK_SITE_KEY:?}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -143,16 +146,16 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
       API_INTERNAL_URL: http://api:4000
       ADMIN_API_REWRITE: 'false'
       ADMIN_ENABLE_GALLERY: 'false'
       # Origins only, for the admin panel's Content Security Policy; it never reads a storage key.
       STORAGE_ENDPOINT: http://garage:3900
-      STORAGE_PUBLIC_ENDPOINT: https://uploads.${ZAPPYO_DOMAIN}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_PUBLIC_ENDPOINT: https://${ZAPPYO_HOST_PREFIX:-}uploads.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       SENTRY_DSN: ${SENTRY_DSN:-}
     tmpfs:
@@ -181,8 +184,8 @@ services:
       DATABASE_URL: postgresql://zappyo_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/zappyo
       DATABASE_POOL_MAX: ${API_DATABASE_POOL_MAX:-10}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
       API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
       API_WEBSITE_SECRET: ${API_WEBSITE_SECRET:?}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
@@ -192,7 +195,7 @@ services:
       BOT_CHECK_MODE: turnstile
       BOT_CHECK_SECRET_KEY: ${BOT_CHECK_SECRET_KEY:?}
       STORAGE_ENDPOINT: http://garage:3900
-      STORAGE_PUBLIC_ENDPOINT: https://uploads.${ZAPPYO_DOMAIN}
+      STORAGE_PUBLIC_ENDPOINT: https://${ZAPPYO_HOST_PREFIX:-}uploads.${ZAPPYO_DOMAIN}
       STORAGE_REGION: garage
       STORAGE_ACCESS_KEY_ID: ${STORAGE_API_ACCESS_KEY_ID:?}
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_API_SECRET_ACCESS_KEY:?}
@@ -200,9 +203,11 @@ services:
       STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
       STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
+      # New game keys start with this letter: g in production, s on staging (decision 0039).
+      GAME_KEY_PREFIX: ${GAME_KEY_PREFIX:-g}
       SENTRY_DSN: ${SENTRY_DSN:-}
     networks: [edge, data]
     deploy:
@@ -228,8 +233,8 @@ services:
       DATABASE_URL: postgresql://zappyo_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/zappyo
       DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-10}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
       API_INTERNAL_URL: http://api:4000
       API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
       WEB_INTERNAL_URL: http://web:3000
@@ -261,8 +266,8 @@ services:
       STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
       STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       SENTRY_DSN: ${SENTRY_DSN:-}
       # The operations health check reads the origin certificate's expiry (BE-0041); only the certificate
@@ -326,11 +331,11 @@ services:
       STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
       STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
     networks: [data]
     deploy:

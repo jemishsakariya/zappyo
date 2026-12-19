@@ -23,7 +23,7 @@ const SETUP_ENVIRONMENT = {
   STORAGE_REGION: 'garage',
   STORAGE_FORCE_PATH_STYLE: 'true',
   STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
-  GAME_DOMAIN: 'play.zappyo.games',
+  GAME_DOMAIN: 'zappyo.games',
   GAME_DOMAIN_PROTOCOL: 'https',
 };
 

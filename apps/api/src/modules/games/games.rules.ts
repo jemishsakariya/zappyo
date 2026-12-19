@@ -8,12 +8,20 @@ const KEY_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 /** `g` and nine random characters: 36⁹ ≈ 10¹⁴ keys, DNS-safe and lowercase (decision 0013). */
 const KEY_RANDOM_LENGTH = 9;
 
+/** The first letter of production game keys; staging uses its own (`GAME_KEY_PREFIX`, decision 0039). */
+export const DEFAULT_GAME_KEY_PREFIX = 'g';
+
 /**
- * A new permanent game key, for example `g7k2m9xq4`. It starts with a letter and has no `-`, so it can
- * never look like a special host such as `preview-…`.
+ * A new permanent game key, for example `g7k2m9xq4`: the environment's letter (`prefix`) and nine random
+ * characters. It starts with a letter and has no `-`, so it can never look like a special host such as
+ * `preview-…`, `admin` or `staging-…`, and its first letter tells which environment's server it belongs
+ * to: game hosts are `{gameKey}.zappyo.games` for production and staging alike (decision 0039).
  */
-export function generateGameKey(nextIndex: (size: number) => number = randomIndex): string {
-  let key = 'g';
+export function generateGameKey(
+  prefix: string = DEFAULT_GAME_KEY_PREFIX,
+  nextIndex: (size: number) => number = randomIndex,
+): string {
+  let key = prefix;
   for (let index = 0; index < KEY_RANDOM_LENGTH; index += 1) {
     key += KEY_ALPHABET.charAt(nextIndex(KEY_ALPHABET.length));
   }

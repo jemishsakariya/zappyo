@@ -71,7 +71,7 @@ async function purgeStandIn(status: number, answer: unknown): Promise<PurgeStand
       apiUrl: `http://127.0.0.1:${String(port)}/client/v4`,
       zoneId: ZONE_ID,
       token: TOKEN,
-      gameDomain: 'play.zappyo.test',
+      gameDomain: 'zappyo.test',
     }),
   };
 }
@@ -144,11 +144,11 @@ describe('disable-game-origin', () => {
       {
         url: `/client/v4/zones/${ZONE_ID}/purge_cache`,
         authorization: `Bearer ${TOKEN}`,
-        body: JSON.stringify({ hosts: [`${game.gameKey}.play.zappyo.test`] }),
+        body: JSON.stringify({ hosts: [`${game.gameKey}.zappyo.test`] }),
       },
     ]);
     expect(lines.find((line) => line.msg === 'game host purged from the edge cache')).toMatchObject(
-      { gameId: game.id, host: `${game.gameKey}.play.zappyo.test` },
+      { gameId: game.id, host: `${game.gameKey}.zappyo.test` },
     );
     expect(JSON.stringify(lines)).not.toContain(TOKEN);
   });

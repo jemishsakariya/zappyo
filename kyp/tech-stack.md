@@ -41,7 +41,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Choice | What we do | Why |
 |---|---|---|
 | Game storage | Self-host Garage on our server, with Cloudflare caching in front | No per-download storage fees. We store only file paths in the database, never full URLs, so a later move to Amazon S3 is a config change plus one file copy |
-| Game isolation | The sheet: a separate game domain with a subdomain per game. **Changed by the owner on 2026-12-05:** a subdomain of the main domain, one host per game: `{gameKey}.play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)) | Each game gets its own browser storage and cannot read login cookies or other games' data |
+| Game isolation | The sheet: a separate game domain with a subdomain per game. **Changed by the owner on 2026-12-05:** a subdomain of the main domain, one host per game: `{gameKey}.play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)); since 2026-12-19 `{gameKey}.zappyo.games`, one label deep, on Cloudflare's free certificate ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)) | Each game gets its own browser storage and cannot read login cookies or other games' data |
 | Hosting at launch | One VPS (DigitalOcean Bangalore or Hetzner) with Docker Compose and Cloudflare in front, plus enough disk or attached block storage for game files | Enough to launch. Move to a managed database and more servers once there is real traffic. Back up the Garage data, since the games live only there |
 
 ## Deliberately skipped at launch
@@ -75,7 +75,7 @@ Where the sheet offered a choice or left something open, this is what was decide
 | Rich text cleaning (sheet: "DOMPurify or sanitize-html") | **sanitize-html**, on the server | Team, at the owner's request, 2026-12-04 — [decision 0015](./decisions/0015-sanitize-html-for-rich-text.md) |
 | SMTP server for email (sheet: "any SMTP server") | **Gmail** | Owner, 2026-12-04. The Gmail address and an app password are supplied later as environment variables. Gmail limits how many emails one account may send per day; that is fine for launch and is rechecked when submission volume grows |
 | Main domain | **`zappyo.games`** | Owner, 2026-12-04 |
-| Game hosts (sheet: a separate game domain) | **Subdomains of the main domain: `{gameKey}.play.zappyo.games`** | Owner (subdomain) and team (name and protections), 2026-12-05 — [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md) |
+| Game hosts (sheet: a separate game domain) | **Subdomains of the main domain: `{gameKey}.zappyo.games`** (first `{gameKey}.play.zappyo.games`) | Owner (subdomain) and team (name and protections), 2026-12-05 — [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md); owner (one label deep, the free certificate, the ID), 2026-12-19 — [decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md) |
 
 ## Additions made during planning
 

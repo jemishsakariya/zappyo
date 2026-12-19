@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted (the game-host certificate on Cloudflare's free plan, point 3, waits for the owner) |
+| **Status** | Accepted (point 3's open certificate question was settled on 2026-12-19 by [0039](./0039-game-hosts-one-label-under-zappyo-games.md)) |
 | **Date** | 2026-12-19 |
 | **Phase** | 8 |
 | **Related** | [0016](./0016-game-hosts-under-play-zappyo-games.md), [0029](./0029-cloudflare-turnstile-for-public-forms.md), [0031](./0031-phase-8-production-rules.md), [0033](./0033-backups-from-one-container.md), [0037](./0037-dependency-update-pull-requests.md), [deployment.md](../deployment.md), [owner-launch-steps.md](../owner-launch-steps.md) |
@@ -26,6 +26,9 @@ in one place, with what each one changes, so the plans and docs can point here.
    Certificate Manager, which is paid. **Open, for the owner:** pay for it, or move the game hosts (and
    staging) to names the free certificate covers, which means a change to
    [0016](./0016-game-hosts-under-play-zappyo-games.md). Nothing is changed until the owner chooses.
+   *Update 2026-12-19:* the owner chose the second way, without paying: every host is now one label under
+   `zappyo.games` (games `{gameKey}.zappyo.games`, staging `staging.zappyo.games`, `staging-admin.…`),
+   all covered by the free certificate ([decision 0039](./0039-game-hosts-one-label-under-zappyo-games.md)).
 4. **No backups.** The owner does not want the off-server copy, the encryption key holders or the restore
    rehearsal. The backup image and scripts ([0033](./0033-backups-from-one-container.md)) stay in
    the repository, unused: the daily timer is not installed and `BACKUP_*` stays empty. **Risk accepted by the
@@ -56,7 +59,9 @@ in one place, with what each one changes, so the plans and docs can point here.
     for legal review: they are not legal advice.
 17. **Launch without ads.** AdSense and H5 Games Ads are applied for later; the ad system stays built and
     switched off.
-18. **Public Suffix List entry:** after the domain is registered, by the owner.
+18. **Public Suffix List entry:** after the domain is registered, by the owner. *Update 2026-12-19:*
+    withdrawn. With games one label under `zappyo.games` no entry is possible
+    ([decision 0039](./0039-game-hosts-one-label-under-zappyo-games.md) point 6).
 19. **Dependabot pull requests:** the team reviews all six; the owner merges them ([0037](./0037-dependency-update-pull-requests.md)).
 20. **Leftover test data in the development database:** delete it.
 

@@ -12,6 +12,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 
 import { gameHeaderSamples } from '@zappyo/test-fixtures';
 
+import { CHECK_GAME_KEY_PREFIX } from './plan.js';
+
 export interface SeedObject {
   bucket: 'games' | 'quarantine';
   key: string;
@@ -28,9 +30,9 @@ export interface CheckFiles {
   objects: SeedObject[];
 }
 
-/** A game key the check makes up: lower-case letters and digits, as the game hosts accept. */
+/** A game key the check makes up: lower-case letters and digits, starting with the stack's key letter. */
 function checkGameKey(): string {
-  return `zc${randomBytes(5).toString('hex')}`;
+  return `${CHECK_GAME_KEY_PREFIX}c${randomBytes(5).toString('hex')}`;
 }
 
 export function checkFiles(): CheckFiles {

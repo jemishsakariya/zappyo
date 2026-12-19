@@ -119,11 +119,11 @@ describe('buildContentSecurityPolicy', () => {
     const policy = directives(
       buildContentSecurityPolicy({
         ...OPTIONS,
-        frameSources: ['https://*.play.zappyo.games', 'https://games.example.com'],
+        frameSources: ['https://*.zappyo.games', 'https://games.example.com'],
       }),
     );
     expect(policy.get('frame-src')).toEqual([
-      'https://*.play.zappyo.games',
+      'https://*.zappyo.games',
       'https://games.example.com',
     ]);
     expect(policy.get('frame-ancestors')).toEqual(["'none'"]);

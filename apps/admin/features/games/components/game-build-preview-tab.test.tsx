@@ -42,11 +42,11 @@ vi.mock('@/features/game-builds/api/builds.api', () => builds);
 const GAME = sampleAdminGame();
 const BUILD = sampleAdminBuild();
 const HOSTING: FrameHosting = {
-  gameDomain: 'play.zappyo.games',
+  gameDomain: 'zappyo.games',
   protocol: 'https',
   siteOrigin: 'https://admin.zappyo.games',
 };
-const URL_OF_PREVIEW = `https://preview-${GAME.gameKey}.play.zappyo.games/token-abcdefghijkl/${BUILD.id}/index.html`;
+const URL_OF_PREVIEW = `https://preview-${GAME.gameKey}.zappyo.games/token-abcdefghijkl/${BUILD.id}/index.html`;
 
 function renderTab(): ReturnType<typeof renderInPanel> {
   return renderInPanel(

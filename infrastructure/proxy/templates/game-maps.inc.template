@@ -49,9 +49,9 @@ map $game_file_path $game_file_is_html {
 # check can also turn it on, which adds COOP and COEP.
 # CORP: `same-origin` for the build's files, which only the game itself loads. The game's HTML document is
 # framed by the website, whose game page is isolated too (COEP require-corp, kyp/frontend/decisions/FE-0035):
-# such a page frames a document from another origin only if it says `cross-origin` (`same-site` is not
-# enough, as the game hosts are another site once play.zappyo.games is on the Public Suffix List, decision
-# 0016). Who may frame it is still only the website, by the document's own `frame-ancestors`.
+# such a page frames a document from another origin only if it says `cross-origin` (locally the game hosts
+# are another site, and `cross-origin` works whatever the site; decision 0039). Who may frame it is still
+# only the website, by the document's own `frame-ancestors`.
 map "$upstream_http_x_amz_meta_isolation:$check_isolation:$upstream_http_content_type" $isolation_corp {
   "~*^(on:[^:]*|[^:]*:on):(text/html|application/xhtml\+xml)" cross-origin;
   "~^on:" same-origin;

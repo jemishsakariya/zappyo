@@ -17,6 +17,8 @@ import { randomBytes } from 'node:crypto';
 
 export const PROD_CHECK_PROJECT = 'zappyo-prod-check';
 export const CHECK_DOMAIN = 'zappyo.test';
+/** The first letter of game keys on the checked stack: production's (decision 0039). */
+export const CHECK_GAME_KEY_PREFIX = 'g';
 export const CHECK_IMAGE_REPOSITORY = 'zappyo-check';
 export const CHECK_IMAGE_TAG = 'local';
 export const RELEASE_IMAGES = ['web', 'admin', 'api', 'worker', 'migrate'] as const;
@@ -37,20 +39,37 @@ export function imageTagOf(image: (typeof RELEASE_IMAGES)[number]): string {
   return `${CHECK_IMAGE_REPOSITORY}/${image}:${CHECK_IMAGE_TAG}`;
 }
 
-/** The hosts of a domain, as the production proxy names them. */
-export function hostsOf(domain: string): {
+/** How a stack names its hosts under the registered domain (decision 0039). */
+export interface StackNaming {
+  /** The website's host; the registered domain itself in production. */
+  siteHost?: string;
+  /** Put before www., admin., assets. and uploads.: empty in production, `staging-` on staging. */
+  hostPrefix?: string;
+}
+
+/**
+ * The hosts of a stack, as the production proxy names them: every one a single label under the registered
+ * domain, which is also the game domain ({gameKey}.domain and preview-{gameKey}.domain).
+ */
+export function hostsOf(
+  domain: string,
+  naming: StackNaming = {},
+): {
   web: string;
+  www: string;
   admin: string;
   assets: string;
   uploads: string;
   gameDomain: string;
 } {
+  const prefix = naming.hostPrefix ?? '';
   return {
-    web: domain,
-    admin: `admin.${domain}`,
-    assets: `assets.${domain}`,
-    uploads: `uploads.${domain}`,
-    gameDomain: `play.${domain}`,
+    web: naming.siteHost ?? domain,
+    www: `${prefix}www.${domain}`,
+    admin: `${prefix}admin.${domain}`,
+    assets: `${prefix}assets.${domain}`,
+    uploads: `${prefix}uploads.${domain}`,
+    gameDomain: domain,
   };
 }
 
@@ -71,6 +90,9 @@ export function checkEnvironment(options: {
   const random = options.random ?? randomHex;
   return {
     ZAPPYO_DOMAIN: CHECK_DOMAIN,
+    ZAPPYO_SITE_HOST: CHECK_DOMAIN,
+    ZAPPYO_HOST_PREFIX: '',
+    GAME_KEY_PREFIX: CHECK_GAME_KEY_PREFIX,
     ZAPPYO_IMAGE_REPOSITORY: CHECK_IMAGE_REPOSITORY,
     ZAPPYO_IMAGE_TAG: CHECK_IMAGE_TAG,
     ZAPPYO_TLS_DIR: options.tlsDirectory,

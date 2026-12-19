@@ -600,7 +600,7 @@ change the game's status, and **Enable** undoes it ([admin guide](./adminpanel/a
    disables the game and resolves the report). The API: `POST /v1/admin/games/{gameId}/disable` with
    `{ "reason": "…" }` (`409` if it is already disabled).
 2. At once, the website stops listing and embedding the game (`/play` answers `404`) and the proxy refuses
-   its pages on `<gameKey>.play.zappyo.games`. The worker's `disable-game-origin` job then purges that host
+   its pages on `<gameKey>.zappyo.games`. The worker's `disable-game-origin` job then purges that host
    from Cloudflare ([backend/game-pipeline.md](./backend/game-pipeline.md), "Emergency disable").
 3. Within two minutes, check: the game's page no longer shows it, and the worker purged it:
    `deploy.sh compose production logs --since 10m worker | grep 'purged from the edge cache'`. If the log
