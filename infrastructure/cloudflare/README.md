@@ -10,6 +10,12 @@ runs on the same server, on ports 8080 and 8443 (`kyp/deployment.md` section 2).
 Status: **not set up yet.** It waits for the owner's Cloudflare account and the server (P8-PL-02,
 P8-PL-03). Tick the checks in section 9 when it is done, and write the date here.
 
+**Plan: free (the owner's choice, 2026-12-19, [decision 0038](../../kyp/decisions/0038-owner-launch-answers.md)
+point 3).** Everything below works on the free plan except the edge certificate for the hosts two levels
+down (`*.play.zappyo.games`, `*.staging.zappyo.games`, `*.play.staging.zappyo.games`). Until the owner chooses
+how those hosts get a certificate (pay for Advanced Certificate Manager, or move them to names the free
+certificate covers), hosted games and staging cannot be served through Cloudflare.
+
 ## 1. DNS
 
 Every record is **Proxied** (orange cloud). `SERVER_IPV4` and `SERVER_IPV6` are the server's addresses.

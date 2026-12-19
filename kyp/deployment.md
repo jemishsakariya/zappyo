@@ -253,7 +253,7 @@ OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games OUTSIDE_ACCESS_PLAYERS='a@…:…,b@�
 | Setting | Value |
 |---|---|
 | DNS | All hosts proxied through Cloudflare, including the wildcard `*.play.zappyo.games` for game and preview hosts |
-| TLS | Full (strict), with an origin certificate on the server. The edge certificate must cover `*.play.zappyo.games`, a wildcard one level deeper than Cloudflare's free certificate covers: it needs Cloudflare's paid Advanced Certificate Manager or an equivalent. Check the price when the hosting is chosen |
+| TLS | Full (strict), with an origin certificate on the server. The edge certificate must cover `*.play.zappyo.games`, a wildcard one level deeper than Cloudflare's free certificate covers: it needs Cloudflare's paid Advanced Certificate Manager or an equivalent. Check the price when the hosting is chosen. **The owner chose the free plan (2026-12-19, [decision 0038](./decisions/0038-owner-launch-answers.md) point 3)**, whose certificate covers only `zappyo.games` and `*.zappyo.games`; how the game and staging hosts get a certificate is still the owner's choice there |
 | Game domain caching | Cache everything; long edge and browser lifetimes; build URLs are immutable |
 | Assets host caching | Cache everything, long lifetime |
 | Main site | Respect the cache headers the site sends; never cache `/api/*` or anything with a session cookie |
@@ -427,13 +427,20 @@ these paths can be reached from the internet: the proxy refuses `/internal/*` an
   any other container mounts it. Run it by hand: `pnpm --filter @zappyo/worker run-job check-operations-health`.
 - **CSP reports:** the website's policy reports to `/api/v1/security/csp-reports`; the API keeps the
   directive, the blocked host and the page path, logs them and counts them in Sentry as `csp-violation`.
-- **Uptime:** an outside uptime checker (decision 0031 section 1) covers the case where the whole server is
-  down and Sentry hears nothing. Metrics and dashboards are not built for launch
+- **Uptime:** an outside uptime checker (decision 0031 section 1) would cover the case where the whole server
+  is down and Sentry hears nothing. **Not used at launch:** the owner checks the site by hand
+  ([decision 0038](./decisions/0038-owner-launch-answers.md) point 5). Metrics and dashboards are not built for launch
   ([decision 0011](./decisions/0011-monitoring-and-ad-reports-come-later.md), decision 0031).
 
 ## 11. Backups
 
 **The games live only in Garage.** Losing that disk without a backup loses the catalogue.
+
+> **Not used at launch (2026-12-19, [decision 0038](./decisions/0038-owner-launch-answers.md) point 4).** The
+> owner chose no backups: the timer is not installed, `ZAPPYO_DEPLOY_PRE_DEPLOY` is not set and the
+> `BACKUP_*` values stay empty. The risk is accepted: losing the server or its disk loses the database and
+> every game. The backup image and scripts below stay built and tested, so turning them on later is the steps
+> in runbooks.md "Restore a backup" and this section.
 
 | What | How | How often | Kept for |
 |---|---|---|---|
@@ -475,6 +482,9 @@ bucket takes as long as its size needs; the timer allows 6 hours.
 | Maximum data we accept losing | 24 hours |
 | Maximum time to be back online | 4 hours |
 
+> **Without backups (decision 0038 point 4) these targets cannot be met:** a lost server can be rebuilt from
+> Git and the images, but its data cannot be restored. They apply again once backups are turned on.
+
 Recovery outline (the full runbook: [runbooks.md](./runbooks.md), "Restore a backup"; tested end to end on
 one machine by `pnpm backup:check`, section 11; the timed rehearsal from nothing on a real server waits for
 the server, P8-PL-12):
@@ -501,7 +511,7 @@ S3 is a configuration change plus one copy, because the database stores keys and
 [backend/performance.md](./backend/performance.md) section 6. Locally (one API process, a 5,000-game
 catalogue, a shared 4-CPU machine) the API served 75 uncached page renders a second (164 requests a second,
 p95 106 ms) and fell behind at 100; the first limit is PostgreSQL on the reads Redis does not keep, and the
-next steps are listed there. The run on staging, with the agreed traffic level, is still to come.
+next steps are listed there. The run on staging, at the owner's launch target (500 players, 50,000 visits a day, 1,000 connections at once: decision 0038 point 6, `tests/load/launch-target.js`), is still to come.
 
 ## 14. Launch checklist
 
@@ -510,8 +520,9 @@ Completed in Phase 8.
 - [ ] Domains registered; DNS and TLS working for every host, including the game wildcard.
 - [ ] All secrets set; no default passwords anywhere.
 - [ ] Firewall allows only Cloudflare on 80/443; SSH is key-only.
-- [ ] Backups running and a restore tested.
-- [ ] Health checks, uptime monitoring and alerts live.
+- [ ] ~~Backups running and a restore tested.~~ Not at launch: the owner chose no backups (decision 0038
+  point 4).
+- [ ] Health checks and alerts live (no outside uptime checker: decision 0038 point 5).
 - [ ] Error tracking live.
 - [ ] Security headers verified on every host type.
 - [ ] Unity header test passes against production.
@@ -522,7 +533,9 @@ Completed in Phase 8.
 - [ ] Policy pages written by the team, reviewed by a lawyer (decided 2026-12-05; scope in
   [security.md](./security.md#6-privacy-and-compliance-notes) section 6) and published.
 - [ ] Application sent to add `play.zappyo.games` to the Public Suffix List ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
-- [ ] Consent tool live; `ads.txt` published; ad providers in the correct mode.
+- [ ] Consent tool (Cookiebot, decision 0038 point 7) live. Ads, `ads.txt` and the ad providers come after
+  launch (decision 0038 point 17).
 - [ ] Rollback rehearsed once.
 - [ ] Every runbook in [runbooks.md](./runbooks.md) followed once on staging by someone who did not write it,
-  and the disaster-recovery rehearsal timed against section 12's targets (P8-PL-12, P8-BE-13).
+  and the disaster-recovery rehearsal timed against section 12's targets (P8-PL-12, P8-BE-13). After launch,
+  by the owner's choice (decision 0038 point 15); the rehearsal waits for backups.

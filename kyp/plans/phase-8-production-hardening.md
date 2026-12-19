@@ -112,6 +112,9 @@ review (P7-BE-03); and the legal review of the policy pages.
 
 ## Open questions for the owner (P8-PL-01)
 
+Answered on 2026-12-19, except the game-host certificate in question 3: see
+[../decisions/0038-owner-launch-answers.md](../decisions/0038-owner-launch-answers.md).
+
 1. **Hosting** ([../README.md](../README.md) open question 7): the provider and server size, and whether
    staging is a second, smaller server or a separate Compose project ([../deployment.md](../deployment.md)
    section 2).
@@ -618,6 +621,11 @@ Write each one into its step, or in a decision record where it is a real choice.
     second (p95 3 ms); origin check 800 a second (p95 3 ms); admin reads 5 a second (p95 127 ms); renders,
     analytics and admin together pass. First bottleneck: PostgreSQL on the reads Redis does not keep. Not
     run: staging, the agreed traffic level, and builds processed during the load (Blocked items).
+  - **The owner's target (2026-12-19, [decision 0038](../decisions/0038-owner-launch-answers.md) point 6):**
+    500 players active at once, 50,000 visits a day, 1,000 connections at once. `tests/load/launch-target.js`
+    runs all three together; checked at 5 % scale locally (all thresholds pass, 0 % errors; p95 212 ms,
+    206 ms and 309 ms, [../backend/performance.md](../backend/performance.md) section 6.2). Still not ticked:
+    the full run needs staging.
 
 - [ ] **P8-PL-11 — Full end-to-end run and quality gates on staging**
   - **Do:** Run all 23 scenarios on every browser and mobile viewport against the release images on the
@@ -818,23 +826,21 @@ Write each one into its step, or in a decision record where it is a real choice.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided; whether they are registered and who holds their DNS is asked in P8-PL-02), and the Turnstile production keys | 2026-12-04 |
+| P8-PL-02 and everything after it | Hosting choice and the server, from the owner; the Cloudflare account (free plan) and the choice for the game-host certificate (decision 0038 point 3); the Turnstile production keys. The owner's own steps are in [../owner-launch-steps.md](../owner-launch-steps.md) | 2026-12-04 |
 | Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
-| Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
-| P8-PL-08: the test error in the tracker, the alert rules and their delivery, each alert on staging | The owner's Sentry project and DSN (`SENTRY_DSN` for each environment), and where alerts go; staging (P8-PL-04) | 2026-12-17 |
+| Launch checklist: real ads | Not at launch: the owner launches without ads and applies to the networks after launch (decision 0038 point 17) | 2026-12-04 |
+| P8-PL-08: the test error in the tracker, the alert rules and their delivery, each alert on staging | The owner's Sentry project and DSN (`SENTRY_DSN`, production only: decision 0038 point 11), and where alerts go; staging (P8-PL-04) | 2026-12-17 |
 | P8-PL-08: source-map upload from CI | The Sentry project and its upload token (a CI secret) | 2026-12-17 |
-| P8-PL-08: uptime checks | The outside uptime checker, chosen before launch (decision 0031) | 2026-12-17 |
 | P8-PL-04: running the stack on staging, the header test and the outside checks against the real hosts | The real server (P8-PL-02, P8-PL-03). Everything else is built and passes `pnpm prod:check` | 2026-12-17 |
 | P8-PL-03: the setup script on a real (throwaway) server, the block storage mount, and a port scan from outside showing only SSH, with 80 and 443 answering through Cloudflare only | The server (P8-PL-02). The script passes ShellCheck and two runs in Ubuntu 24.04 containers | 2026-12-17 |
 | P8-PL-05: the Cloudflare dashboard (DNS, TLS, origin certificates, cache, compression, firewall rules), the zone id and purge token on the server, the cache-status checks and a real purge | The owner's Cloudflare account and zone, and the server. Every setting is written in `infrastructure/cloudflare/README.md`; the purge is built and tested against a stand-in | 2026-12-17 |
 | P8-PL-06: the first push to GHCR and deploy over SSH, a harmless change through the whole pipeline, a broken image rolled back on staging, a release tag to production | The server, the four `DEPLOY_SSH_*` repository secrets and the variable `DEPLOY_PUBLISH_IMAGES=true` (until then the deploy jobs are skipped); the branch rule on `main` (Phase 1 Blocked item), so a red check cannot reach staging | 2026-12-17 |
-| P8-PL-07: a backup to the real off-server store, the timer enabled on the server, and a restore onto a throwaway server with the smoke tests and a game played | The owner's off-server store and its key, the age key pair (kept by the owner and a second person), and the server (P8-PL-02). Everything else is built and passes `pnpm backup:check` against a stand-in store | 2026-12-17 |
-| P8-PL-10: the load test on staging at the agreed traffic level, with large builds processed at the same time | Staging (P8-PL-04) and the owner's traffic level (question 9); the scripts and a local baseline are done (P8-BE-08) | 2026-12-17 |
+| P8-PL-07: a backup to a real off-server store and a restore | Not used at launch: the owner chose no backups ([../decisions/0038-owner-launch-answers.md](../decisions/0038-owner-launch-answers.md) point 4). The backup image stays built and tested in CI | 2026-12-19 |
+| P8-PL-10: the load test on staging at the owner's target (500 active players, 50,000 visits a day, 1,000 connections at once; decision 0038 point 6), with large builds processed at the same time | Staging (P8-PL-04). `tests/load/launch-target.js` runs the target; checked locally at 5 % scale (2026-12-19) | 2026-12-17 |
 | P8-PL-09: the review against the deployed staging hosts (the outside header and access checks on the real website, admin, game, upload and assets hosts, behind Cloudflare) | Staging (P8-PL-04). Everything else in the review is done locally and in CI ([../security.md](../security.md) section 9) | 2026-12-17 |
 | P8-PL-09: the Public Suffix List entry for `play.zappyo.games` | The owner opens the pull request and adds the `_psl` DNS record (step text and [../security.md](../security.md) section 9.6); the domain must be registered first (P8-PL-02) | 2026-12-17 |
-| P8-PL-09: finding F4, an email to an admin on a lockout or a sign-in from a new device | A team decision: build it before launch or accept the audit log alone ([../security.md](../security.md) section 9.6) | 2026-12-17 |
-| P8-PL-12: the timed disaster-recovery rehearsal from nothing to a working site on a real server, against the targets of `deployment.md` section 12 | A throwaway server, the owner's off-server store and the age key (P8-PL-02, P8-PL-03, P8-PL-07); the restore is timed on one machine by `pnpm backup:check` | 2026-12-17 |
-| P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person (owner question 11); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
+| P8-PL-12: the timed disaster-recovery rehearsal | Not used at launch: there are no backups to restore from (decision 0038 point 4) | 2026-12-19 |
+| P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person, after launch (decision 0038 point 15); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
 | P8-PL-11: the first green nightly run of the scenarios on the release images and the admin panel's other projects | A run of `nightly.yml` in CI (the jobs are built; the release images cannot be built on the build computer) | 2026-12-17 |
 | P8-PL-11: the read-only smoke set against staging | Staging (P8-PL-04); it runs from `deploy.yml` after each staging deploy | 2026-12-17 |
 
@@ -877,3 +883,6 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-19 | P8-BE-16, P8-FE-11 and P8-AD-14 ticked: the site accent. Admins choose purple, coral, blue, violet or green in General settings; the website sets it as `data-accent` on every page. |
 | 2026-12-19 | Area plans: P8-FE-12 (cross-origin isolated games, verified with a threaded test game in the five browser projects, [FE-0035](../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)) and P8-AD-15 (the isolation hint) done and ticked. |
 | 2026-12-19 | Area plan: P8-BE-17 ticked: the API and worker connect as `zappyo_app`, which can read and write rows but not change tables; the migrate step creates it and needs `POSTGRES_APP_PASSWORD` on every server ([BE-0044](../backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). P8-FE-12 fix: the production media host no longer sends `Cross-Origin-Resource-Policy` twice. |
+| 2026-12-19 | The owner's launch answers recorded ([decision 0038](../decisions/0038-owner-launch-answers.md)): Cloudflare free plan (the game-host certificate is still the owner's choice, README open question 10), no backups, no uptime service, Cookiebot, F4 accepted, Gmail SMTP, Sentry in production only, launch without ads, second person's checks after launch. Blocked rows for P8-PL-07, P8-PL-08 (uptime), P8-PL-09 (F4) and P8-PL-12 rewritten or removed; `deployment.md` sections 5, 10, 11, 12 and 14 updated; the owner's hand steps in [../owner-launch-steps.md](../owner-launch-steps.md). |
+| 2026-12-19 | P8-PL-10: `tests/load/launch-target.js` runs the owner's target; checked at 5 % scale locally; `public-reads.js` reads a list when the catalogue has no tags. Still waits for staging. |
+| 2026-12-19 | The six Dependabot pull requests reviewed: all safe to merge after `@dependabot rebase`; the owner merges them (decision 0037). The branch rule on `main` could not be set from here (the proxy refuses the rulesets API), so it is an owner step. |

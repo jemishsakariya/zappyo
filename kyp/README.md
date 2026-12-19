@@ -399,6 +399,7 @@ kyp/
 ├── getting-started.md         How to run the project on your machine
 ├── deployment.md              How it runs in production
 ├── runbooks.md                Step-by-step instructions for production: deploy, restore, incidents
+├── owner-launch-steps.md      What the owner does by hand before launch: keys, settings, checks
 ├── glossary.md                Words we use and what they mean
 ├── decisions/                 Project-wide technical decisions (one file each)
 ├── plans/                     Phase plans: step-by-step work with tests and status
@@ -485,10 +486,10 @@ The numbers stay fixed so that plans can refer to them; gaps are questions alrea
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 3 | **Game builds for testing:** Unity WebGL with the decompression fallback, one made with our Unity bridge, and Construct. The owner will send them later. Unity WebGL with Brotli files is covered by an open-source Unity 6 build, and Gzip and uncompressed by variants re-packed from it (verified 2026-12-15, decision 0023); Unity exports in those two modes are still welcome. Phaser and HTML5 Canvas are covered by our own example builds (verified 2026-12-12); Godot, PlayCanvas and Three.js by open-source samples (verified 2026-12-14, [decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)); the external game by a MarketJS demo game in CI (decision 0022). Construct has no open-source export. | Phase 2 |
-| 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
-| 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
-| 7 | **Hosting.** Not decided yet (asked again 2026-12-17). Everything is written for a plain Ubuntu server; staging runs as a second Compose project on the same server ([decision 0031](./decisions/0031-phase-8-production-rules.md)). | Phase 8 |
+| 5 | **Gmail credentials.** Gmail is the chosen SMTP server (confirmed 2026-12-19, [decision 0038](./decisions/0038-owner-launch-answers.md) point 9). The owner puts the Gmail address and an app password in the server's environment file themselves — never typed into chat or committed; the steps are in [owner-launch-steps.md](./owner-launch-steps.md). | Launch, for real sending. Development uses a local mail catcher |
+| 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet. Zappyo launches without ads and the owner applies after launch (2026-12-19, decision 0038 point 17); the consent tool is Cookiebot (point 7). | After launch, for real ads. The ad system is built and tested without them |
+| 7 | **Hosting.** The owner chooses the server later, preferring free or cheap services (2026-12-19, decision 0038 point 1). Everything is written for a plain Ubuntu server; staging runs as a second Compose project on the same server ([decision 0031](./decisions/0031-phase-8-production-rules.md)). | Phase 8 |
+| 10 | **Certificates for the game and staging hosts on Cloudflare's free plan.** The free certificate covers `zappyo.games` and `*.zappyo.games` only; the game hosts (`{key}.play.zappyo.games`) and the staging hosts are one level deeper. Pay for Advanced Certificate Manager, or move those hosts to names the free certificate covers ([decision 0038](./decisions/0038-owner-launch-answers.md) point 3). | Launch: hosted games cannot be served without it |
 | 9 | **Optional: vector (SVG) logo files**, the icon with a transparent background, and the logo font's name. The WebP files received work; SVG stays sharp at every size. Not blocking. | Phase 3, nice to have |
 
 ## 8. Answers the owner has given
@@ -526,3 +527,4 @@ A record of what was decided and where it is written down.
 | 2026-12-15 | Make re-packed Gzip and uncompressed Unity variants from the sample. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |
 | 2026-12-15 | Start Phase 3 development. | The "Current state" line at the top, [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) |
 | 2026-12-16 | Start Phase 4 development. | The "Current state" line at the top, [plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md) |
+| 2026-12-19 | Launch answers: hosting and budget later; domain most probably `zappyo.games`; Cloudflare free plan; no backups; no uptime service; load target 500 players, 50,000 visits a day, 1,000 requests at once; Cookiebot; F4 accepted (audit log enough); Gmail SMTP; Turnstile; Sentry in production only; branch rule, deploy settings, keys and validators done by the owner from written steps; launch with the open-source engine samples; second person's checks after launch; legal pages researched and written; launch without ads; Public Suffix List after the domain; review the Dependabot pull requests; delete leftover test data. | [decisions/0038](./decisions/0038-owner-launch-answers.md), [owner-launch-steps.md](./owner-launch-steps.md), [deployment.md](./deployment.md) |
