@@ -699,6 +699,41 @@ questions and team choices for the phase are in
     typechecks of `@zappyo/validation`, `@zappyo/database` and `@zappyo/api`; eslint and prettier on the
     changed files.
 
+### Follow-ups (2026-12-19)
+
+Work that needs nothing from the owner, recorded as gaps in the docs passes.
+
+- [ ] **P8-BE-16 — The site accent setting**
+  - **Do:** Add `accent` to the `general` settings group: one of `purple` (the default, from the logo),
+    `coral`, `blue`, `violet` or `green` ([../../frontend/ui-ux-design-system.md](../../frontend/ui-ux-design-system.md)
+    section 3.3, [FE-0009](../../frontend/decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)).
+    A group saved before the field existed reads as `purple`. `GET /v1/settings` gains `accent`, and saving
+    the group refreshes the website's settings as it does today.
+  - **Where:** `packages/validation/src/settings`, `apps/api/src/modules/settings`.
+  - **Depends on:** —
+  - **Done when:** the admin panel can save an accent and the public settings carry it.
+  - **Tests:** validation unit tests (the five accepted, anything else refused, a stored group without the
+    field reads `purple`); the settings integration test (save `general` with an accent; `GET /v1/settings`
+    answers it; an old stored row without it answers `purple`).
+
+- [ ] **P8-BE-17 — Separate database users**
+  - **Do:** The API and the worker connect as `zappyo_app`, which can read and write rows but not change the
+    schema (no `CREATE`, `ALTER`, `DROP` or `TRUNCATE`; no table ownership). `zappyo`, the owner, stays for
+    migrations, the seed and backups only. The migration step creates or updates `zappyo_app` after
+    `prisma migrate deploy` (idempotent: the password from `POSTGRES_APP_PASSWORD`, the grants, and default
+    privileges so tables of later migrations are covered). A decision record.
+  - **Where:** `packages/database`, `infrastructure/docker/migrate.Dockerfile`, `docker-compose.prod.yml`
+    and the check overlays, `infrastructure/production/production.env.example`, [../security.md](../security.md) section 12,
+    [../../deployment.md](../../deployment.md), [../../runbooks.md](../../runbooks.md) (secret rotation).
+  - **Depends on:** —
+  - **Done when:** no app process holds a database login that can change the schema, and the docs say so.
+  - **Tests:** a `packages/database` integration test on a fresh test database: after the role setup,
+    `zappyo_app` can select, insert, update and delete rows, use sequences, temporary tables and advisory
+    locks, and is refused `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` and `TRUNCATE`; the setup runs twice
+    without error; a table added later by the owner is usable by `zappyo_app`. A unit test that the API and
+    worker of `docker-compose.prod.yml` connect as `zappyo_app` and the migration step as `zappyo`. The API
+    and worker integration suites pass; `pnpm prod:check` (CI) runs the stack with the two users.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -768,3 +803,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | CI run 50091120270: the statement-timeout test "cancels a real route’s query waiting on a locked table" got `200` once, because the request could reach the table before the other connection had locked it. The test now sends the request only once the lock is held (3 runs passed). |
 | 2026-12-18 | Added P8-BE-15: bin endpoints for pages and posts, for the admin bin of P8-AD-11. |
 | 2026-12-18 | P8-BE-15 ticked: pages and posts list their bin with `?deleted=only` and come back as drafts with `POST …/restore` (`409` for a taken slug or an item not in the bin). The plan text is corrected to the games design that was built. New migration `20261218100000_keep_binned_page_and_post_rows` and [BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md): a binned page or post keeps its SEO row and revisions. |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 (the site accent setting) and P8-BE-17 (separate database users). |

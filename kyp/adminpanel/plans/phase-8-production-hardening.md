@@ -566,6 +566,33 @@ steps wait for the owner.
     tab the note is in the upload area, visible under 768 px and hidden above: passed on Desktop Chromium
     and Phone Chromium (2). The note's place on the preview screen is checked by the unit test only.
 
+### Follow-ups (2026-12-19)
+
+- [ ] **P8-AD-14 — Accent picker in General settings**
+  - **Do:** General settings shows the five accents as a labelled choice with a colour sample each, and
+    saves `accent` with the group (P8-BE-16).
+  - **Where:** `apps/admin/app/(panel)/system/settings/general`, its feature folder.
+  - **Depends on:** P8-BE-16.
+  - **Done when:** an admin with `settings.manage` can choose the website's accent.
+  - **Tests:** a unit test of the form (five choices, the saved value selected, the body sent); a Playwright
+    test that chooses Green, saves, reloads and sees Green, then sets Purple back; axe on the screen.
+
+- [ ] **P8-AD-15 — The isolation option says what it costs**
+  - **Do:** The game configuration's "Cross-origin isolation" hint says that ads and other embeds are off
+    around the game while it is on (P8-FE-12).
+  - **Where:** `apps/admin/features/games/components/game-configuration-form.tsx`.
+  - **Depends on:** P8-FE-12.
+  - **Done when:** the hint matches what the website does.
+  - **Tests:** the form's unit test checks the hint.
+
+- [ ] **P8-AD-16 — Admin guide pictures after the bin**
+  - **Do:** Draw the guide pictures again (the page editor shows **Move to bin**, not Delete) and update the
+    guide's text where the bin changed it.
+  - **Where:** `kyp/adminpanel/guide-images/`, [../admin-guide.md](../admin-guide.md).
+  - **Depends on:** P8-AD-11.
+  - **Done when:** the guide matches the panel.
+  - **Tests:** the picture script runs (`pnpm --filter @zappyo/admin guide:images`); `pnpm kyp:check-links`.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -626,3 +653,4 @@ steps wait for the owner.
 | 2026-12-18 | P8-AD-13 ticked: the build upload and the build preview say "A desktop is recommended for this." under 768 px, and an upload refused over a limit links to Settings → Game uploads for an admin with `settings.manage`. [../ui-ux.md](../ui-ux.md) section 14, [../game-management-flow.md](../game-management-flow.md), [../screens.md](../screens.md), [../testing.md](../testing.md) section 8 and [../admin-guide.md](../admin-guide.md) updated; the two gaps and the 403 gap removed from [../README.md](../README.md). |
 | 2026-12-18 | P8-AD-12 review fix: the refusal "You can only give or take away permissions you hold yourself." (roles and admins, `403 FORBIDDEN` with `missingPermissions`) is a rule of the form, so it no longer shows "You are no longer allowed to do this." or reloads the session; `api-client.test.ts` covers it (with `features/auth`: 14 files, 115 tests passed). |
 | 2026-12-18 | P8-AD-11 ticked: pages and posts have a bin. Delete is **Move to bin** with Undo in the toast; `/pages/trash` and `/blog/posts/trash` restore an item as a draft, and a taken slug stays in the dialog. [../conventions.md](../conventions.md) section 4, [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md) and the known gaps in [../README.md](../README.md) updated. The step text names the folders that were changed. |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-AD-14 (accent picker), P8-AD-15 (the isolation hint) and P8-AD-16 (guide pictures after the bin). |

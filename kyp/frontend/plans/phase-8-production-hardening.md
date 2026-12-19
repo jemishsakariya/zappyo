@@ -449,6 +449,34 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Tests (passed, 2026-12-17):** `pnpm kyp:check-links` (212 files, every link leads somewhere); the path
     and name checks above by script and grep. No unit or browser test was run: no code changed.
 
+### Follow-ups (2026-12-19)
+
+- [ ] **P8-FE-11 — The accent on the website**
+  - **Do:** The root layout sets `data-accent` on `<html>` from the public settings' `accent` (P8-BE-16);
+    purple, the default, sets nothing. The tokens exist (`tokens.css`).
+  - **Where:** `apps/web/app/layout.tsx` and the settings reader.
+  - **Depends on:** P8-BE-16.
+  - **Done when:** an accent chosen in the admin panel shows on the website.
+  - **Tests:** a unit test of the attribute for each accent and for purple; a Playwright test that sets
+    `green` through the API, sees `data-accent="green"` and the green `--acc` on a page, and sets purple back.
+
+- [ ] **P8-FE-12 — Cross-origin isolated games, verified**
+  - **Do:** Prove the per-game cross-origin isolation option with a threaded game of our own (a worker that
+    shares memory through `SharedArrayBuffer` and `Atomics`, as [../../testing.md](../../testing.md)
+    section 5 allows), and build what the website needs for it: the game page of an isolated game is
+    itself cross-origin isolated (its own `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`),
+    with ads off and no other cross-origin frames there, and arriving on it is a full page load. The game
+    page of any other game does not change. A decision record for the headers and the trade-offs.
+  - **Where:** `apps/web` (game page, headers), `packages/test-fixtures`, [../game-player.md](../game-player.md),
+    [../../backend/game-pipeline.md](../../backend/game-pipeline.md), [../../security.md](../../security.md).
+  - **Depends on:** —
+  - **Done when:** the threaded game runs on the website with isolation on, and the docs no longer call it
+    unverified.
+  - **Tests:** Playwright in each browser the website suite runs: with isolation on, the game reports
+    `crossOriginIsolated` true and a result its worker wrote to shared memory; with it off, the game reports
+    false and the page is unchanged; a game page reached by a client-side link is isolated too. Unit tests
+    for the header rule. The existing game-page, CSP and ads tests still pass.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -507,3 +535,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |
 | 2026-12-17 | P8-FE-10 docs pass done (not ticked, Blocked row: the second person's review): every `kyp/frontend` doc read against the code and corrected; see the step's "Built" note. |
 | 2026-12-18 | The six Phone Chromium gallery pictures (`gallery`, `game-surfaces`, `sections`, dark and light) replaced by the ones CI drew: the seed footer's new Contact us link (P8-PL-14) adds a row to the Company column on phones, 44 px. The desktop pictures did not change. |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-FE-11 (the accent on the website) and P8-FE-12 (cross-origin isolated games, verified with a threaded test game). |
