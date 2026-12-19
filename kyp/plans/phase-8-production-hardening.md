@@ -891,7 +891,7 @@ Write each one into its step, or in a decision record where it is a real choice.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-PL-02 and everything after it | Hosting choice and the server, from the owner; the Cloudflare account (free plan) and the choice for the game-host certificate (decision 0038 point 3); the Turnstile production keys. The owner's own steps are in [../owner-launch-steps.md](../owner-launch-steps.md) | 2026-12-04 |
+| P8-PL-02 and everything after it | Hosting choice and the server, from the owner; the Cloudflare account (free plan; the game-host certificate is the free Universal one since [decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)); the Turnstile production keys. The owner's own steps are in [../owner-launch-steps.md](../owner-launch-steps.md) | 2026-12-04 |
 | Launch checklist: policy pages | The owner delegated the policy text to the team: the pages are written (P8-BE-19, 2026-12-19), with `[OWNER: …]` placeholders for the facts only the owner knows. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Launch checklist: real ads | Not at launch: the owner launches without ads and applies to the networks after launch (decision 0038 point 17) | 2026-12-04 |
 | P8-PL-08: the test error in the tracker, the alert rules and their delivery, each alert on staging | The owner's Sentry project and DSN (`SENTRY_DSN`, production only: decision 0038 point 11), and where alerts go; staging (P8-PL-04) | 2026-12-17 |
