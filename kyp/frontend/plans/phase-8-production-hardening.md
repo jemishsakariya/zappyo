@@ -483,7 +483,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     `packages/ui` `src/tokens` unit tests (78 passed, after the comment change). `apps/web` typecheck;
     eslint and prettier on the changed files; `pnpm kyp:check-links`.
 
-- [ ] **P8-FE-12 — Cross-origin isolated games, verified**
+- [x] **P8-FE-12 — Cross-origin isolated games, verified**
   - **Do:** Prove the per-game cross-origin isolation option with a threaded game of our own (a worker that
     shares memory through `SharedArrayBuffer` and `Atomics`, as [../../testing.md](../../testing.md)
     section 5 allows), and build what the website needs for it: the game page of an isolated game is
@@ -499,6 +499,38 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     `crossOriginIsolated` true and a result its worker wrote to shared memory; with it off, the game reports
     false and the page is unchanged; a game page reached by a client-side link is isolated too. Unit tests
     for the header rule. The existing game-page, CSP and ads tests still pass.
+  - **Measured before (2026-12-19):** with the option on, the game page sent no COOP or COEP, and the
+    threaded test game reported `crossOriginIsolated` false and no shared memory in Desktop Chromium,
+    Firefox and WebKit (the new spec's "on" and "link" tests failed in all three on the old code).
+  - **Built (2026-12-19):** our threaded test game `tests/fixtures/samples/threaded-worker/` (a page and a
+    same-origin worker sharing a `SharedArrayBuffer` through `Atomics`; it shows and reports by a request to
+    its own host whether it is isolated and the worker's answer, 42), registered as
+    `sample-threaded-worker.zip` (`threadedSampleFiles()`). The page mode
+    ([FE-0035](../decisions/FE-0035-cross-origin-isolated-game-pages.md)): `proxy.ts` sends
+    `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to
+    `/games/{slug}` of a hosted game with the option on, and to no other page, from a 30-second per-game
+    cache (`lib/cross-origin-isolation.ts`, `services/game-isolation.service.ts`), and tells the render by
+    `x-zappyo-page-isolation`; that page has no ad slots and no ad breaks; `CrossOriginIsolatedPage`
+    (`features/game/lib/isolated-page-navigation.ts`) makes arriving and leaving full page loads. The proxy
+    serves an isolated game's HTML document with CORP `cross-origin` (other files `same-origin`) and media
+    files with CORP `same-site`. Docs: [../game-player.md](../game-player.md) section 6,
+    [../security.md](../security.md), [../../security.md](../../security.md) section 5,
+    [../../backend/game-pipeline.md](../../backend/game-pipeline.md) sections 10 and 15 (no longer
+    "Not verified yet"), BE-0007's dated note, `infrastructure/proxy/README.md`, the fixture tables.
+  - **Tests (passed, 2026-12-19):** `tests/e2e/real-builds/cross-origin-isolation.spec.ts` (3 tests: on,
+    off, reached by a link and left by one) in Desktop Chromium, Desktop Firefox and Desktop WebKit (9
+    passed) and in Phone Chromium and Phone WebKit (6 passed). Unit: `lib/cross-origin-isolation.test.ts`
+    (17), `services/game-isolation.service.test.ts` (4), `features/game/lib/isolated-page-navigation.test.ts`
+    (16), `features/game/components/cross-origin-isolated-page.test.tsx` (1), 11 new in `proxy.test.ts`
+    (27 in the file); the whole web unit suite 168 files, 1025 tests. Fixtures: `fixtures.test.ts` 2 new
+    (3 files, 78 tests). Proxy integration (`infrastructure/proxy`, `proxy.integration.test.ts` with the
+    new CORP checks): 2 files, 66 tests. Website Playwright on Desktop Chromium: `game-page.spec.ts` and
+    `security-headers.spec.ts` 14 passed (one new: ordinary pages send no COOP or COEP);
+    `site-wide/ads.spec.ts` in Site-wide Chromium 16 passed (one new: an isolated game page shows no ad and
+    no pre-game advert); `tests/e2e/real-builds/game-page.spec.ts` on Desktop Chromium 11 passed.
+  - **Not verified:** a real threaded Unity or Godot export (none of our samples is threaded); the consent
+    tool, Google Analytics and the bot check on an isolated page (tests never reach Google or Cloudflare);
+    the admin preview is not isolated by design (FE-0035).
 
 ## Testing summary
 
@@ -560,3 +592,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-18 | The six Phone Chromium gallery pictures (`gallery`, `game-surfaces`, `sections`, dark and light) replaced by the ones CI drew: the seed footer's new Contact us link (P8-PL-14) adds a row to the Company column on phones, 44 px. The desktop pictures did not change. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-FE-11 (the accent on the website) and P8-FE-12 (cross-origin isolated games, verified with a threaded test game). |
 | 2026-12-19 | P8-FE-11 ticked: the root layout sets `data-accent` on `<html>` from the public settings' accent; purple sets nothing. |
+| 2026-12-19 | P8-FE-12 done and ticked: the game page of a game with cross-origin isolation on is isolated (COOP `same-origin`, COEP `require-corp`), with no ads, and arriving and leaving are full page loads ([FE-0035](../decisions/FE-0035-cross-origin-isolated-game-pages.md)); verified with our threaded test game (`sample-threaded-worker.zip`) in the five browser projects. |

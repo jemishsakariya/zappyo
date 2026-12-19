@@ -413,15 +413,22 @@ Non-HTML files do not need this call. They are served straight from storage and 
   `apply-build-headers` for each build with files, which rewrites the stored headers from the manifest to
   match the option as it is when the job runs (P2-BE-23). A build still being processed is retried, and
   `FINALIZE` reads the option again and rewrites what `STORE` wrote if it changed meanwhile.
-- Isolation also puts requirements on the **page that embeds the game** and usually conflicts with ad
-  scripts. The website handles that page mode; see
-  [../frontend/game-player.md](../frontend/game-player.md). The admin panel must warn that turning it on
-  disables ads around that game.
-- It must be tested with a real threaded build before it is relied on. **Not verified yet** (checked at the
-  final docs pass, 2026-12-17): the stored metadata, the proxy's headers and `apply-build-headers` are
-  tested (`infrastructure/proxy/test/proxy.integration.test.ts`, the worker's pipeline tests), but no
-  multithreaded build has run in a browser, because none of the test builds needs shared memory. The admin
-  panel offers the option without an "unverified" mark.
+- Isolation also puts requirements on the **page that embeds the game** and conflicts with ad scripts. The
+  website's game page of such a game is isolated too, with no ads and no other cross-origin frames, and
+  arriving on it is a full page load ([FE-0035](../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md),
+  [../frontend/game-player.md](../frontend/game-player.md) section 6). So the proxy serves an isolated
+  game's **HTML document** with `Cross-Origin-Resource-Policy: cross-origin` (an isolated page frames a
+  document from another origin only if it says so; `frame-ancestors` still allows only the website); the
+  build's other files keep `same-origin`. The admin panel's hint says that turning it on turns off ads and
+  other embeds around the game (P8-AD-15).
+- **Verified (2026-12-19, P8-FE-12)** with our own threaded test game (`sample-threaded-worker.zip`: a page
+  and a worker sharing a `SharedArrayBuffer` through `Atomics`), uploaded, processed and published through
+  the real pipeline: with the option on, the game reports `crossOriginIsolated` true and its worker's answer
+  through shared memory in Desktop Chromium, Firefox and WebKit and Phone Chromium and WebKit; with it off,
+  no shared memory (`tests/e2e/real-builds/cross-origin-isolation.spec.ts`). The stored metadata, the
+  proxy's headers and `apply-build-headers` are tested as before
+  (`infrastructure/proxy/test/proxy.integration.test.ts`, the worker's pipeline tests). A real threaded
+  Unity or Godot export has not been tried.
 
 ## 11. Preview, publish, versions, rollback
 
@@ -752,4 +759,5 @@ running a real build end to end through the proxy.
 | Construct | — | — | — | — | — | Blocked — no build available: Construct's runtime is not open source and an export needs the Construct editor, so no open-source sample exists (decision 0023); waiting for the owner's build |
 | PlayCanvas | Yes | Yes | Yes | Yes | 2026-12-14 | Open-source sample (decision 0023): `sample-playcanvas-orbs.zip`, our small game on the PlayCanvas engine 2.24.4 (MIT) from npm, not an editor export. Detected as PlayCanvas from `lib/playcanvas.min.js`; headers per file in the worker's pipeline test. Previewed and played (it draws more than 30 frames) in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (in the development sandbox and in CI), so there the test checks the player's "does not support WebGL" message and is skipped. CI passed all of it on 2026-12-14 |
 | Three.js | Yes | Yes | Yes | Yes | 2026-12-14 | Open-source sample (decision 0023): `sample-threejs-cubes.zip`, our small game on Three.js 0.187.0 (MIT) from npm, as ES modules. Detected as Three.js from the file name, the licence banner in `lib/three.core.js` and `new THREE.WebGLRenderer(` in `game.js`; headers per file in the worker's pipeline test. Previewed and played (more than 30 frames) in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (in the development sandbox and in CI), so there the test checks the player's "does not support WebGL" message and is skipped. CI passed all of it on 2026-12-14 |
+| Cross-origin isolation (threads and shared memory) | Yes | Yes | — | Yes | 2026-12-19 | Our threaded test game (`sample-threaded-worker.zip`, P8-FE-12): uploaded and made live in the admin panel, processed by the worker, the option saved on or off through the admin API (which queues `apply-build-headers`), published, and played on the public game page in Desktop Chromium, Firefox and WebKit and Phone Chromium and WebKit (`tests/e2e/real-builds/cross-origin-isolation.spec.ts`). On: the page and the game are isolated and the worker answers through shared memory. Not previewed: the admin preview is not isolated (FE-0035). A real threaded Unity or Godot export has not been tried |
 | External iframe URL | — | Checked | — | Loaded | 2026-12-14 | A MarketJS demo game (`cdn-factory.marketjs.com`, scenario 15, runs only in CI, decision 0022). In CI the API's real check passes (address, page answers, embedding allowed), the game is published and the website's frame loads the game's own page (its title and canvas) through the trusted-domain CSP, in all five browser projects. Not proven: that this game's own script starts inside a frame on our test site; it leaves its canvas unsized there, which is the game site's choice. Nothing is uploaded or previewed for an external game |

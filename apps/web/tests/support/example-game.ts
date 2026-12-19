@@ -41,11 +41,27 @@ export async function refreshGame(request: APIRequestContext, slug: string): Pro
   expect(response.status()).toBe(200);
 }
 
+/** How the game's address answers, beyond the example's files. */
+export interface ServeOptions {
+  /**
+   * Answers as the game domain answers a cross-origin isolated game (FE-0035): its own
+   * `Cross-Origin-Embedder-Policy`, and a `Cross-Origin-Resource-Policy` that lets the isolated game page
+   * embed it.
+   */
+  readonly isolated?: boolean;
+}
+
+const ISOLATED_GAME_HEADERS: Readonly<Record<string, string>> = {
+  'cross-origin-embedder-policy': 'require-corp',
+  'cross-origin-resource-policy': 'cross-origin',
+};
+
 /** Answers the game's address with the Canvas SDK example; returns the paths the frame asked for. */
 export async function serveExample(
   page: Page,
   game: TestGame,
   siteOrigin: string,
+  options: ServeOptions = {},
 ): Promise<string[]> {
   const requested: string[] = [];
   await page.route(`http://${game.gameKey}.${gameDomain()}/**`, (route) => {
@@ -61,6 +77,7 @@ export async function serveExample(
       contentType: CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream',
       headers: {
         'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors ${siteOrigin}`,
+        ...(options.isolated === true ? ISOLATED_GAME_HEADERS : {}),
       },
     });
   });

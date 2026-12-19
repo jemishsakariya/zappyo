@@ -594,13 +594,22 @@ steps wait for the owner.
     back. Run with `tests/phase-7-settings.spec.ts` and `tests/keyboard.spec.ts`: 20 passed. `apps/admin`
     typecheck; eslint and prettier on the changed files.
 
-- [ ] **P8-AD-15 — The isolation option says what it costs**
+- [x] **P8-AD-15 — The isolation option says what it costs**
   - **Do:** The game configuration's "Cross-origin isolation" hint says that ads and other embeds are off
     around the game while it is on (P8-FE-12).
   - **Where:** `apps/admin/features/games/components/game-configuration-form.tsx`.
   - **Depends on:** P8-FE-12.
   - **Done when:** the hint matches what the website does.
   - **Tests:** the form's unit test checks the hint.
+  - **Built (2026-12-19):** the "Cross-origin isolation" hint now reads "Only for games that need shared
+    memory, such as some Unity and Godot builds. While it is on, the game's page on the website shows no ads
+    and no other embeds around the game. A change reaches the game within a minute or two.", matching the
+    website's isolated game page (P8-FE-12,
+    [FE-0035](../../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)); described in
+    [../game-management-flow.md](../game-management-flow.md) step 5.
+  - **Tests (passed, 2026-12-19):** `features/games/components/game-configuration-form.test.tsx` "says that
+    cross-origin isolation turns off ads and other embeds around the game (P8-AD-15)" (the file: 32 tests);
+    the admin type check and lint on the two files.
 
 - [x] **P8-AD-16 — Admin guide pictures after the bin**
   - **Do:** Draw the guide pictures again (the page editor shows **Move to bin**, not Delete) and update the
@@ -679,3 +688,4 @@ steps wait for the owner.
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-AD-14 (accent picker), P8-AD-15 (the isolation hint) and P8-AD-16 (guide pictures after the bin). |
 | 2026-12-19 | P8-AD-16 ticked: the guide pictures drawn again; the page editor now shows Move to bin. |
 | 2026-12-19 | P8-AD-14 ticked: General settings offers the five accent colours as named radio choices with a colour sample each, saved with the group. |
+| 2026-12-19 | P8-AD-15 done and ticked: the cross-origin isolation hint says that ads and other embeds are off around the game while it is on, as the website now does (P8-FE-12, FE-0035). |

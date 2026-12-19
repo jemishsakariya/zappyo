@@ -3,7 +3,8 @@
  * Next.js reads the policy from the request headers and puts the nonce on its own scripts; the root layout
  * reads `x-nonce` for ours (kyp/frontend/security.md section 3). The headers that never change are set in
  * `next.config.ts`. While maintenance mode is on, it answers visitor pages with the maintenance page
- * instead (kyp/frontend/routing-and-rendering.md section 8).
+ * instead (kyp/frontend/routing-and-rendering.md section 8). The game page of a game with cross-origin
+ * isolation on gets the isolation headers, and no other page does (FE-0035).
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -11,6 +12,14 @@ import { adCspSources } from '@zappyo/ad-providers';
 import { ingestOriginOf } from '@zappyo/monitoring';
 
 import { getConfig } from '@/lib/config';
+import {
+  createGameIsolationSource,
+  gamePageSlugOf,
+  ISOLATED_PAGE_HEADERS,
+  PAGE_ISOLATION_HEADER,
+  PAGE_ISOLATION_ON,
+  type GameIsolationSource,
+} from '@/lib/cross-origin-isolation';
 import { googleAnalyticsCspSources } from '@/lib/google-analytics-csp';
 import {
   createCspSettingsSource,
@@ -35,6 +44,7 @@ import {
   reportingEndpointsHeaderOf,
 } from '@/lib/security-headers';
 import type { SettingsSource } from '@/lib/settings-source';
+import { fetchGameIsolation } from '@/services/game-isolation.service';
 import { fetchMaintenance } from '@/services/maintenance.service';
 import { fetchCspSettings } from '@/services/trusted-domains.service';
 
@@ -62,11 +72,31 @@ function maintenanceSource(): SettingsSource<MaintenanceState> {
   return maintenance;
 }
 
+/** Each game's isolation switch, cached for the whole process for at most 30 seconds (FE-0035). */
+let gameIsolation: GameIsolationSource | undefined;
+
+function gameIsolationSource(): GameIsolationSource {
+  gameIsolation ??= createGameIsolationSource({
+    load: (slug) => fetchGameIsolation(getConfig().apiInternalUrl, slug),
+  });
+  return gameIsolation;
+}
+
+/** Whether this page is the game page of an isolated game. Only game pages ask. */
+function isIsolatedGamePage(pathname: string): Promise<boolean> {
+  const slug = gamePageSlugOf(pathname);
+  return slug === null ? Promise.resolve(false) : gameIsolationSource().isIsolated(slug);
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const webConfig = getConfig();
   const nonce = createNonce();
-  const [{ trustedDomains, adSources, googleAnalyticsMeasurementId }, maintenanceState] =
-    await Promise.all([cspSettingsSource().current(), maintenanceSource().current()]);
+  const [{ trustedDomains, adSources, googleAnalyticsMeasurementId }, maintenanceState, isolated] =
+    await Promise.all([
+      cspSettingsSource().current(),
+      maintenanceSource().current(),
+      isIsolatedGamePage(request.nextUrl.pathname),
+    ]);
   const externalSources = externalFrameSources(trustedDomains);
   const reportEndpoint = cspReportEndpointOf(webConfig.webOrigin);
   const ingestOrigin =
@@ -108,10 +138,20 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(NONCE_HEADER, nonce);
   requestHeaders.set(CONTENT_SECURITY_POLICY_HEADER, policy);
+  // Only the proxy says a page is isolated: a value the browser sent is dropped.
+  requestHeaders.delete(PAGE_ISOLATION_HEADER);
+  if (isolated) {
+    requestHeaders.set(PAGE_ISOLATION_HEADER, PAGE_ISOLATION_ON);
+  }
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);
   response.headers.set(REPORTING_ENDPOINTS_HEADER, reportingEndpoints);
+  if (isolated) {
+    for (const [name, value] of Object.entries(ISOLATED_PAGE_HEADERS)) {
+      response.headers.set(name, value);
+    }
+  }
   return response;
 }
 

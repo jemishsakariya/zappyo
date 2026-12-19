@@ -60,6 +60,7 @@ describe('the catalogue', () => {
         'example-phaser-plain.zip',
         'sample-threejs-cubes.zip',
         'sample-playcanvas-orbs.zip',
+        'sample-threaded-worker.zip',
         'folder-upload',
         'evil-path-traversal.zip',
         'evil-absolute-path.zip',
@@ -377,6 +378,36 @@ describe('the engine samples', () => {
     const html = contentOf(name, 'index.html').toString('utf8');
     for (const match of html.matchAll(/<script\b([^>]*)>/gu)) {
       expect(match[1], name).toMatch(/\ssrc="(?!https?:|\/\/)[^"]+"/u);
+    }
+  });
+});
+
+describe('the threaded test game', () => {
+  it('holds a page, its script and a worker of the build, with no script from another host', () => {
+    expect(pathsOf('sample-threaded-worker.zip').sort()).toEqual([
+      'game.js',
+      'index.html',
+      'worker.js',
+    ]);
+    const html = contentOf('sample-threaded-worker.zip', 'index.html').toString('utf8');
+    const scripts = [...html.matchAll(/<script\b([^>]*)>/gu)].map((match) => match[1] ?? '');
+    expect(scripts).toEqual([' src="game.js"']);
+    expect(html).not.toMatch(/https?:\/\//u);
+  });
+
+  it('shares memory with its own worker through SharedArrayBuffer and Atomics', () => {
+    const page = contentOf('sample-threaded-worker.zip', 'game.js').toString('utf8');
+    const worker = contentOf('sample-threaded-worker.zip', 'worker.js').toString('utf8');
+    expect(page).toContain("new Worker('worker.js')");
+    expect(page).toContain('new SharedArrayBuffer(');
+    expect(page).toContain('self.crossOriginIsolated');
+    expect(page).toContain('Atomics.notify(');
+    expect(page).toContain("fetch('report?'");
+    expect(worker).toContain('Atomics.wait(');
+    expect(worker).toContain('Atomics.store(');
+    // Everything stays inside the build: no other host, no imported code.
+    for (const script of [page, worker]) {
+      expect(script).not.toMatch(/https?:\/\/|importScripts|\bimport\b/u);
     }
   });
 });
