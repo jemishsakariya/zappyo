@@ -224,7 +224,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     another spec had removed and now picks a link that answers), then `security-headers`, `accessibility`
     and `third-parties-and-images` (67 passed, 3 skipped with their reason).
 
-- [ ] **P8-FE-06 — Final engine verification**
+- [x] **P8-FE-06 — Final engine verification**
   - **Do:** Run a real build of every engine the site claims to support through upload, publish and play:
     Unity WebGL, HTML5 Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, and an external iframe
     game. Update the "engines verified" table. Engines without a tested real build are listed as "not yet
@@ -251,6 +251,13 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     run again: nothing they cover changed.
   - **Tests (passed, 2026-12-17):** `apps/web/features/submissions/lib/submission-labels.test.ts` (2) and the
     submissions feature's tests (69).
+  - **Done (2026-12-19), with the owner's exceptions:** the owner launches with the tested open-source samples
+    ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14). Construct, Unity's
+    decompression fallback and a build made with our Unity bridge stay "Not verified: no build" in
+    [../game-player.md](../game-player.md) section 14 and on `/submit-game`; the table is complete and honest.
+  - **Tests (passed, 2026-12-19):** CI run 50470290464 (commit 2d75caa): `tests/e2e/real-builds/` 88 passed,
+    12 skipped (WebGL in headless Firefox), every engine with a build among them, and scenario 15 (the
+    external game) in the five projects.
 
 ### Security
 
@@ -623,7 +630,6 @@ Work the owner's answers of 2026-12-19 call for.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-FE-06 | A Construct build and a Unity WebGL build with the decompression fallback from the owner (open question 3 in [../../README.md](../../README.md)); Godot, PlayCanvas and Three.js are verified with open-source samples since 2026-12-14 (decision 0023) | 2026-12-04 |
 | P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names `zappyo.games` and `play.zappyo.games` are decided | 2026-12-04 |
 | P8-FE-08 | The owner's Sentry project and DSN (a forced error on staging seen in the tool) and its upload token (source maps from CI) | 2026-12-17 |
 | P8-FE-01 | The production build behind the CDN (P8-PL-05, waiting for the owner's hosting choice): the Lighthouse numbers on it, and the phone homepage's blocking time (just over 200 ms here) | 2026-12-17 |
@@ -653,3 +659,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | P8-FE-12 fix: the production media host sent `Cross-Origin-Resource-Policy` twice on media files (server and location, merged); the server-level line is removed, and `scripts/src/proxy/production-headers.test.ts` now fails on any header the production config would send twice. |
 | 2026-12-19 | `features/ads/components/ad-slot.test.tsx` failed once in CI (run 50467622800): the test said "off screen" before the emptied slot had made its observer (an effect that can run just after the slot shows `emptied`), so nothing collapsed. The test now waits for that observer first. No product change. |
 | 2026-12-19 | P8-FE-13 ticked: the website loads Cookiebot (`uc.js`, the Domain Group ID, the nonce, no automatic blocking, its Consent Mode off) and maps its answer onto Consent Mode; its hosts are in the policy only while chosen ([FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md)). |
+| 2026-12-19 | P8-FE-06 ticked: the owner launches with the open-source engine samples (decision 0038 point 14); Construct, Unity's decompression fallback and the Unity bridge stay "Not verified: no build". Its Blocked row is removed. |
