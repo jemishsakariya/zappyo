@@ -125,10 +125,14 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | `X-Frame-Options` / `frame-ancestors` | Cannot be framed by others | Cannot be framed | May be framed only by our site (and admin preview) |
 | `X-Robots-Tag` | — | `noindex, nofollow` | `noindex` |
 | `Origin-Agent-Cluster: ?1` | Yes | Yes | — |
-| `Cross-Origin-Opener-Policy` / `Embedder-Policy` | Not set globally | Not set | Only for games that need cross-origin isolation, as a per-game option |
+| `Cross-Origin-Opener-Policy` / `Embedder-Policy` | Only on the game page of a game with cross-origin isolation on (`same-origin`, `require-corp`); no other page | Not set | Only for games that need cross-origin isolation, as a per-game option |
 
-Cross-origin isolation can break ads and embeds, so it is a per-game runtime option that is tested with ads,
-never a global setting.
+Cross-origin isolation can break ads and embeds, so it is a per-game runtime option, never a global setting.
+The game page of such a game is isolated too, shows no ads and loads nothing from other sites that does not
+allow it; arriving on it and leaving it are full page loads. The isolated game's HTML document is served
+with `Cross-Origin-Resource-Policy: cross-origin` so that page may frame it (still only the website, by
+`frame-ancestors`), and media files with `same-site`. Verified with a threaded test game in every browser
+engine the website supports ([FE-0035](./frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)).
 
 ### Sessions and passwords
 

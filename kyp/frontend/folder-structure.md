@@ -85,7 +85,9 @@ apps/web/
 │   │                             the favorite heart and ShareButton, P3-FE-13); lib: playable-game.ts
 │   │                             (`toPlayableGame`), game-details.ts (engine, age, language, release
 │   │                             month), rating-votes.ts (the vote shown before the API answers);
-│   │                             GameInfoPanel takes `reportAction` for the end of its credits row
+│   │                             GameInfoPanel takes `reportAction` for the end of its credits row;
+│   │                             CrossOriginIsolatedPage and lib/isolated-page-navigation.ts keep an
+│   │                             isolated game page in a document of its own (FE-0035)
 │   ├── game-report/              The game report (P6-FE-08; out of game/, whose index is server only, so
 │   │                             the client player can import it): ReportGameProvider (the page's one
 │   │                             dialog, `useReportGame().openReport(reason?)`), ReportGameDialog,
@@ -207,6 +209,7 @@ apps/web/
 │   │                             ad providers and consent tool (`adSources`), for the proxy's CSP
 │   ├── ads.service.ts            `getAdsConfig()` (`GET /v1/ads/config`, `ads` tag), `getAdsTxt()`
 │   ├── maintenance.service.ts  The maintenance switch, message and wait, for the proxy
+│   ├── game-isolation.service.ts Whether a game's page must be cross-origin isolated, for the proxy
 │   ├── navigation.service.ts   The admin's menus (`GET /v1/navigation`, `navigation` tag)
 │   ├── player-auth.service.ts    Register, log in and out, the session, password and email links (browser)
 │   ├── player-library.service.ts The signed-in player's favorites, plays and saved progress (browser)
@@ -239,6 +242,9 @@ apps/web/
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
 │   ├── robots.ts                 `robotsFor`: a page's robots rule, always `noindex` outside production
 │   ├── request-nonce.ts          `requestNonce()`: this request's CSP nonce, set by proxy.ts
+│   ├── cross-origin-isolation.ts The isolated game page's headers and the proxy's per-game isolation cache
+│   │                             (`createGameIsolationSource`, FE-0035)
+│   ├── request-page-isolation.ts `isIsolatedPageRequest()`: whether proxy.ts made this game page isolated
 │   ├── rich-text-layout.ts       Heading ids and scrolling table boxes added to cleaned rich text (P4-FE-07)
 │   ├── routes.ts                 Every URL of the site, as functions
 │   ├── sanitize-rich-text.ts     Server only: sanitize-html on the shared rules (what RichText renders)
@@ -331,7 +337,8 @@ apps/web/
 │                                 starts the server's error monitor and reports request errors (`onRequestError`)
 ├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)
 ├── proxy.ts                      Next.js request proxy ("middleware" before Next.js 16): CSP, nonce, frame hosts,
-│                                 the CSP report target (`Reporting-Endpoints`)
+│                                 the CSP report target (`Reporting-Endpoints`), the isolated game page's
+│                                 COOP and COEP (FE-0035)
 ├── next.config.ts                Also sets the security headers that are the same on every response
 ├── vitest.config.ts              Unit and component tests (jsdom)
 ├── playwright.config.ts          Browser tests: five browser projects plus "Accounts Chromium" and "Site-wide

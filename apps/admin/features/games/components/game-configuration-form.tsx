@@ -366,7 +366,7 @@ function PlayerSettingsForm({ gameId, config, canEdit }: PlayerSettingsFormProps
           name="isCrossOriginIsolated"
           label="Cross-origin isolation"
           readOnly={readOnly}
-          hint="Only for games that need shared memory, such as some Unity and Godot builds. A change reaches the game within a minute or two."
+          hint="Only for games that need shared memory, such as some Unity and Godot builds. While it is on, the game's page on the website shows no ads and no other embeds around the game. A change reaches the game within a minute or two."
         />
       </FormSection>
       <FormSection

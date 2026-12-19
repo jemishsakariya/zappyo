@@ -273,12 +273,33 @@ by an admin ("required browser permissions" in the game configuration).
 | `microphone` | Off | Game permission `MICROPHONE` |
 | `camera` | Off | Game permission `CAMERA` |
 | `clipboard-write` | Off | Game permission `CLIPBOARD_WRITE` |
-| `cross-origin-isolated` | Off | Game runtime config for multithreaded WebAssembly; needs the matching headers from the game domain |
+| `cross-origin-isolated` | Off | Game runtime config for multithreaded WebAssembly; needs the matching headers from the game domain and an isolated game page (below) |
 | `geolocation`, `payment`, `usb`, `bluetooth`, `midi` and everything else | Off, always | Not available |
 
 The game domain also sends its own `Permissions-Policy` and `Content-Security-Policy` headers. The iframe
 attributes and the response headers both have to allow a feature for it to work, so both are built from the
 same lists in `@zappyo/validation`: `GAME_BASE_FEATURES` and `GAME_PERMISSION_FEATURES`.
+
+**The cross-origin isolated game page (P8-FE-12, [FE-0035](./decisions/FE-0035-cross-origin-isolated-game-pages.md)).**
+A frame is cross-origin isolated only when the page around it is too. So the game page of a hosted game
+with "Cross-origin isolation" on is itself isolated, and no other page is:
+
+- `proxy.ts` sends that page `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp` (the value every browser engine supports). It reads each
+  game's switch from `GET /v1/games/{slug}` through a per-game cache of 30 seconds
+  (`apps/web/lib/cross-origin-isolation.ts`) and tells the page render by the request header
+  `x-zappyo-page-isolation: on` (a visitor's own copy of that header is removed).
+- On that page there are no ad slots and no ad breaks (no pre-game advert; mid-game ad requests are refused
+  at once). Frames and scripts from other sites that do not allow it are blocked by the browser there.
+- Arriving and leaving are full page loads (`CrossOriginIsolatedPage`): the page reloads itself when
+  Next.js's client navigation brought it into another page's document, and a click on one of our links
+  while on it loads the next page in a new document.
+- The game's own HTML document is served with `Cross-Origin-Resource-Policy: cross-origin` so the isolated
+  page may frame it; media files carry `same-site`.
+- Verified in Desktop Chromium, Firefox and WebKit and Phone Chromium and WebKit with our threaded test game
+  (`sample-threaded-worker.zip`, `tests/e2e/real-builds/cross-origin-isolation.spec.ts`): it reports
+  `crossOriginIsolated` true and the answer its worker wrote to shared memory. A real threaded Unity or Godot
+  export has not been tried. The admin preview is not isolated (the admin panel sends no COOP or COEP).
 
 ## 7. Checks before loading
 

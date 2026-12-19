@@ -44,8 +44,12 @@ Settings, all set in `docker-compose.yml`:
 - Stored headers pass through untouched (`Content-Type`, `Content-Encoding`, `Cache-Control`); nothing is
   compressed again. `x-amz-*` headers from storage never reach the browser.
 - Every game file gets `X-Content-Type-Options: nosniff` and `X-Robots-Tag: noindex`. A file stored with
-  the metadata flag `isolation: on` also gets `Cross-Origin-Resource-Policy: same-origin` and
-  `Cross-Origin-Embedder-Policy: require-corp`.
+  the metadata flag `isolation: on` also gets `Cross-Origin-Embedder-Policy: require-corp` and
+  `Cross-Origin-Resource-Policy`: `same-origin`, or `cross-origin` on the build's HTML document, which the
+  website's isolated game page frames from another site
+  ([FE-0035](../../kyp/frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)).
+- Media files (`/media/`) get `Cross-Origin-Resource-Policy: same-site`, so the website's isolated game
+  page may show them (FE-0035).
 - **Game pages** (`.html`, `.htm`, `.xhtml` on a game host) are served only after the game-origin check
   says yes; the answer is cached for 5 seconds per game and build. They get `Referrer-Policy: no-referrer`
   and the headers the check returns.

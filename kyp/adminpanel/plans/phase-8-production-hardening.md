@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -577,13 +577,22 @@ steps wait for the owner.
   - **Tests:** a unit test of the form (five choices, the saved value selected, the body sent); a Playwright
     test that chooses Green, saves, reloads and sees Green, then sets Purple back; axe on the screen.
 
-- [ ] **P8-AD-15 — The isolation option says what it costs**
+- [x] **P8-AD-15 — The isolation option says what it costs**
   - **Do:** The game configuration's "Cross-origin isolation" hint says that ads and other embeds are off
     around the game while it is on (P8-FE-12).
   - **Where:** `apps/admin/features/games/components/game-configuration-form.tsx`.
   - **Depends on:** P8-FE-12.
   - **Done when:** the hint matches what the website does.
   - **Tests:** the form's unit test checks the hint.
+  - **Built (2026-12-19):** the "Cross-origin isolation" hint now reads "Only for games that need shared
+    memory, such as some Unity and Godot builds. While it is on, the game's page on the website shows no ads
+    and no other embeds around the game. A change reaches the game within a minute or two.", matching the
+    website's isolated game page (P8-FE-12,
+    [FE-0035](../../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)); described in
+    [../game-management-flow.md](../game-management-flow.md) step 5.
+  - **Tests (passed, 2026-12-19):** `features/games/components/game-configuration-form.test.tsx` "says that
+    cross-origin isolation turns off ads and other embeds around the game (P8-AD-15)" (the file: 32 tests);
+    the admin type check and lint on the two files.
 
 - [ ] **P8-AD-16 — Admin guide pictures after the bin**
   - **Do:** Draw the guide pictures again (the page editor shows **Move to bin**, not Delete) and update the
@@ -654,3 +663,4 @@ steps wait for the owner.
 | 2026-12-18 | P8-AD-12 review fix: the refusal "You can only give or take away permissions you hold yourself." (roles and admins, `403 FORBIDDEN` with `missingPermissions`) is a rule of the form, so it no longer shows "You are no longer allowed to do this." or reloads the session; `api-client.test.ts` covers it (with `features/auth`: 14 files, 115 tests passed). |
 | 2026-12-18 | P8-AD-11 ticked: pages and posts have a bin. Delete is **Move to bin** with Undo in the toast; `/pages/trash` and `/blog/posts/trash` restore an item as a draft, and a taken slug stays in the dialog. [../conventions.md](../conventions.md) section 4, [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md) and the known gaps in [../README.md](../README.md) updated. The step text names the folders that were changed. |
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-AD-14 (accent picker), P8-AD-15 (the isolation hint) and P8-AD-16 (guide pictures after the bin). |
+| 2026-12-19 | P8-AD-15 done and ticked: the cross-origin isolation hint says that ads and other embeds are off around the game while it is on, as the website now does (P8-FE-12, FE-0035). |
