@@ -593,6 +593,10 @@ steps wait for the owner.
     with the arrow key from Green, saved, checked after a reload and answered as `purple`; the group put
     back. Run with `tests/phase-7-settings.spec.ts` and `tests/keyboard.spec.ts`: 20 passed. `apps/admin`
     typecheck; eslint and prettier on the changed files.
+  - **Fixed after CI (2026-12-19):** the Playwright test failed in Desktop WebKit (CI run 50464982496): WebKit
+    does not wrap the arrow key from the last radio choice to the first. The test now presses the up arrow
+    (Green to Violet) and then chooses Purple back. Tests (passed, 2026-12-19): `tests/accent-settings.spec.ts`
+    in Desktop WebKit and Desktop Chromium, 2 passed.
 
 - [x] **P8-AD-15 — The isolation option says what it costs**
   - **Do:** The game configuration's "Cross-origin isolation" hint says that ads and other embeds are off
@@ -689,3 +693,4 @@ steps wait for the owner.
 | 2026-12-19 | P8-AD-16 ticked: the guide pictures drawn again; the page editor now shows Move to bin. |
 | 2026-12-19 | P8-AD-14 ticked: General settings offers the five accent colours as named radio choices with a colour sample each, saved with the group. |
 | 2026-12-19 | P8-AD-15 done and ticked: the cross-origin isolation hint says that ads and other embeds are off around the game while it is on, as the website now does (P8-FE-12, FE-0035). |
+| 2026-12-19 | P8-AD-14 fix: the accent test failed in Desktop WebKit (no arrow-key wrap from the last radio choice); it now moves up from Green to Violet with the keyboard. |

@@ -531,6 +531,14 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Not verified:** a real threaded Unity or Godot export (none of our samples is threaded); the consent
     tool, Google Analytics and the bot check on an isolated page (tests never reach Google or Cloudflare);
     the admin preview is not isolated by design (FE-0035).
+  - **Fixed after review (2026-12-19):** the production media host (`assets.`) already added
+    `Cross-Origin-Resource-Policy: same-site` for the whole server, and production nginx keeps a server's
+    headers in its locations (`add_header_inherit merge`), so with the new line in the media locations every
+    media file would have carried the header twice, which browsers ignore: an isolated game page would then
+    have lost its images. The server-level line is gone; the media locations send it once. Test (passed,
+    2026-12-19): `scripts/src/proxy/production-headers.test.ts` (5 tests) joins the production config with
+    its snippets and shared files the way nginx does and fails on any header a block would send twice; it
+    failed on the old config.
 
 ## Testing summary
 
@@ -593,3 +601,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-FE-11 (the accent on the website) and P8-FE-12 (cross-origin isolated games, verified with a threaded test game). |
 | 2026-12-19 | P8-FE-11 ticked: the root layout sets `data-accent` on `<html>` from the public settings' accent; purple sets nothing. |
 | 2026-12-19 | P8-FE-12 done and ticked: the game page of a game with cross-origin isolation on is isolated (COOP `same-origin`, COEP `require-corp`), with no ads, and arriving and leaving are full page loads ([FE-0035](../decisions/FE-0035-cross-origin-isolated-game-pages.md)); verified with our threaded test game (`sample-threaded-worker.zip`) in the five browser projects. |
+| 2026-12-19 | P8-FE-12 fix: the production media host sent `Cross-Origin-Resource-Policy` twice on media files (server and location, merged); the server-level line is removed, and `scripts/src/proxy/production-headers.test.ts` now fails on any header the production config would send twice. |

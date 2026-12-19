@@ -144,7 +144,8 @@ server {
   include /etc/nginx/snippets/hsts.conf;
   # A file opened on its own can run nothing (an SVG or HTML file uploaded as media).
   add_header Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" always;
-  add_header Cross-Origin-Resource-Policy "same-site" always;
+  # Cross-Origin-Resource-Policy comes from the media locations: a location keeps this block's headers
+  # (add_header_inherit merge), so a second one here would be sent twice, and browsers ignore two.
 
   if ($request_method !~ ^(GET|HEAD)$) {
     return 405;

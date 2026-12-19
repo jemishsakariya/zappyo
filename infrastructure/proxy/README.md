@@ -49,7 +49,10 @@ Settings, all set in `docker-compose.yml`:
   website's isolated game page frames from another site
   ([FE-0035](../../kyp/frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)).
 - Media files (`/media/`) get `Cross-Origin-Resource-Policy: same-site`, so the website's isolated game
-  page may show them (FE-0035).
+  page may show them (FE-0035). In production a location keeps its server's headers
+  (`add_header_inherit merge`), so a header is added either in the server block or in its locations, never
+  both: two copies of a header can be ignored by browsers. `scripts/src/proxy/production-headers.test.ts`
+  checks this.
 - **Game pages** (`.html`, `.htm`, `.xhtml` on a game host) are served only after the game-origin check
   says yes; the answer is cached for 5 seconds per game and build. They get `Referrer-Policy: no-referrer`
   and the headers the check returns.
