@@ -2,8 +2,8 @@
  * The migrate image's settings: every environment variable it reads, checked once with Zod (kyp/conventions.md
  * section 7). Nothing else in this package reads `process.env`.
  *
- * `setup` (the default) needs the database, Garage's admin API and the storage keys of the two apps and the
- * backup container; `first-admin`
+ * `setup` (the default) needs the database, the app role's password, Garage's admin API and the storage keys
+ * of the two apps and the backup container; `first-admin`
  * needs only the database, the admin panel's origin and the admin's email; `status` only the database.
  */
 import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
@@ -17,8 +17,24 @@ const origin = z.url({ protocol: /^https?$/ }).refine((value) => new URL(value).
   message: 'must be an origin such as https://admin.zappyo.games (no path, no trailing slash)',
 });
 
+const DatabaseUrl = z
+  .string()
+  .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// connection URL');
+
+/**
+ * The password of the app role (`zappyo_app`, BE-0044). docker-compose.prod.yml writes it into the API's and
+ * the worker's DATABASE_URL as it is, so only characters a URL carries unescaped.
+ */
+const AppDatabasePassword = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9._~-]{24,}$/,
+    'must be at least 24 characters from A-Z, a-z, 0-9 and . _ ~ - (openssl rand -hex 32)',
+  );
+
 const SetupEnvSchema = z.object({
-  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// connection URL'),
+  DATABASE_URL: DatabaseUrl,
+  POSTGRES_APP_PASSWORD: AppDatabasePassword,
   GARAGE_ADMIN_URL: z.url(),
   GARAGE_ADMIN_TOKEN: z.string().min(32, 'must be at least 32 characters'),
   STORAGE_API_ACCESS_KEY_ID: GarageKeyId,
@@ -31,10 +47,10 @@ const SetupEnvSchema = z.object({
   ADMIN_ORIGIN: origin,
 });
 
-const DatabaseEnvSchema = z.object({ DATABASE_URL: SetupEnvSchema.shape.DATABASE_URL });
+const DatabaseEnvSchema = z.object({ DATABASE_URL: DatabaseUrl });
 
 const FirstAdminEnvSchema = z.object({
-  DATABASE_URL: SetupEnvSchema.shape.DATABASE_URL,
+  DATABASE_URL: DatabaseUrl,
   ADMIN_ORIGIN: origin,
   SEED_ADMIN_EMAIL: z.email(),
 });
@@ -48,7 +64,10 @@ export interface AppStorageKey {
 
 /** What `setup` needs. */
 export interface SetupConfig {
+  /** The owner's connection: migrations, reference data and the app role's setup. */
   readonly databaseUrl: string;
+  /** The password the app role (`zappyo_app`) gets; the API and the worker sign in with it. */
+  readonly appDatabasePassword: string;
   readonly garageAdmin: { readonly url: string; readonly token: string };
   readonly appKeys: readonly AppStorageKey[];
   /** The browser origins the quarantine bucket accepts uploads from. */
@@ -94,6 +113,17 @@ function storageSettingsOf(
   });
 }
 
+/**
+ * The password in a connection URL as written; empty when the URL cannot be read. Not decoded: the app
+ * password holds only characters a URL leaves alone, so it can only equal an owner password written the same.
+ */
+function ownerPasswordOf(databaseUrl: string): string {
+  if (!URL.canParse(databaseUrl)) {
+    return '';
+  }
+  return new URL(databaseUrl).password;
+}
+
 /** Check the variables `setup` needs. */
 export function parseSetupConfig(environment: Record<string, string | undefined>): SetupConfig {
   const result = SetupEnvSchema.safeParse(environment);
@@ -105,8 +135,14 @@ export function parseSetupConfig(environment: Record<string, string | undefined>
     ]);
   }
   const env = result.data;
+  if (env.POSTGRES_APP_PASSWORD === ownerPasswordOf(env.DATABASE_URL)) {
+    throw new MigrateConfigError([
+      { variable: 'POSTGRES_APP_PASSWORD', message: 'must differ from POSTGRES_PASSWORD' },
+    ]);
+  }
   return {
     databaseUrl: env.DATABASE_URL,
+    appDatabasePassword: env.POSTGRES_APP_PASSWORD,
     garageAdmin: { url: env.GARAGE_ADMIN_URL, token: env.GARAGE_ADMIN_TOKEN },
     appKeys: [
       {

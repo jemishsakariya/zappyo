@@ -282,6 +282,8 @@ packages/database/
 │   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
 │   ├── sql.ts                     Prisma's `sql` template helper, for raw queries built from parts
 │   ├── migration-safety.ts        Finds the risky statements of a migration; migration-review.ts lists the reviewed ones (P8-BE-11)
+│   ├── app-role/                  setUpAppDatabaseRole(): creates or resets the production app role `zappyo_app`
+│   │                              (app-role.ts); scramSha256Verifier() sends its password as a verifier (BE-0044)
 │   ├── seed/                      Exported as @zappyo/database/seed: seedReferenceData() (run-seed.ts) runs
 │   │                              seedPermissionsAndRoles(), seedSettings(), seedHomepageSections(), seedPolicyPages(),
 │   │                              seedNavigationMenus() and seedAdvertising(); seedFirstAdmin() (first-admin.ts).

@@ -300,6 +300,10 @@ to build next. Code and `kyp` must always tell the same story.
 > and before each deploy; `pnpm backup:check` backs up a stack, restores it into a new one and plays a game
 > from it (P8-PL-07 waits for the owner's store and the server). Migrations are checked for live-database
 > safety and the restore is timed (P8-BE-11 waits for staging).
+> Database users (2026-12-19, [BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)):
+> in production the API and the worker connect as `zappyo_app`, which reads and writes rows but cannot change
+> the schema; the migrate step creates or resets it after every migration, and only it and the backup use
+> the owner (P8-BE-17; the stack with both users is started by `pnpm prod:check` in CI).
 > Runbooks (2026-12-17): [runbooks.md](./runbooks.md) has every runbook the phase lists (deploy, roll back,
 > restore, rotate a secret, a dependency down, a stuck or failed build, a queue backing up, storage full,
 > Redis lost, a failed migration, a game or all ads switched off, a lost two-factor device, a malicious game,

@@ -61,11 +61,16 @@ outside the code can give (the last section of this file).
 | Load tests | Scripts and a local baseline; **targets and the staging run blocked** (P8-BE-08) | [performance.md](./performance.md) section 6 |
 | Failure drills | Automated locally (PostgreSQL, Redis, Garage, ClamAV); **staging drills blocked** (P8-BE-10) | [performance.md](./performance.md) section 7 |
 | Migration safety check, backups and restore | Implemented, rehearsed locally (`pnpm backup:check`); **staging-data migration and a restore onto a clean server blocked** (P8-BE-11) | [database-design.md](./database-design.md) section 13, [storage.md](./storage.md) section 9 |
+| Separate database users (`zappyo_app` for the API and worker, the owner for migrations and backups) | Implemented, tested (the role setup's integration test on a migrated database, P8-BE-17); the stack with both users is checked by `pnpm prod:check` in CI | [security.md](./security.md) section 12, [BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md) |
 | Secret rotation and the log scan | Implemented, drilled locally; **the staging drill blocked** (P8-BE-04) | [security.md](./security.md) sections 5 and 14 |
 | Runbooks | Written and checked against the code by unit tests; **the walk-through by a second person on staging blocked** (P8-BE-13) | [../runbooks.md](../runbooks.md) |
 
-Not built, and not planned as a step: separate database users with fewer rights ([security.md](./security.md)
-section 12). Automated dependency update pull requests are set up (Dependabot, P8-PL-14, section 11).
+Separate database users are built (P8-BE-17,
+[BE-0044](./decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)): in production the API and the
+worker connect as `zappyo_app`, which cannot change the schema, and only the migrate step and the backup use
+the owner ([security.md](./security.md) section 12). The whole stack with the two users is started only by
+`pnpm prod:check` and `pnpm backup:check` in CI (they were not run locally when it was built).
+Automated dependency update pull requests are set up (Dependabot, P8-PL-14, section 11).
 
 ## What to read, in order
 
