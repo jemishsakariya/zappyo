@@ -151,6 +151,40 @@ describe('buildContentSecurityPolicy', () => {
   });
 });
 
+describe('buildContentSecurityPolicy with Cookiebot (P8-FE-13)', () => {
+  it('names Cookiebot’s hosts only while it is the chosen tool, and keeps styles nonce-only', () => {
+    const withCookiebot = directives(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        adSources: adCspSources({ providers: [], consentTool: 'COOKIEBOT' }),
+      }),
+    );
+    expect(withCookiebot.get('script-src')).toEqual([
+      "'self'",
+      "'nonce-abc123=='",
+      'https://consent.cookiebot.com',
+      'https://consentcdn.cookiebot.com',
+    ]);
+    expect(withCookiebot.get('frame-src')).toEqual(['https://consentcdn.cookiebot.com']);
+    expect(withCookiebot.get('connect-src')).toEqual([
+      "'self'",
+      'https://consent.cookiebot.com',
+      'https://consentcdn.cookiebot.com',
+    ]);
+    expect(withCookiebot.get('img-src')).toContain('https://imgsct.cookiebot.com');
+    // Cookiebot puts the nonce of its own script on the styles it adds: no 'unsafe-inline' for them.
+    expect(withCookiebot.get('style-src')).toEqual(["'self'", "'nonce-abc123=='"]);
+
+    for (const tool of ['NONE', 'STUB'] as const) {
+      const policy = buildContentSecurityPolicy({
+        ...OPTIONS,
+        adSources: adCspSources({ providers: [], consentTool: tool }),
+      });
+      expect(policy).not.toContain('cookiebot');
+    }
+  });
+});
+
 describe('buildContentSecurityPolicy with page sources (decision 0028 section 8)', () => {
   const PAGE = {
     scriptSources: ['https://challenges.cloudflare.com'],

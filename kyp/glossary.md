@@ -26,7 +26,7 @@ messages. If you need a new term, add it here first.
 | **Placement** | A named spot on a page where an ad may appear, for example `home_leaderboard`. |
 | **Ad unit** | The provider-side id (for example an AdSense slot id) that fills a placement. |
 | **Ad provider** | A company or source that supplies ads: AdSense, H5 Games Ads, Ad Manager, a direct sponsor, or our own promo. |
-| **Consent tool (CMP)** | The Google-certified banner that asks visitors in the EU/UK for permission before personalised ads. |
+| **Consent tool (CMP)** | The Google-certified banner that asks visitors in the EU/UK for permission before personalised ads, analytics and error tracking. Zappyo's is Cookiebot (FE-0036). |
 | **Homepage section** | One configurable block on the homepage (Trending, New this week, …). Admins order and toggle them. |
 | **CMS page** | A page whose content admins edit: About, Privacy Policy, Terms, and so on. |
 

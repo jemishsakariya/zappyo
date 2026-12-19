@@ -32,7 +32,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | dnd-kit core 6.3, sortable 10.0, utilities 3.2, not the 0.x `@dnd-kit/react` (AD-0008, P2-AD-01); Recharts 3.11 with its peer `react-is` 19, loaded lazily (P7-AD-01) | For game lists, drag-and-drop sorting and the dashboard |
 | Large uploads | S3 multipart uploads through API upload sessions; our own small upload client ([AD-0009](./adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)), shared by the admin panel and the public submission form as `@zappyo/upload-client` ([decision 0028](./decisions/0028-phase-6-submission-rules.md) section 8), instead of the Uppy of the original sheet | | Files upload in chunks straight to Garage, never through the API server |
 | Email | Nodemailer | Sends through any SMTP server (Gmail/Workspace, Zoho, Brevo, SES SMTP…) | Notifications for submissions and contact forms. Sent from the BullMQ worker so a slow mail server never delays an API request |
-| Ads | AdSense + H5 Games Ads + a Google-certified consent tool | Needs Google approval | Google requires a certified consent tool for visitors in the EU and UK |
+| Ads | AdSense + H5 Games Ads + a Google-certified consent tool: Cookiebot ([FE-0036](./frontend/decisions/FE-0036-cookiebot-consent-adapter.md)) | Ads need Google approval; Cookiebot needs the owner's account | Google requires a certified consent tool for visitors in the EU and UK; analytics and error tracking wait for it too |
 | Testing | Vitest + Playwright | | One test runner across the whole project |
 | Deployment | Docker, Nginx or Caddy, GitHub Actions | | Works on any host, with no lock-in |
 

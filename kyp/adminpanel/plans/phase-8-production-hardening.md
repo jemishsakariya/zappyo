@@ -629,6 +629,31 @@ steps wait for the owner.
   - **Tests (passed, 2026-12-19):** `pnpm --filter @zappyo/admin guide:images` (1 passed); each changed
     picture looked at; `pnpm kyp:check-links`.
 
+### Follow-ups (owner answers, 2026-12-19)
+
+Work the owner's answers of 2026-12-19 call for.
+
+- [x] **P8-AD-17 — Cookiebot in the consent settings**
+  - **Do:** The consent screen offers Cookiebot as a tool, with a "Cookiebot Domain Group ID" field and a
+    short hint saying where Cookiebot shows it. The form refuses a missing id or one that is not a UUID with
+    a plain message before it sends anything; the overview names the tool.
+  - **Where:** `apps/admin/features/ads` (consent form and screen, labels).
+  - **Depends on:** P8-BE-18.
+  - **Done when:** an admin with `ads.manage` can choose Cookiebot and save its Domain Group ID.
+  - **Tests:** unit tests of the form schema and body (Cookiebot needs a UUID; the id is kept for Cookiebot,
+    dropped for none); the screen's unit test (Cookiebot offered with its hint, the id field named for
+    Cookiebot, a wrong id refused, a right one sent); a Playwright test that chooses Cookiebot, saves an id,
+    reloads and sees it, then puts the settings back.
+  - **Built (2026-12-19):** `consent-form.ts` refuses Cookiebot without a UUID (`cookiebotIdProblem`);
+    `ad-labels.ts` names it; `consent-screen.tsx` builds the tool choices from `CONSENT_TOOLS`, shows the
+    Cookiebot hint and the "Cookiebot Domain Group ID" field, and its description says the tool runs with ads
+    on or off. `tests/support/settings.ts` locks the `consent` group for specs that change it.
+  - **Tests (passed, 2026-12-19):** `apps/admin` `features/ads` 9 files, 66 (whole unit suite 277 files,
+    2,042); Playwright `consent-settings.spec.ts` with `advertising.spec.ts` (Desktop Chromium) 4: an
+    advertising manager chooses Cookiebot, a wrong id is refused, the right one is saved, passes axe, stays
+    after a reload and reaches the public ad configuration, and the settings are put back. Typecheck and lint
+    clean.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -694,3 +719,4 @@ steps wait for the owner.
 | 2026-12-19 | P8-AD-14 ticked: General settings offers the five accent colours as named radio choices with a colour sample each, saved with the group. |
 | 2026-12-19 | P8-AD-15 done and ticked: the cross-origin isolation hint says that ads and other embeds are off around the game while it is on, as the website now does (P8-FE-12, FE-0035). |
 | 2026-12-19 | P8-AD-14 fix: the accent test failed in Desktop WebKit (no arrow-key wrap from the last radio choice); it now moves up from Green to Violet with the keyboard. |
+| 2026-12-19 | P8-AD-17 ticked: the consent screen offers Cookiebot with its Domain Group ID field and hint; a missing or wrong id is refused before sending. |

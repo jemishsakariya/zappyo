@@ -285,7 +285,7 @@ are checked again on the production build (P8-FE-01, Blocked row).
 | Google Analytics | `features/analytics/components/google-analytics.tsx`: only with a measurement id **and** analytics consent (FE-0031). |
 | Sentry (browser) | `features/monitoring`: only with `SENTRY_DSN` **and** analytics consent (FE-0032). |
 | Ad providers (AdSense) | `@zappyo/ad-providers`: only when an admin enables the provider, and only with ad consent (flows 25 and 27 in testing.md). `internal_promo` and `test` load nothing from outside. |
-| Consent tool | `NONE` and `STUB` load nothing from outside. |
+| Consent tool | `NONE` and `STUB` load nothing from outside. `COOKIEBOT` loads `uc.js` with `async` from `consent.cookiebot.com`, on every page, only while it is chosen (P8-FE-13, [FE-0036](./decisions/FE-0036-cookiebot-consent-adapter.md)); it asks before anything else in this table. |
 | Bot check (Turnstile) | `features/bot-check`: on the pages with a protected form, and on the game page only once the report dialog opens. Loads **before** consent: the accepted exception of [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md), because the form cannot be sent without it. |
 | Game domain and external game hosts | Only after Play (`tests/game-page.spec.ts`, `tests/third-parties-and-images.spec.ts`). |
 | Anything else | None: before consent and Play the key pages ask only our own origin and the media host (`tests/third-parties-and-images.spec.ts`, every browser project). |

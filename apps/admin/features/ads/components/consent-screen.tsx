@@ -1,6 +1,11 @@
 'use client';
 
-import type { AdminConsentSettings, ConsentTool, WithoutConsent } from '@zappyo/validation';
+import {
+  CONSENT_TOOLS,
+  type AdminConsentSettings,
+  type ConsentTool,
+  type WithoutConsent,
+} from '@zappyo/validation';
 import { useRef, useState, type JSX } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
@@ -35,10 +40,12 @@ import {
 
 const TOOL_HINTS: Record<ConsentTool, string> = {
   NONE: 'Provider ads that need consent follow the rule below until a Google-certified consent tool is chosen.',
+  COOKIEBOT:
+    'A Google-certified consent tool. Its banner asks visitors before analytics, error tracking and ads, with ads on or off. The banner’s text and look are set in your Cookiebot account.',
   STUB: 'Zappyo’s own banner for development and tests. It is not a Google-certified consent tool: never use it on the live site.',
 };
 
-const TOOL_OPTIONS: readonly RadioOption[] = (['NONE', 'STUB'] as const).map((tool) => ({
+const TOOL_OPTIONS: readonly RadioOption[] = CONSENT_TOOLS.map((tool) => ({
   value: tool,
   label: CONSENT_TOOL_LABELS[tool],
   hint: TOOL_HINTS[tool],
@@ -64,12 +71,22 @@ const FIELD_LABELS: Record<keyof ConsentValues, string> = {
   withoutConsent: 'Without consent',
 };
 
-/** The id of the tool, only when a tool is chosen. */
+/** The id of the tool, only when a tool is chosen: Cookiebot's Domain Group ID with Cookiebot. */
 function ToolIdField(): JSX.Element | null {
   const { control } = useFormContext<ConsentValues>();
   const tool = useWatch({ control, name: 'tool' });
   if (tool === 'NONE') {
     return null;
+  }
+  if (tool === 'COOKIEBOT') {
+    return (
+      <TextField<ConsentValues>
+        name="toolId"
+        label="Cookiebot Domain Group ID"
+        autoComplete="off"
+        hint="In your Cookiebot account under Your scripts: the data-cbid value, like 12345678-90ab-cdef-1234-567890abcdef."
+      />
+    );
   }
   return (
     <TextField<ConsentValues>
@@ -135,7 +152,7 @@ function ConsentForm({ loaded }: { loaded: AdminConsentSettings }): JSX.Element 
         </FormSection>
         <FormSection
           title="Consent tool"
-          description="Google requires a certified consent tool for its ads in those regions. None has been chosen yet."
+          description="Google requires a certified consent tool for its ads in those regions. Analytics and error tracking also wait for the visitor’s answer, so the tool runs with ads on or off."
         >
           <RadioField<ConsentValues> name="tool" label="Consent tool" options={TOOL_OPTIONS} />
           <ToolIdField />

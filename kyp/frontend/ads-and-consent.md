@@ -16,9 +16,10 @@ Advertising is a core business feature, so it is built as a system, not as scrip
 > no slot at all. Development and the CI Lighthouse job use admin test mode instead (section 3,
 > "Development").
 >
-> **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
-> a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
-> mark real ad delivery as done before approval.
+> **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads.
+> Until then, everything is built and tested with the test provider. Never mark real ad delivery as done
+> before approval. The consent tool is **Cookiebot** (the owner's choice, 2026-12-19), built in P8-FE-13
+> (section 6, [FE-0036](./decisions/FE-0036-cookiebot-consent-adapter.md)); Zappyo launches without ads.
 
 Code: `packages/ad-providers` (provider adapters), `apps/web/features/ads` and `apps/web/features/consent`.
 Configuration and reporting are backend and admin work: see
@@ -327,7 +328,11 @@ In `packages/game-adapters/src/ads/` (the package depends on `@zappyo/ad-provide
 ## 6. Consent
 
 Google requires a **Google-certified consent tool (CMP)** for visitors in the EU, the UK and Switzerland.
-Which tool we use is an open question for the owner; the code treats it as one more adapter.
+The owner chose **Cookiebot** (2026-12-19, [decision 0038](../decisions/0038-owner-launch-answers.md)
+point 7); the code treats it as one more adapter. Analytics and Sentry wait for it too, so it runs with ads
+switched off as well as on: the consent settings are their own `consent` group, which the public ad
+configuration carries unchanged while every ad is off, and the public settings name the tool for the policy
+whatever the ad switch says.
 
 ### Flow
 
@@ -362,13 +367,33 @@ On the page (`features/consent/components/`):
   rule allows `dangerouslySetInnerHTML` in, security.md section 4).
 - `ConsentProvider` (root layout, with the configuration's `consent` settings) reads the tool through
   `useSyncExternalStore`: on the server and before hydration the status is `unknown`, in the browser
-  `settled`. Only the `STUB` tool can answer today; any other tool reads as failed (nothing allowed). Once
-  settled it sends the Consent Mode update (`gtag('consent', 'update', …)`) when `gtag` exists.
+  `settled`. The `STUB` and `COOKIEBOT` tools answer (each adapter's `read` gives the same object until the
+  answer changes); `NONE` reads as failed (nothing allowed). Once settled it sends the Consent Mode update
+  (`gtag('consent', 'update', …)`) when `gtag` exists.
 - `StubConsentBanner` (region "Cookies and ads (test banner)": Accept all, Non-personalised ads only,
   Refuse) shows while the `STUB` tool has no answer and when "Cookie settings" reopens it. A choice applies
   to the slots that have not asked yet; the page does not reload.
 - `CookieSettingsButton` ("Cookie settings") is the last cell of the footer grid (`SiteFooter`'s `action`),
   drawn only when the tool is not `NONE`.
+
+### Cookiebot, as built (P8-FE-13, [FE-0036](./decisions/FE-0036-cookiebot-consent-adapter.md))
+
+- `CookiebotScript` (root layout, right after `ConsentModeScript`, only with tool `COOKIEBOT` and a valid
+  Domain Group ID): `<script id="Cookiebot" src="https://consent.cookiebot.com/uc.js" data-cbid="…"
+  data-blockingmode="none" data-consentmode="disabled" nonce="…" async>`. No automatic blocking (our code
+  waits for consent itself) and no Consent Mode from Cookiebot (the `ConsentProvider` sends the updates);
+  Cookiebot puts the tag's nonce on what it adds.
+- `createCookiebotConsentAdapter` (`lib/cookiebot.ts`) reads `window.Cookiebot` when the page subscribes and
+  after `CookiebotOnConsentReady`, `CookiebotOnLoad`, `CookiebotOnAccept` and `CookiebotOnDecline`: no object
+  or `hasResponse` false is `pending`; another shape is a failed tool. Cookiebot's `statistics` gives
+  `analytics_storage`; `marketing` gives `ad_storage`, `ad_user_data` and `ad_personalization`;
+  `preferences` is not used. "Cookie settings" calls `Cookiebot.renew()`. Cookiebot draws its own banner;
+  the stub banner never shows with it.
+- A withdrawal (fewer categories, or none) reaches the provider through the same events: Google Analytics
+  stops counting and Sentry's browser SDK stops (FE-0032).
+- The policy names Cookiebot's hosts only while it is chosen ([security.md](./security.md) section 3).
+- Tested by `features/consent/lib/cookiebot.test.ts`, `components/consent-provider.test.tsx` and
+  `tests/site-wide/cookiebot.spec.ts` (a fake `uc.js`: no test reaches Cookiebot).
 
 ### Rules
 
@@ -449,7 +474,7 @@ maintenance the proxy answers it with the maintenance `503` (FE-0028).
 |---|---|---|
 | Real AdSense display ads | Google AdSense approval of the live site, publisher id, unit ids | Built against the `test` and `internal_promo` adapters. Marked **Blocked** in the plan. |
 | Real interstitial and rewarded ads | Google H5 Games Ads approval | The full flow is built and tested with the `test` adapter. Marked **Blocked**. |
-| Consent banner | The owner's choice of a Google-certified consent tool, and its account | A stub consent adapter with the same interface, used in tests. |
+| Consent banner | The owner's Cookiebot account and its Domain Group ID, entered in the admin panel | Built (P8-FE-13); tests use a fake `uc.js`, and the stub banner stays for development. |
 | Revenue numbers anywhere in the UI | Provider reporting access | Not shown. We never display made-up revenue. |
 
 ## 11. Testing

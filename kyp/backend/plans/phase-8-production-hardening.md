@@ -803,6 +803,34 @@ Work that needs nothing from the owner, recorded as gaps in the docs passes.
 
 Work that follows from the owner's answers of 2026-12-19.
 
+- [x] **P8-BE-18 — Cookiebot as a consent tool**
+  - **Do:** The owner chose Cookiebot (2026-12-19). Add `COOKIEBOT` to `CONSENT_TOOLS`. With it, the
+    `toolId` is required and is Cookiebot's Domain Group ID (a UUID, the `data-cbid` of its script); a save
+    with Cookiebot and no id, or an id that is not a UUID, is refused with `VALIDATION_ERROR`. Check that the
+    chosen tool still reaches the website while ads are switched off (the owner launches without ads, but
+    analytics and Sentry still need consent): the public ad configuration's `consent` and the public
+    settings' `adSources.consentTool`.
+  - **Where:** `packages/validation/src/ads/ads-settings.ts`, `apps/api/src/modules/advertisements`.
+  - **Depends on:** —
+  - **Done when:** an admin can save Cookiebot with its id, and the website reads it with ads on or off.
+  - **Tests:** validation unit tests (Cookiebot with a UUID accepted; without an id, with a short id and with
+    an id that is not a UUID refused; the other tools unchanged; the save body refused the same way); the
+    ads-settings integration test (save Cookiebot with its id through `PUT /v1/admin/ads/consent`, refused
+    without one; with ads switched off `GET /v1/ads/config` still answers the tool and its id, and
+    `GET /v1/settings` names it in `adSources`).
+  - **Built (2026-12-19):** `CONSENT_TOOLS` is `NONE`, `COOKIEBOT`, `STUB`; `CookiebotDomainGroupIdSchema`
+    (a UUID) and one refinement (`checkToolId`) shared by `ConsentSettingsSchema` and
+    `SaveConsentSettingsBodySchema`, kept beside an unrefined fields object that the admin read schema
+    extends. Ads off needed no change: `buildPublicAdsConfig` keeps the consent settings and the public
+    settings send `adSources.consentTool` whatever the ad switch says; the test below proves it.
+    `@zappyo/ad-providers` names Cookiebot's hosts (`CONSENT_TOOL_CSP_SOURCES.COOKIEBOT`, P8-FE-13).
+  - **Tests (passed, 2026-12-19):** `packages/validation` `src/ads/ads.test.ts` 25 (whole suite 59 files,
+    1,129); `packages/ad-providers` 8 files, 97; `apps/api` `ads-settings.integration.test.ts` 18 (no id, a
+    short id and a UUID without dashes refused with `400 VALIDATION_ERROR`; a saved id reaches
+    `GET /v1/ads/config`, `GET /v1/settings` and the overview with ads switched off, then the settings are put
+    back); the `advertisements` and `settings` integration tests 11 files, 120, and unit tests 4 files, 50.
+    Typecheck and lint clean.
+
 - [x] **P8-BE-19 — Legal and policy pages written**
   - **Do:** The owner asked (answer 21) for the best legal pages, modelled on similar platforms. Look at what
     comparable game sites' legal pages cover (privacy, terms, cookies, children, copyright and takedown,
@@ -963,3 +991,4 @@ Work that follows from the owner's answers of 2026-12-19.
 | 2026-12-19 | P8-BE-16 ticked: `accent` in the `general` settings group (purple, coral, blue, violet or green; purple by default and for a group stored before it, without a migration) and in `GET /v1/settings`. |
 | 2026-12-19 | P8-BE-17 ticked: the API and the worker connect as `zappyo_app` (rows only), the migrate step creates or resets it after every migration with `POSTGRES_APP_PASSWORD`, the analytics partition functions run with their owner's rights, and a restore leaves the dump's grants out ([BE-0044](../decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). `pnpm prod:check`, `pnpm backup:check` and the backup image test are left to CI. |
 | 2026-12-19 | P8-BE-19 ticked: the eleven policy pages have complete texts (one file per page in `seed/policy-texts/`), written after reviewing comparable game sites' legal pages and checked against the code; ten `[OWNER: …]` placeholders; the six legal pages stay flagged for the lawyer. |
+| 2026-12-19 | P8-BE-18 ticked: `COOKIEBOT` is a consent tool; its `toolId` is the Domain Group ID, required and checked as a UUID; the tool reaches the website with ads switched off ([FE-0036](../../frontend/decisions/FE-0036-cookiebot-consent-adapter.md)). |

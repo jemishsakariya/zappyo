@@ -94,5 +94,6 @@ export function pageTypeOptions(allowed: readonly AdPageType[]): FieldOption[] {
 /** The consent tools, as the overview and the consent screen name them (decision 0027 point 9). */
 export const CONSENT_TOOL_LABELS: Record<ConsentTool, string> = {
   NONE: 'No consent tool yet',
+  COOKIEBOT: 'Cookiebot',
   STUB: 'Test banner (development only, not Google-certified)',
 };

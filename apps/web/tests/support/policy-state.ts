@@ -1,11 +1,11 @@
 /**
- * The proxy reads the hosts it adds to the Content Security Policy (ad providers, Google Analytics, trusted
+ * The proxy reads the hosts it adds to the Content Security Policy (ad providers, the consent tool, Google Analytics, trusted
  * game sites) from the API's public settings at most once per `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS`: one
  * second in these tests (playwright.config.ts). The policy is enforced (P8-FE-07), so a test that turns a
  * provider on must wait until the policy names it, or the browser blocks its script.
  */
 import { expect, type APIRequestContext } from '@playwright/test';
-import { adCspSources, PROVIDER_CSP_SOURCES } from '@zappyo/ad-providers';
+import { adCspSources, CONSENT_TOOL_CSP_SOURCES, PROVIDER_CSP_SOURCES } from '@zappyo/ad-providers';
 import { dataOf, PublicSettingsSchema } from '@zappyo/validation';
 
 import {
@@ -17,6 +17,7 @@ import {
 const SETTINGS_SCRIPT_HOSTS = [
   ...new Set([
     ...Object.values(PROVIDER_CSP_SOURCES).flatMap((sources) => sources.scriptSources),
+    ...Object.values(CONSENT_TOOL_CSP_SOURCES).flatMap((sources) => sources.scriptSources),
     ...GOOGLE_ANALYTICS_CSP_SOURCES.scriptSources,
   ]),
 ];

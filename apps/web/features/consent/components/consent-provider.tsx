@@ -15,16 +15,12 @@ import {
 import { NO_CONSENT, type ConsentState } from '@zappyo/ad-providers';
 import type { ConsentTool } from '@zappyo/validation';
 
+import type { ConsentToolAdapter } from '../lib/consent-adapter';
 import { consentModeSignalsOf } from '../lib/consent-mode';
 import { effectiveConsent, type ConsentSettings } from '../lib/consent-rules';
 import type { ConsentToolReading } from '../lib/consent-signals';
-import {
-  createStubConsentAdapter,
-  readStubConsentCookie,
-  stubConsentReading,
-  type StubConsentAdapter,
-  type StubConsentChoice,
-} from '../lib/stub-consent';
+import { createCookiebotConsentAdapter } from '../lib/cookiebot';
+import { createStubConsentAdapter, type StubConsentAdapter } from '../lib/stub-consent';
 import { StubConsentBanner } from './stub-consent-banner';
 
 /**
@@ -69,26 +65,38 @@ function stubAdapterOf(showBanner: () => void): StubConsentAdapter {
   });
 }
 
-/** The stub's stored choice, `none` before an answer, `failed` when the cookies cannot be read. */
-type StubSnapshot = StubConsentChoice | 'none' | 'failed';
-
-function readStubSnapshot(): StubSnapshot {
-  try {
-    return readStubConsentCookie(document.cookie) ?? 'none';
-  } catch {
-    return 'failed';
-  }
+/** Cookiebot, read from `window.Cookiebot` after its window events (P8-FE-13). */
+function cookiebotAdapterOf(): ConsentToolAdapter {
+  return createCookiebotConsentAdapter({
+    readCookiebot: (): unknown => Reflect.get(window, 'Cookiebot'),
+    addEventListener: (type, listener) => {
+      window.addEventListener(type, listener);
+    },
+    removeEventListener: (type, listener) => {
+      window.removeEventListener(type, listener);
+    },
+  });
 }
 
-/** The tool's reading for a snapshot; `null` on the server and before the page has run. */
-function readingOf(snapshot: StubSnapshot | null): ConsentToolReading | null {
-  if (snapshot === null) {
+/** The tool running in this page, and the stub's own part (its banner's buttons) when it is the stub. */
+type PageTool = {
+  readonly adapter: ConsentToolAdapter;
+  readonly stub: StubConsentAdapter | null;
+};
+
+/** The chosen tool in the browser; `null` on the server and without a tool. */
+function pageToolOf(tool: ConsentTool, showStubBanner: () => void): PageTool | null {
+  if (typeof window === 'undefined') {
     return null;
   }
-  if (snapshot === 'failed') {
-    return FAILED_READING;
+  if (tool === 'STUB') {
+    const stub = stubAdapterOf(showStubBanner);
+    return { adapter: stub, stub };
   }
-  return stubConsentReading(snapshot === 'none' ? null : snapshot);
+  if (tool === 'COOKIEBOT') {
+    return { adapter: cookiebotAdapterOf(), stub: null };
+  }
+  return null;
 }
 
 /** Without a tool there is nothing to read: consent follows the admin's rules alone. */
@@ -96,7 +104,7 @@ const FAILED_READING: ConsentToolReading = { status: 'failed' };
 
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 
-/** The snapshot of the server, of the first render, and of a page without the stub. */
+/** The snapshot of the server and of the first render. */
 function readNothing(): null {
   return null;
 }
@@ -116,35 +124,32 @@ type ConsentProviderProps = {
 };
 
 /**
- * Reads the consent tool once the page runs, keeps the visitor's consent for every ad and analytics part,
- * draws the `STUB` banner while the visitor has not answered (or after "Cookie settings"), and passes each
- * answer on to Consent Mode. The real Google-certified tool becomes one more adapter (blocked).
+ * Reads the consent tool once the page runs (the `STUB` banner or Cookiebot), keeps the visitor's consent
+ * for every ad and analytics part, draws the `STUB` banner while the visitor has not answered (or after
+ * "Cookie settings"), and passes each answer on to Consent Mode. Cookiebot draws its own banner; its script
+ * is added by the root layout (`CookiebotScript`).
  */
 export function ConsentProvider({ settings, children }: ConsentProviderProps): JSX.Element {
   const [isBannerOpen, setBannerOpen] = useState(false);
-  // Made in the browser only (it reads the page's cookies); the server and the first render have none.
-  const [adapter] = useState(() =>
-    settings.tool === 'STUB' && typeof window !== 'undefined'
-      ? stubAdapterOf(() => {
-          setBannerOpen(true);
-        })
-      : null,
+  // Made in the browser only (it reads the page's cookies or `window`); the server has none.
+  const [pageTool] = useState(() =>
+    pageToolOf(settings.tool, () => {
+      setBannerOpen(true);
+    }),
   );
-  // The server and hydration read `null` (unknown); then the browser's cookie, and each new answer.
+  const adapter = pageTool?.adapter ?? null;
+  // The server and hydration read `null` (unknown); then the tool's answer, and each new one. Each
+  // adapter gives the same reading object until the answer changes.
   const subscribe = useCallback(
     (onChange: () => void) => (adapter === null ? NO_SUBSCRIPTION() : adapter.subscribe(onChange)),
     [adapter],
   );
-  const snapshot = useSyncExternalStore(
-    subscribe,
-    adapter === null ? readNothing : readStubSnapshot,
-    readNothing,
+  const readSnapshot = useCallback(
+    (): ConsentToolReading | null => (adapter === null ? null : adapter.read()),
+    [adapter],
   );
-  const reading = useMemo(
-    () => (settings.tool === 'STUB' ? readingOf(snapshot) : FAILED_READING),
-    [settings.tool, snapshot],
-  );
-
+  const snapshot = useSyncExternalStore(subscribe, readSnapshot, readNothing);
+  const reading = settings.tool === 'NONE' ? FAILED_READING : snapshot;
   const consent = useMemo(
     () => (reading === null ? NO_CONSENT : effectiveConsent(settings, reading)),
     [settings, reading],
@@ -165,14 +170,16 @@ export function ConsentProvider({ settings, children }: ConsentProviderProps): J
       adapter?.open();
     },
   };
-  const showBanner = adapter !== null && (isBannerOpen || reading?.status === 'pending');
+  const stub = pageTool?.stub ?? null;
+  const showBanner = stub !== null && (isBannerOpen || reading?.status === 'pending');
+
   return (
     <ConsentContext.Provider value={value}>
       {children}
       {showBanner ? (
         <StubConsentBanner
           onChoose={(choice) => {
-            adapter.choose(choice);
+            stub.choose(choice);
             setBannerOpen(false);
           }}
         />
