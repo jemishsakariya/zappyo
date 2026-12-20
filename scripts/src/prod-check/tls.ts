@@ -1,7 +1,8 @@
 /**
  * The certificates of one production-stack check, made with openssl when the check starts and deleted with
  * its folder: a test certificate authority, and an origin certificate it signs for the check's domain and
- * every host the proxy serves (`*.domain` and `*.play.domain`). Nothing here is ever committed.
+ * every host the proxy serves: `*.domain`, as each host is one label under the domain (decision 0039). Nothing
+ * here is ever committed.
  */
 import { execFileSync } from 'node:child_process';
 import { chmodSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ import path from 'node:path';
 
 /** The subjectAltName line of the origin certificate. */
 export function originAltNames(domain: string): string {
-  return `subjectAltName=DNS:${domain},DNS:*.${domain},DNS:*.play.${domain}`;
+  return `subjectAltName=DNS:${domain},DNS:*.${domain}`;
 }
 
 function openssl(args: readonly string[]): void {

@@ -119,11 +119,11 @@ describe('buildContentSecurityPolicy', () => {
     const policy = directives(
       buildContentSecurityPolicy({
         ...OPTIONS,
-        frameSources: ['https://*.play.zappyo.games', 'https://games.example.com'],
+        frameSources: ['https://*.zappyo.games', 'https://games.example.com'],
       }),
     );
     expect(policy.get('frame-src')).toEqual([
-      'https://*.play.zappyo.games',
+      'https://*.zappyo.games',
       'https://games.example.com',
     ]);
     expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
@@ -148,6 +148,40 @@ describe('buildContentSecurityPolicy', () => {
     expect(adsense.get('frame-src')).not.toContain("'none'");
     expect(adsense.get('connect-src')?.[0]).toBe("'self'");
     expect(adsense.get('img-src')).toContain('https://media.zappyo.games');
+  });
+});
+
+describe('buildContentSecurityPolicy with Cookiebot (P8-FE-13)', () => {
+  it('names Cookiebot’s hosts only while it is the chosen tool, and keeps styles nonce-only', () => {
+    const withCookiebot = directives(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        adSources: adCspSources({ providers: [], consentTool: 'COOKIEBOT' }),
+      }),
+    );
+    expect(withCookiebot.get('script-src')).toEqual([
+      "'self'",
+      "'nonce-abc123=='",
+      'https://consent.cookiebot.com',
+      'https://consentcdn.cookiebot.com',
+    ]);
+    expect(withCookiebot.get('frame-src')).toEqual(['https://consentcdn.cookiebot.com']);
+    expect(withCookiebot.get('connect-src')).toEqual([
+      "'self'",
+      'https://consent.cookiebot.com',
+      'https://consentcdn.cookiebot.com',
+    ]);
+    expect(withCookiebot.get('img-src')).toContain('https://imgsct.cookiebot.com');
+    // Cookiebot puts the nonce of its own script on the styles it adds: no 'unsafe-inline' for them.
+    expect(withCookiebot.get('style-src')).toEqual(["'self'", "'nonce-abc123=='"]);
+
+    for (const tool of ['NONE', 'STUB'] as const) {
+      const policy = buildContentSecurityPolicy({
+        ...OPTIONS,
+        adSources: adCspSources({ providers: [], consentTool: tool }),
+      });
+      expect(policy).not.toContain('cookiebot');
+    }
   });
 });
 

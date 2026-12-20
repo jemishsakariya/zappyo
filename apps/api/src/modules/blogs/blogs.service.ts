@@ -11,7 +11,11 @@
  * - The featured image must be a library image; the author, category and tags must exist; a related post must
  *   exist, not be deleted and not be the post itself.
  * - Every change checks the `updatedAt` the form loaded and is audit-logged in its own transaction.
- * - Delete is a soft delete, so the slug becomes free again; the post leaves every related list.
+ * - Delete moves the post to the bin (a soft delete), so the slug becomes free again; the post leaves every
+ *   other post's related list, and keeps its own revisions, SEO fields, tags and related list (BE-0043). A
+ *   restore (P8-BE-15) brings it back as a draft with no schedule, as it was off the website while in the bin;
+ *   a slug a live post uses now, or one the blog took for itself, is refused with `409 SLUG_TAKEN` and
+ *   nothing changes.
  * - Scheduling (P4-BE-09) sets a future time on a post that is not published; the worker's minute job
  *   publishes it through `publishScheduled`, which checks again that the post is still scheduled and due, so
  *   a post unpublished or published by hand meanwhile is left alone, and a second run publishes nothing.
@@ -26,6 +30,7 @@ import type { PublicUrls } from '@zappyo/storage';
 import { createSlug } from '@zappyo/utilities';
 import {
   BLOG_POST_SORT_FIELDS,
+  cacheTags,
   isReservedBlogPostSlug,
   parseSort,
   publicPaths,
@@ -118,6 +123,12 @@ export interface BlogPostsService {
     context: RequestContext,
   ): Promise<AdminBlogPost>;
   remove(actor: AdminSessionContext, postId: string, context: RequestContext): Promise<void>;
+  /** Takes a post out of the bin as a draft (P8-BE-15). */
+  restore(
+    actor: AdminSessionContext,
+    postId: string,
+    context: RequestContext,
+  ): Promise<AdminBlogPost>;
   /** A short-lived token that lets the website show this post as it is now (P4-BE-07). */
   issuePreviewToken(
     actor: AdminSessionContext,
@@ -154,6 +165,10 @@ type PostAction =
   | 'blog_posts.revision_restored';
 
 const NOT_FOUND_MESSAGE = 'This post does not exist.';
+const SLUG_TAKEN_ON_RESTORE_MESSAGE =
+  'Another post now uses this slug. Change that post’s slug first, then restore this one.';
+const RESERVED_ON_RESTORE_MESSAGE =
+  'The blog now uses this address itself, so the post cannot come back with this slug.';
 const STALE_MESSAGE = 'Someone else changed this post. Reload and try again.';
 /** Scheduled posts published per run; the rest wait for the next minute. */
 const SCHEDULED_BATCH = 50;
@@ -267,7 +282,7 @@ export function createBlogPostsService({
     transaction: Transaction,
     actor: AdminSessionContext,
     entry: {
-      action: PostAction | 'blog_posts.created' | 'blog_posts.deleted';
+      action: PostAction | 'blog_posts.created' | 'blog_posts.deleted' | 'blog_posts.restored';
       postId: string;
       summary: string;
       details: Record<string, unknown>;
@@ -415,6 +430,7 @@ export function createBlogPostsService({
             blogCategoryId: query.blogCategoryId,
             blogTagId: query.blogTagId,
             authorId: query.authorId,
+            deleted: query.deleted,
             sort: parseSort(query.sort, BLOG_POST_SORT_FIELDS),
           },
           window,
@@ -630,6 +646,41 @@ export function createBlogPostsService({
         return post;
       });
       await refresh(post, null, context);
+    },
+
+    async restore(actor, postId, context) {
+      const { binned, restored } = await runInTransaction(database, async (transaction) => {
+        const binned = await repository.findInBin(transaction, postId);
+        if (binned === null) {
+          await loadPost(transaction, postId);
+          throw new ConflictError('INVALID_STATE_TRANSITION', 'This post is not in the bin.');
+        }
+        if (isReservedBlogPostSlug(binned.slug)) {
+          throw new ConflictError('SLUG_TAKEN', RESERVED_ON_RESTORE_MESSAGE);
+        }
+        if (await repository.isSlugTaken(transaction, binned.slug)) {
+          throw new ConflictError('SLUG_TAKEN', SLUG_TAKEN_ON_RESTORE_MESSAGE);
+        }
+        await withSlugCheck(async () => repository.restore(transaction, postId, clock.now()));
+        await releasePath(transaction, publicPaths.blogPost(binned.slug));
+        const restored = await loadPost(transaction, postId);
+        await record(
+          transaction,
+          actor,
+          {
+            action: 'blog_posts.restored',
+            postId,
+            summary: `Restored post ${restored.title} from the bin`,
+            details: { before: auditSnapshot(binned), after: auditSnapshot(restored) },
+          },
+          context,
+        );
+        return { binned, restored };
+      });
+      // The caches the delete refreshed, and `seo`: the restore may have taken back an automatic redirect.
+      const tags = tagsForBlogPostChange(cacheFactsOf(binned), null);
+      await cacheInvalidator.invalidate([...new Set([...tags, cacheTags.seo()])], context);
+      return toAdminBlogPost(restored, publicUrls);
     },
 
     async issuePreviewToken(actor, postId, context) {

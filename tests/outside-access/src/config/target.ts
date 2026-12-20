@@ -1,13 +1,19 @@
 /**
  * The stack the outside-access checks run against, read once from the environment (kyp/conventions.md
- * section 7). Every host is worked out from one domain, as the production proxy names them
- * (infrastructure/proxy/production/zappyo.conf.template):
+ * section 7). Every host is worked out from the registered domain and the stack's naming, as the production
+ * proxy names them (infrastructure/proxy/production/zappyo.conf.template, decision 0039): each host is one
+ * label under the domain, so staging is
  *
- *   OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games pnpm --filter @zappyo/outside-access check:outside
+ *   OUTSIDE_ACCESS_DOMAIN=zappyo.games OUTSIDE_ACCESS_SITE_HOST=staging.zappyo.games \
+ *   OUTSIDE_ACCESS_HOST_PREFIX=staging- OUTSIDE_ACCESS_GAME_KEY_PREFIX=s \
+ *   pnpm --filter @zappyo/outside-access check:outside
  *
  * | Variable | Meaning |
  * |---|---|
- * | `OUTSIDE_ACCESS_DOMAIN` | Required. The main domain (`zappyo.games`, `staging.zappyo.games`) |
+ * | `OUTSIDE_ACCESS_DOMAIN` | Required. The registered domain (`zappyo.games`), also the game domain |
+ * | `OUTSIDE_ACCESS_SITE_HOST` | The website's host (default: the domain; staging `staging.zappyo.games`) |
+ * | `OUTSIDE_ACCESS_HOST_PREFIX` | Put before www., admin., assets. and uploads. (default none; staging `staging-`) |
+ * | `OUTSIDE_ACCESS_GAME_KEY_PREFIX` | The first letter of the stack's game keys (default `g`; staging `s`) |
  * | `OUTSIDE_ACCESS_CONNECT_TO` | `<address>:<port>` to connect to instead of each host's own address, like curl's `--connect-to` (the production-stack check). Host names and certificates are still checked |
  * | `OUTSIDE_ACCESS_QUARANTINE_BUCKET` | The quarantine bucket's name (default `zappyo-quarantine`) |
  * | `OUTSIDE_ACCESS_QUARANTINE_KEY` | The key of a file known to be in quarantine; the checks try to read it |
@@ -28,11 +34,14 @@ export interface OutsideTarget {
   readonly domain: string;
   readonly hosts: {
     readonly web: string;
+    readonly www: string;
     readonly admin: string;
     readonly assets: string;
     readonly uploads: string;
     readonly gameDomain: string;
   };
+  /** A game key the stack's game hosts answer (no such game exists): the stack's letter, then `check01`. */
+  readonly sampleGameKey: string;
   readonly connectTo: { readonly address: string; readonly port: number } | undefined;
   readonly quarantineBucket: string;
   readonly quarantineKey: string | undefined;
@@ -46,10 +55,25 @@ const optionalText = z
   .optional()
   .transform((value) => (value === undefined || value === '' ? undefined : value));
 
+const DOMAIN_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
 const TargetEnvSchema = z.object({
-  OUTSIDE_ACCESS_DOMAIN: z
-    .string()
-    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'must be a domain such as staging.zappyo.games'),
+  OUTSIDE_ACCESS_DOMAIN: z.string().regex(DOMAIN_PATTERN, 'must be a domain such as zappyo.games'),
+  OUTSIDE_ACCESS_SITE_HOST: optionalText.pipe(
+    z.string().regex(DOMAIN_PATTERN, 'must be a host such as staging.zappyo.games').optional(),
+  ),
+  OUTSIDE_ACCESS_HOST_PREFIX: optionalText.pipe(
+    z
+      .string()
+      .regex(/^[a-z0-9]+-$/, 'must be letters or digits and a hyphen, such as staging-')
+      .optional(),
+  ),
+  OUTSIDE_ACCESS_GAME_KEY_PREFIX: optionalText.pipe(
+    z
+      .string()
+      .regex(/^[a-z]$/, 'must be one lowercase letter')
+      .optional(),
+  ),
   OUTSIDE_ACCESS_CONNECT_TO: optionalText.pipe(
     z
       .string()
@@ -103,15 +127,18 @@ export function parseOutsideTarget(environment: Record<string, string | undefine
   const domain = env.OUTSIDE_ACCESS_DOMAIN;
   const connectTo = env.OUTSIDE_ACCESS_CONNECT_TO;
   const separator = connectTo?.lastIndexOf(':') ?? -1;
+  const prefix = env.OUTSIDE_ACCESS_HOST_PREFIX ?? '';
   return {
     domain,
     hosts: {
-      web: domain,
-      admin: `admin.${domain}`,
-      assets: `assets.${domain}`,
-      uploads: `uploads.${domain}`,
-      gameDomain: `play.${domain}`,
+      web: env.OUTSIDE_ACCESS_SITE_HOST ?? domain,
+      www: `${prefix}www.${domain}`,
+      admin: `${prefix}admin.${domain}`,
+      assets: `${prefix}assets.${domain}`,
+      uploads: `${prefix}uploads.${domain}`,
+      gameDomain: domain,
     },
+    sampleGameKey: `${env.OUTSIDE_ACCESS_GAME_KEY_PREFIX ?? 'g'}check01`,
     connectTo:
       connectTo === undefined
         ? undefined

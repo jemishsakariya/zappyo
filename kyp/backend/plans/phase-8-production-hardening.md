@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 7 done; platform step P8-PL-01 in [../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md) (plan review). Several steps run together with platform steps P8-PL-04 to P8-PL-12. |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -657,18 +657,266 @@ questions and team choices for the phase are in
 
 ### Follow-ups (2026-12-18)
 
-- [ ] **P8-BE-15 — Bin endpoints for pages and posts**
+- [x] **P8-BE-15 — Bin endpoints for pages and posts**
   - **Do:** Pages and posts are already soft-deleted (`deletedAt`). Add what the admin bin needs (P8-AD-11),
-    as games have it: `GET /v1/admin/pages/trash` and `GET /v1/admin/blog/posts/trash` (paged, newest
-    deleted first) and `POST /v1/admin/pages/:pageId/restore`, `POST /v1/admin/blog/posts/:postId/restore`.
-    A restored item comes back as a draft with no schedule; a slug now used by a live item is refused with
-    `409` and a plain message; each restore is audit logged and refreshes the caches the delete refreshed.
-    The bin routes need the delete permission of the item. Contracts in `@zappyo/validation`.
-  - **Where:** `apps/api/src/modules/pages`, `apps/api/src/modules/blogs`, `packages/validation`
+    as games have it (P2-BE-17): the list routes take `?deleted=only` (`GET /v1/admin/pages?deleted=only`,
+    `GET /v1/admin/blog/posts?deleted=only`; the default `exclude` keeps the live list), and each summary
+    carries `deletedAt`; `POST /v1/admin/pages/:pageId/restore` and `POST /v1/admin/blog/posts/:postId/restore`.
+    A restored item comes back as a draft with no schedule; a slug now used by a live item (or reserved by
+    the website since) is refused with `409 SLUG_TAKEN` and a plain message; a restore of an item that is
+    not in the bin is `409 INVALID_STATE_TRANSITION`, as for games, and an unknown id `404`. Each restore is
+    audit logged (`pages.restored`, `blog_posts.restored`) and refreshes the caches the delete refreshed,
+    plus `seo`. The bin list and restore need the permission that deletes the item (`pages.manage`,
+    `blog.manage`). Contracts in `@zappyo/validation`. Corrected on 2026-12-18 to what was built: the plan
+    first named `GET …/trash` routes and `404` for a live item; the games design (`?deleted=only`, `409`)
+    was followed instead.
+  - **Where:** `apps/api/src/modules/pages`, `apps/api/src/modules/blogs`, `packages/validation`,
+    `packages/database/prisma/migrations`
   - **Depends on:** —
   - **Done when:** both routes work for an admin with the delete permission and are refused without it.
-  - **Tests:** integration — list, restore, restore of a live item (`404`), slug taken (`409`), the audit
-    entry, the permission (`403`); the route catalogue and contract tests list the new routes.
+  - **Tests:** integration — list, restore, restore of a live item (`409`) and of an unknown one (`404`),
+    slug taken (`409`), the audit entry, the permission (`403`); the database triggers; the route
+    catalogue and contract tests list the new routes.
+  - **Built (2026-12-18):** the list filter `deleted` (`exclude`, `only`) and `deletedAt` on
+    `AdminPageSummarySchema` and `AdminBlogPostSummarySchema`; the audit actions `pages.restored` and
+    `blog_posts.restored`; `restore` in the pages and blogs repositories and services (one transaction:
+    the bin check, the reserved and live slug checks, status `DRAFT` with no schedule, the automatic
+    redirect away from the address removed, the audit entry with before and after; the cache tags after the
+    commit). Moving to the bin now sets `updatedAt`, which the bin sorts by. A restore had nothing to bring
+    back: the soft-delete triggers of migration `20261216033331` deleted a page's or post's SEO row and
+    revisions when it was moved to the bin. Migration `20261218100000_keep_binned_page_and_post_rows`
+    replaces them: a binned page or post loses only its SEO report rows and its menu links; the SEO row
+    and the revisions stay until a hard delete
+    ([BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)). The migration was run
+    by the integration tests' template database; it was not applied to the shared development database.
+  - **Tests (passed, 2026-12-18):** `apps/api` integration `pages.integration.test.ts` and
+    `blogs.integration.test.ts` (56 together; 6 new bin tests for pages, 5 for posts: the list and its
+    order, restore of a published and a scheduled item to a draft with its revisions, SEO row, tags and
+    related posts kept, the redirect removed, the cache refresh and the audit entry, `409` for a live item,
+    `404` for an unknown one, `409 SLUG_TAKEN` with nothing changed, `403` for `seo.manage`);
+    `packages/database` `content-schema.integration.test.ts` (16, with the binned page, the hard-deleted
+    page and the binned post); `route-catalogue.test.ts` and `route-contracts.test.ts` (17); the
+    typechecks of `@zappyo/validation`, `@zappyo/database` and `@zappyo/api`; eslint and prettier on the
+    changed files.
+
+### Follow-ups (2026-12-19)
+
+Work that needs nothing from the owner, recorded as gaps in the docs passes.
+
+- [x] **P8-BE-16 — The site accent setting**
+  - **Do:** Add `accent` to the `general` settings group: one of `purple` (the default, from the logo),
+    `coral`, `blue`, `violet` or `green` ([../../frontend/ui-ux-design-system.md](../../frontend/ui-ux-design-system.md)
+    section 3.3, [FE-0009](../../frontend/decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)).
+    A group saved before the field existed reads as `purple`. `GET /v1/settings` gains `accent`, and saving
+    the group refreshes the website's settings as it does today.
+  - **Where:** `packages/validation/src/settings`, `apps/api/src/modules/settings`.
+  - **Depends on:** —
+  - **Done when:** the admin panel can save an accent and the public settings carry it.
+  - **Tests:** validation unit tests (the five accepted, anything else refused, a stored group without the
+    field reads `purple`); the settings integration test (save `general` with an accent; `GET /v1/settings`
+    answers it; an old stored row without it answers `purple`).
+  - **Built (2026-12-19):** `ACCENTS`, `AccentSchema`, `Accent` and `DEFAULT_ACCENT` in
+    `packages/validation/src/settings/settings.schemas.ts`; `GeneralSettingsSchema.accent` and
+    `PublicSettingsSchema.accent` are `AccentSchema.default('purple')`, and `SETTINGS_DEFAULTS.general`
+    holds `accent: 'purple'`. No migration: the API already reads a stored group on top of its defaults
+    (`valuesOf` in `settings.service.ts`), so a row saved before the field reads as purple, and the schema
+    default also lets a save from a screen built before the field store purple. `buildPublicSettings` adds
+    `accent` from the `general` group. Saving `general` refreshes the `settings` (and `seo`) cache tags as
+    before, so the website sees the change at once.
+  - **Tests (passed, 2026-12-19):** `packages/validation` `settings.schemas.test.ts` with
+    `branding.schemas.test.ts` (26; new: the five accepted and `pink`, `Green`, empty, `null` and a number
+    refused; purple by default and for a group stored without the field; the public answer carries the
+    accent and reads an old answer as purple), then the whole `packages/validation` suite (59 files, 1,122
+    passed). `apps/api` integration `src/modules/settings` (7 files) with
+    `src/common/cache/cache-refresh.integration.test.ts`: 8 files, 83 passed; new in
+    `settings.routes.integration.test.ts`: saving `general` with `green` shows it in `GET /v1/settings` at
+    once, `pink` is refused on `values.accent` with nothing saved, and a stored row without the field reads as
+    purple in the admin group and the public answer; the public answer's full shape and the save of an old
+    screen's values (stored as purple) are updated; `settings.public-secrets.integration.test.ts` lists
+    `accent` among the public keys. `packages/database` integration `seed.integration.test.ts` (15 passed).
+    The whole `apps/api` unit suite (75 files, 760 passed); typechecks of `@zappyo/validation` and
+    `@zappyo/api`; eslint and prettier on the changed files. The admin save reaching `GET /v1/settings` is
+    also checked in a browser by P8-AD-14's Playwright test.
+
+- [x] **P8-BE-17 — Separate database users**
+  - **Do:** The API and the worker connect as `zappyo_app`, which can read and write rows but not change the
+    schema (no `CREATE`, `ALTER`, `DROP` or `TRUNCATE`; no table ownership). `zappyo`, the owner, stays for
+    migrations, the seed and backups only. The migration step creates or updates `zappyo_app` after
+    `prisma migrate deploy` (idempotent: the password from `POSTGRES_APP_PASSWORD`, the grants, and default
+    privileges so tables of later migrations are covered). A decision record.
+  - **Where:** `packages/database`, `infrastructure/docker/migrate.Dockerfile`, `docker-compose.prod.yml`
+    and the check overlays, `infrastructure/production/production.env.example`, [../security.md](../security.md) section 12,
+    [../../deployment.md](../../deployment.md), [../../runbooks.md](../../runbooks.md) (secret rotation).
+  - **Depends on:** —
+  - **Done when:** no app process holds a database login that can change the schema, and the docs say so.
+  - **Tests:** a `packages/database` integration test on a fresh test database: after the role setup,
+    `zappyo_app` can select, insert, update and delete rows, use sequences, temporary tables and advisory
+    locks, and is refused `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` and `TRUNCATE`; the setup runs twice
+    without error; a table added later by the owner is usable by `zappyo_app`. A unit test that the API and
+    worker of `docker-compose.prod.yml` connect as `zappyo_app` and the migration step as `zappyo`. The API
+    and worker integration suites pass; `pnpm prod:check` (CI) runs the stack with the two users.
+  - **Built (2026-12-19):** `packages/database/src/app-role/`: `setUpAppDatabaseRole()` creates `zappyo_app`
+    or resets it to exactly its rights in one transaction (rows, sequences, functions and default privileges
+    in `public` and `analytics`, `TEMPORARY`; nothing on `_prisma_migrations`; `REVOKE ALL` first, so a
+    right granted by hand goes; it stops when the role belongs to another role, and refuses to run as the
+    role itself), and sends the password only as a SCRAM-SHA-256 verifier (`scramSha256Verifier`). The
+    review found one thing the app could not do as a non-owner: the worker makes and drops the analytics day
+    partitions, so `analytics.create_event_partitions` and `analytics.drop_event_partition` now run
+    `SECURITY DEFINER` with a fixed search path, callable by the owner and the app role only. The migrate
+    step's `setup` runs it right after `prisma migrate deploy` with the new `POSTGRES_APP_PASSWORD`
+    (at least 24 URL-safe characters, never the owner's). `docker-compose.prod.yml`: the API and the worker
+    connect as `zappyo_app`; `migrate` and `backup` stay on `zappyo`. The production-stack check makes the
+    second password for every check stack (`checkEnvironment`). The restore now runs `pg_restore
+    --no-privileges`: on a new server the dump's grants name a role that does not exist yet, which failed the
+    restore (shown on PostgreSQL 18 with a scratch database: without the flag `GRANT SELECT … TO …` stops
+    it; with it the restore succeeds), and the migrate step after the restore grants them again. The log
+    scan (`pnpm logs:scan`) now also looks for `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD` and
+    `REDIS_PASSWORD` (a server's environment file holds them outside URLs). Development keeps the one owner
+    user. Decision
+    [BE-0044](../decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md).
+  - **Tests (passed, 2026-12-19):** `packages/database` integration `app-role.integration.test.ts` (11, on a
+    copy of the migrated template with a role of its own, dropped after: the role signs in, is no superuser
+    and owns nothing; a second run works; select, insert, update and delete on `tags` with its triggers; a
+    sequence; a temporary table and an advisory lock; `CREATE TABLE` in both schemas, `ALTER TABLE`,
+    `DROP TABLE`, `TRUNCATE` and `CREATE INDEX` refused with `42501`; `_prisma_migrations` refused; the
+    partition functions make, fill, read and drop a day; tables and sequences the owner adds later are
+    usable; no schema outside `APP_SCHEMAS`; refused when connected as the role). Removing the
+    `SECURITY DEFINER` line or the default table privileges made two of them fail. Unit:
+    `app-role.test.ts` (4) and `scram-verifier.test.ts` (3, against a verifier PostgreSQL 18 made);
+    `scripts/src/prod-check/database-users.test.ts` (6: the API and the worker as `zappyo_app`, `migrate` as
+    `zappyo` with both passwords, the owner password only in `postgres`, `migrate` and `backup`, no check
+    overlay changes them, the check environment's two passwords); `infrastructure/migrate`
+    `commands.test.ts` (11: the role set up after the migrations and before the reference data, a failed
+    setup stops the deploy, the password refused when missing, short, not URL-safe or the owner's, and never
+    printed). Also run: the whole `packages/database` integration suite (97), the `apps/api` integration
+    tests `categories.routes` and `health.routes` (27), the unit suites of `apps/worker` (386),
+    `packages/database` (86), `scripts` (193, with a new `log-scan.test.ts` case) and
+    `infrastructure/migrate` (34); eslint, prettier and the typechecks of the four changed packages;
+    ShellCheck of the backup scripts. The API's and the worker's whole integration suites were not run here
+    (they connect as the owner in development, which this step does not change); CI runs them. `infrastructure/backup`'s
+    `backup-image.integration.test.ts` now also restores a dump whose grants name a role the server no longer
+    has; it was **not run here** (building the backup image needs Go module downloads this machine cannot
+    reach), so it runs in CI's integration job. **`pnpm prod:check` and `pnpm backup:check` were not run
+    here** (not enough disk); CI runs them, and they are what start the real stack with the two users.
+
+### Follow-ups (owner answers, 2026-12-19)
+
+Work that follows from the owner's answers of 2026-12-19.
+
+- [x] **P8-BE-18 — Cookiebot as a consent tool**
+  - **Do:** The owner chose Cookiebot (2026-12-19). Add `COOKIEBOT` to `CONSENT_TOOLS`. With it, the
+    `toolId` is required and is Cookiebot's Domain Group ID (a UUID, the `data-cbid` of its script); a save
+    with Cookiebot and no id, or an id that is not a UUID, is refused with `VALIDATION_ERROR`. Check that the
+    chosen tool still reaches the website while ads are switched off (the owner launches without ads, but
+    analytics and Sentry still need consent): the public ad configuration's `consent` and the public
+    settings' `adSources.consentTool`.
+  - **Where:** `packages/validation/src/ads/ads-settings.ts`, `apps/api/src/modules/advertisements`.
+  - **Depends on:** —
+  - **Done when:** an admin can save Cookiebot with its id, and the website reads it with ads on or off.
+  - **Tests:** validation unit tests (Cookiebot with a UUID accepted; without an id, with a short id and with
+    an id that is not a UUID refused; the other tools unchanged; the save body refused the same way); the
+    ads-settings integration test (save Cookiebot with its id through `PUT /v1/admin/ads/consent`, refused
+    without one; with ads switched off `GET /v1/ads/config` still answers the tool and its id, and
+    `GET /v1/settings` names it in `adSources`).
+  - **Built (2026-12-19):** `CONSENT_TOOLS` is `NONE`, `COOKIEBOT`, `STUB`; `CookiebotDomainGroupIdSchema`
+    (a UUID) and one refinement (`checkToolId`) shared by `ConsentSettingsSchema` and
+    `SaveConsentSettingsBodySchema`, kept beside an unrefined fields object that the admin read schema
+    extends. Ads off needed no change: `buildPublicAdsConfig` keeps the consent settings and the public
+    settings send `adSources.consentTool` whatever the ad switch says; the test below proves it.
+    `@zappyo/ad-providers` names Cookiebot's hosts (`CONSENT_TOOL_CSP_SOURCES.COOKIEBOT`, P8-FE-13).
+  - **Tests (passed, 2026-12-19):** `packages/validation` `src/ads/ads.test.ts` 25 (whole suite 59 files,
+    1,129); `packages/ad-providers` 8 files, 97; `apps/api` `ads-settings.integration.test.ts` 18 (no id, a
+    short id and a UUID without dashes refused with `400 VALIDATION_ERROR`; a saved id reaches
+    `GET /v1/ads/config`, `GET /v1/settings` and the overview with ads switched off, then the settings are put
+    back); the `advertisements` and `settings` integration tests 11 files, 120, and unit tests 4 files, 50.
+    Typecheck and lint clean.
+
+- [x] **P8-BE-19 — Legal and policy pages written**
+  - **Do:** The owner asked (answer 21) for the best legal pages, modelled on similar platforms. Look at what
+    comparable game sites' legal pages cover (privacy, terms, cookies, children, copyright and takedown,
+    developer distribution terms, acceptable use, content reporting), then replace the starter text of the
+    eleven seeded policy pages (P4-BE-12) with complete pages in plain English, in our own words (nothing
+    copied), that match what the code does: the data each feature stores and for how long, the cookies and
+    browser storage the site sets, account deletion, raw IP addresses never stored, the per-tab analytics id,
+    Cookiebot as the consent tool (answer 9), Gmail SMTP for email (answer 11), Cloudflare and Turnstile
+    (answer 12), Sentry in production and in the browser only after consent (answer 14), no ads at launch
+    (answer 23: the ad paragraphs say what changes when ads start), no off-server backups, and the hosting
+    provider not chosen yet. Facts only the owner knows go in `[OWNER: …]` placeholders, listed below. Keep
+    the slugs; add no page unless the spec or the research needs one. The six pages with legal weight keep
+    `needsLegalReview`: the text is careful but it is not legal advice, and a lawyer still checks it before
+    launch (kyp/security.md section 6). The "Starter text" note goes from every page whose text is complete
+    apart from the placeholders. The seed creates a page only when its slug is missing, so a database seeded
+    before this step keeps the old starter text (no production database exists yet; on a development
+    database, delete the drafts and seed again, or paste the new text in the admin panel).
+  - **Where:** `packages/database/src/seed/policy-pages.ts` and one file per page in
+    `packages/database/src/seed/policy-texts/`; tests beside them and in `apps/api/src/modules/pages/`;
+    [../../security.md](../../security.md) section 6, [../database-design.md](../database-design.md)
+    section 15, [../README.md](../README.md).
+  - **Depends on:** the owner's answers of 2026-12-19.
+  - **Done when:** every page reads as finished text apart from the owner placeholders, says nothing the
+    code does not do, and passes the sanitiser unchanged.
+  - **Tests:** `packages/database` unit `policy-pages.test.ts` (every page has the headings expected for it,
+    no page has the "Starter text" note, every bracketed text is an `[OWNER: …]` placeholder from the known
+    list, the six legal pages are still flagged); `apps/api` unit `pages/policy-pages.test.ts` (each page
+    passes the sanitiser unchanged and fits the page length limit; the cookie names in the cookie policy are
+    the ones the API sets); `packages/database` integration `seed.integration.test.ts`; the whole
+    `packages/database` unit suite; `pnpm kyp:check-links`.
+  - **Built (2026-12-19):** `packages/database/src/seed/policy-texts/`: one file per page (`about-us.ts`,
+    `privacy-policy.ts`, `terms-and-conditions.ts`, `cookie-policy.ts`, `disclaimer.ts`,
+    `developer-terms.ts`, `submission-guidelines.ts`, `copyright-and-takedown.ts`, `advertising-policy.ts`,
+    `community-guidelines.ts`, `content-reporting-policy.ts`), small HTML builders that write exactly what
+    the sanitiser keeps (`policy-html.ts`, which now holds the `PolicyPage` type) and the placeholders
+    (`owner-placeholders.ts`). `policy-pages.ts` keeps the seeder and lists the pages in the same order with
+    the same slugs and titles; no page was added (the spec's list already covers what the research found,
+    and children's privacy, transfers and US state rights are sections of the privacy policy). The starter
+    note is gone from all eleven pages; the six with legal weight stay flagged. Each page file names the code
+    it was checked against.
+    **Research** (structure and topics only, read through a fetch service on 2026-12-19; nothing copied):
+    Poki's Privacy Center (<https://poki.com/en/privacy>) and Terms of Use
+    (<https://poki.com/ua/c/terms-of-use>); CrazyGames' privacy and cookie policy
+    (<https://www.crazygames.com/privacy-policy>) and publishing requirements
+    (<https://docs.crazygames.com/requirements/intro/>); itch.io's Terms of Service
+    (<https://itch.io/docs/legal/terms>); Newgrounds' Terms of Use
+    (<https://www.newgrounds.com/wiki/help-information/terms-of-use>); Kongregate's privacy policy
+    (<https://www.kongregate.com/privacy>) and its Upload Agreement summary
+    (<https://blog.kongregate.com/hc/en-us/articles/44180156178317-CONTRACT-What-is-the-Upload-Agreement>);
+    GameDistribution's developer licence agreement (<https://static.gamedistribution.com/terms/developer.html>).
+    Armor Games' terms, itch.io's DMCA page and GameDistribution's terms page answered 404. The notice and
+    counter-notice lists follow 17 U.S.C. 512 and the EU Digital Services Act (article 16); the reporting
+    policy's statement of reasons and second look follow the DSA's notice-and-action rules.
+    **Owner placeholders** (an admin replaces each in the page editor): `[OWNER: legal name]`,
+    `[OWNER: postal address]`, `[OWNER: country of establishment]`, `[OWNER: contact email]`,
+    `[OWNER: minimum age]` (the code sets none: registration asks no age), `[OWNER: governing law]`,
+    `[OWNER: courts]`, `[OWNER: hosting provider and country]`,
+    `[OWNER: EU and UK representative, if needed]`, `[OWNER: designated copyright agent]`.
+    **Choices in the text for the owner and the lawyer to confirm:** liability limited to 100 euros (terms
+    and developer terms); developers must be adults (or a parent accepts); a game removed within 14 days of
+    the developer's request; reports reviewed within 7 days; a second look asked within 6 months; developers
+    told by email before ads start on their game's page; ad revenue is Zappyo's unless a separate agreement
+    says otherwise. **Not legal advice:** the texts are careful but a lawyer still reviews the six flagged
+    pages before launch (kyp/security.md section 6). **Existing databases** keep the old starter text (the
+    seed skips a slug that exists); there is no production database yet. On a development database, move the
+    eleven drafts to the bin and delete them forever, then run `pnpm db:seed`, or paste the text in.
+    **Where code and docs differ, written down:** the player sign-up records no age and no acceptance of the
+    terms; there is no admin screen to suspend a player account (the terms reserve the right; `is_active`
+    exists); reporters get no automatic email about the outcome (the text says "may write"); a failing daily
+    check of an outside game does not hide it on its own (the text says "may be hidden"); kyp/security.md
+    still lists backups (decision 0033) although the owner keeps none off the server, so the privacy policy
+    promises no backup period; the admin panel still calls a flagged page a "starter text"; the footer's
+    Legal menu does not link the cookie policy (admins can add it in Navigation).
+  - **Tests (passed, 2026-12-19):** `packages/database` unit `src/seed/policy-pages.test.ts` (38: the
+    eleven pages in order; each page's `h2` sections exactly as written; no "Starter text" note, no writer's
+    instructions such as "Describe…", no "TODO"; every bracketed text is a known `[OWNER: …]` placeholder and
+    every placeholder is used; the six legal pages flagged; every internal link leads to a seeded page,
+    `/contact-us` or `/submit-game`; the privacy policy says there are no ads and names Cookiebot, Gmail,
+    Cloudflare, Turnstile and Sentry), then the whole `packages/database` unit suite (7 files, 124 passed).
+    `apps/api` unit `src/modules/pages/policy-pages.test.ts` (12: each page's slug valid and unreserved, its
+    HTML unchanged by the sanitiser, within `PAGE_CONTENT_HTML_MAX_LENGTH`; the cookie policy names
+    `playerSessionCookie(true)` and `ratingVoterCookie(true)`), then the whole `apps/api` unit suite (75
+    files, 761 passed). `packages/database` integration `seed.integration.test.ts` (15 passed). `apps/web`
+    `components/rich-text.test.tsx` and `features/cms` (2 files, 7 passed: the renderer of CMS pages,
+    including tables). Typechecks of `@zappyo/database` and `@zappyo/api`; eslint and prettier on the
+    changed files; `pnpm kyp:check-links`.
 
 ## Testing summary
 
@@ -738,3 +986,9 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-14 docs pass built, not ticked: every backend doc compared with the code and fixed (status lines, the feature status table in `kyp/backend/README.md`, the decisions index, wrong paths, codes, limits, key rights and token kinds; list on the step). The second person's review is Blocked. |
 | 2026-12-17 | CI run 50091120270: the statement-timeout test "cancels a real route’s query waiting on a locked table" got `200` once, because the request could reach the table before the other connection had locked it. The test now sends the request only once the lock is held (3 runs passed). |
 | 2026-12-18 | Added P8-BE-15: bin endpoints for pages and posts, for the admin bin of P8-AD-11. |
+| 2026-12-18 | P8-BE-15 ticked: pages and posts list their bin with `?deleted=only` and come back as drafts with `POST …/restore` (`409` for a taken slug or an item not in the bin). The plan text is corrected to the games design that was built. New migration `20261218100000_keep_binned_page_and_post_rows` and [BE-0043](../decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md): a binned page or post keeps its SEO row and revisions. |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 (the site accent setting) and P8-BE-17 (separate database users). |
+| 2026-12-19 | P8-BE-16 ticked: `accent` in the `general` settings group (purple, coral, blue, violet or green; purple by default and for a group stored before it, without a migration) and in `GET /v1/settings`. |
+| 2026-12-19 | P8-BE-17 ticked: the API and the worker connect as `zappyo_app` (rows only), the migrate step creates or resets it after every migration with `POSTGRES_APP_PASSWORD`, the analytics partition functions run with their owner's rights, and a restore leaves the dump's grants out ([BE-0044](../decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). `pnpm prod:check`, `pnpm backup:check` and the backup image test are left to CI. |
+| 2026-12-19 | P8-BE-19 ticked: the eleven policy pages have complete texts (one file per page in `seed/policy-texts/`), written after reviewing comparable game sites' legal pages and checked against the code; ten `[OWNER: …]` placeholders; the six legal pages stay flagged for the lawyer. |
+| 2026-12-19 | P8-BE-18 ticked: `COOKIEBOT` is a consent tool; its `toolId` is the Domain Group ID, required and checked as a UUID; the tool reaches the website with ads switched off ([FE-0036](../../frontend/decisions/FE-0036-cookiebot-consent-adapter.md)). |

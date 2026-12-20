@@ -47,7 +47,8 @@
 }
 
 /*
- * Alternative accents (section 3.3, FE-0009), chosen later in admin settings with data-accent on <html>.
+ * Alternative accents (section 3.3, FE-0009), chosen in the admin's General settings; the website sets
+ * data-accent on <html> (P8-FE-11), and the admin's colour samples on their own element.
  * They change only --acc, --accHi and --accFill; orange and yellow belong to the logo and stay.
  */
 [data-accent='coral'] {

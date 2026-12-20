@@ -1,6 +1,7 @@
 /**
  * Database queries for CMS pages and their revisions (P4-BE-06). Methods that change data take the caller's
- * transaction. Deleted pages are never returned; their revisions are deleted with them by a database trigger.
+ * transaction. Pages in the bin are returned only by the bin's list and `findInBin` (P8-BE-15); they keep
+ * their revisions and SEO fields until they are deleted for good (BE-0043).
  */
 import { jsonColumnValue, type DatabaseClient, type Transaction } from '@zappyo/database';
 import type { ContentStatus, PAGE_SORT_FIELDS } from '@zappyo/validation';
@@ -34,6 +35,8 @@ export interface PageSummaryRow {
   scheduledPublishAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** When it was moved to the bin; `null` when it is not in the bin. */
+  deletedAt: Date | null;
   /** The author of the latest revision. */
   updatedBy: RevisionAuthor | null;
 }
@@ -66,6 +69,8 @@ export type PageChange = {
 export interface PageListFilter {
   q?: string | undefined;
   status?: ContentStatus | undefined;
+  /** `only`: the pages in the bin instead of the others. */
+  deleted: 'exclude' | 'only';
   sort: { field: (typeof PAGE_SORT_FIELDS)[number]; direction: 'asc' | 'desc' };
 }
 
@@ -83,6 +88,7 @@ const SUMMARY_SELECT = {
   scheduledPublishAt: true,
   createdAt: true,
   updatedAt: true,
+  deletedAt: true,
 } as const;
 
 const DETAIL_SELECT = { ...SUMMARY_SELECT, contentJson: true, contentHtml: true } as const;
@@ -117,6 +123,12 @@ export interface PagesRepository {
     now: Date,
   ): Promise<boolean>;
   softDelete(transaction: Transaction, pageId: string, now: Date): Promise<void>;
+  /** A page in the bin, or `null` when there is none with this id there. */
+  findInBin(database: Database, pageId: string): Promise<PageRow | null>;
+  /** Whether a page not in the bin uses this slug. */
+  isSlugTaken(database: Database, slug: string): Promise<boolean>;
+  /** Takes a page out of the bin as a draft with no schedule (P8-BE-15). */
+  restore(transaction: Transaction, pageId: string, now: Date): Promise<void>;
   /** Scheduled pages whose time has come, oldest first (P4-BE-09). */
   findDueScheduled(client: Database, now: Date, limit: number): Promise<string[]>;
   /**
@@ -154,6 +166,7 @@ export function createPagesRepository(database: DatabaseClient): PagesRepository
     }));
   }
 
+  /** One page; `where` may ask for one in the bin with `deletedAt: { not: null }`. */
   async function findOne(client: Database, where: object): Promise<PageRow | null> {
     const row = await client.contentPage.findFirst({
       where: { deletedAt: null, ...where },
@@ -169,9 +182,9 @@ export function createPagesRepository(database: DatabaseClient): PagesRepository
   }
 
   return {
-    async list({ q, status, sort }, window) {
+    async list({ q, status, deleted, sort }, window) {
       const where = {
-        deletedAt: null,
+        deletedAt: deleted === 'only' ? { not: null } : null,
         ...(status === undefined ? {} : { status }),
         ...(q === undefined
           ? {}
@@ -234,7 +247,23 @@ export function createPagesRepository(database: DatabaseClient): PagesRepository
     async softDelete(transaction, pageId, now) {
       await transaction.contentPage.update({
         where: { id: pageId },
-        data: { deletedAt: now },
+        // `updatedAt` too: the bin lists the newest moved first by it.
+        data: { deletedAt: now, updatedAt: now },
+      });
+    },
+
+    async findInBin(client, pageId) {
+      return findOne(client, { id: pageId, deletedAt: { not: null } });
+    },
+
+    async isSlugTaken(client, slug) {
+      return (await client.contentPage.count({ where: { slug, deletedAt: null } })) > 0;
+    },
+
+    async restore(transaction, pageId, now) {
+      await transaction.contentPage.update({
+        where: { id: pageId },
+        data: { deletedAt: null, status: 'DRAFT', scheduledPublishAt: null, updatedAt: now },
       });
     },
 

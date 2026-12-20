@@ -81,10 +81,11 @@ Real and deliberately bad inputs, kept in `tests/fixtures/`:
 
 | Fixture | Used for |
 |---|---|
-| A small real Unity WebGL build (compressed and uncompressed variants). Brotli: an open-source Unity 6 build downloaded at test time; Gzip and uncompressed: re-packed from it (decision 0023); the decompression fallback waits for the owner | Scenario 3 and the Unity variants of 4 and 5; MIME and `Content-Encoding` checks |
+| A small real Unity WebGL build (compressed and uncompressed variants). Brotli: an open-source Unity 6 build downloaded at test time; Gzip and uncompressed: re-packed from it (decision 0023); the decompression fallback has no build and is not verified: the owner chose to launch with the open-source samples ([decision 0038](./decisions/0038-owner-launch-answers.md) point 14) | Scenario 3 and the Unity variants of 4 and 5; MIME and `Content-Encoding` checks |
 | A small Phaser game | Scenario 13 |
 | A plain HTML5 Canvas game | Scenario 14 |
 | Open-source engine samples: Three.js, PlayCanvas and the official Godot "Pong" demo, exported by the Godot editor at test time ([decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)) | Engine detection, stored headers, admin preview and play (`tests/e2e/real-builds/`) |
+| A threaded game of ours: a page and a worker sharing memory (`SharedArrayBuffer`, `Atomics`) | The cross-origin isolation option, in every browser (`tests/e2e/real-builds/cross-origin-isolation.spec.ts`, [FE-0035](./frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)) |
 | A game that uses the Zappyo SDK | Lifecycle events, ad requests, progress save |
 | A ZIP with a nested root folder | Entry-point detection |
 | A ZIP with no `index.html` | Missing entry point error |

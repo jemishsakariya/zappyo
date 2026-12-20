@@ -12,7 +12,7 @@ import {
 } from './content.js';
 import { exampleGameFiles } from './examples.js';
 import { gameHeaderSamples } from './header-samples.js';
-import { npmSampleFiles } from './samples.js';
+import { npmSampleFiles, threadedSampleFiles } from './samples.js';
 import { createZip, type ZipEntry } from './zip-writer.js';
 
 /** The error codes a build can end with, from the build contract (kyp/backend/game-pipeline.md section 14). */
@@ -170,6 +170,13 @@ export const FIXTURES = {
     expected: READY,
     kind: 'zip',
     entries: () => npmSampleFiles('playcanvas-orbs'),
+  },
+  'sample-threaded-worker.zip': {
+    description:
+      'A threaded game of ours (`samples/threaded-worker`): the page and a worker share memory through `SharedArrayBuffer` and `Atomics`, and the page reports `crossOriginIsolated` and what the worker wrote (P8-FE-12).',
+    expected: READY,
+    kind: 'zip',
+    entries: () => threadedSampleFiles(),
   },
   'folder-upload': {
     description: 'The minimal game as a folder tree, for the folder-upload path.',

@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -455,20 +455,46 @@ team choices for the phase are in
 Gaps the earlier steps recorded as "not built" in [../README.md](../README.md), done while the server-bound
 steps wait for the owner.
 
-- [ ] **P8-AD-11 — A bin with Undo for pages and posts**
-  - **Do:** Give pages and posts what games have (P2-AD-22): Delete moves the item to a bin, the toast offers
-    **Undo**, and a **Bin** screen for each (`/pages/trash`, `/blog/posts/trash`) lists the deleted
-    items with **Restore**. A restored item comes back as a draft (it is off the website while in the bin);
-    a restore whose slug is taken again says so and restores nothing. The bin screens need the permission
-    that deletes the item.
-  - **Where:** `apps/admin/app/(panel)/pages`, `apps/admin/app/(panel)/blog/posts`,
-    `apps/admin/services`, `apps/admin/components`; the API side is P8-BE-15.
+- [x] **P8-AD-11 — A bin with Undo for pages and posts**
+  - **Do:** Give pages and posts what games have (P2-AD-22): Delete becomes **Move to bin**, asked first,
+    and the toast offers **Undo**, and a **Bin** screen for each (`/pages/trash`, `/blog/posts/trash`) lists
+    the items in the bin with **Restore**. A restored item comes back as a draft (it is off the website while
+    in the bin); a restore whose slug is taken again says so and restores nothing. The bin screens need the
+    permission that deletes the item.
+  - **Where:** `apps/admin/app/(panel)/pages`, `apps/admin/app/(panel)/blog/posts`, `apps/admin/features/pages`,
+    `apps/admin/features/blog`, `apps/admin/hooks`, `apps/admin/lib`; the API side is P8-BE-15.
   - **Depends on:** P8-BE-15
   - **Done when:** a deleted page and a deleted post can be brought back from the toast and from the bin,
     and [../conventions.md](../conventions.md) section 4 says pages and posts have a bin.
   - **Tests:** unit — the bin screens' four states, Restore and its slug-taken message, the Undo toast;
     end-to-end — delete a page, Undo; delete a post, restore it from the bin; a role without the delete
     permission gets `/no-access` on both bins (role matrix).
+  - **Built (2026-12-18):** `lib/content-bin.ts` (the confirms "Move page to bin", "Restore page" and their
+    post forms, the toasts, the failed-restore words) and `hooks/use-move-to-bin-with-undo.ts` (the move,
+    then a toast with Undo that restores and reports its own result, as the editor has gone by then);
+    `useMovePageToBin` and `useMovePostToBin`; `restorePage`, `restoreBlogPost` and their mutations. The
+    pages and posts tables have a **Bin** link and **Move to bin** in the row menu; both editors have a
+    **Move to bin** button that opens the list. `PagesBinScreen` and `BlogPostsBinScreen` at
+    `/pages/trash` and `/blog/posts/trash` (gated by `pages.manage` and `blog.manage`): the list through
+    `?deleted=only`, the title with its address, the status when moved and when it was moved, and
+    **Restore** asked first; the API's slug-taken words stay in the dialog. `routes.pagesBin()` and
+    `routes.blogPostsBin()`. The role matrix has the two screens, the two `?deleted=only` reads and the two
+    restore writes. [../admin-guide.md](../admin-guide.md) section 9 says how the bin works; its page
+    editor picture was not taken again, so it still shows the old Delete button. (Taken again in P8-AD-16, 2026-12-19.)
+  - **Tests (passed, 2026-12-18):** unit (`apps/admin`) — `pages-bin-screen.test.tsx` (5) and
+    `blog-posts-bin-screen.test.tsx` (5): loading, content with `deleted: 'only'`, error with the request
+    id, empty, Restore asked first, and the slug-taken message kept in the dialog; `pages-screen.test.tsx`
+    (10) and `blog-posts-screen.test.tsx` (8): the Bin link, Move to bin asked first, the toast's Undo
+    restoring the item as a draft, and for pages the Undo that fails on a taken slug;
+    `page-editor-screen.test.tsx` (19) and `post-editor-screen.test.tsx` (12): Move to bin from the editor
+    with Undo, none for an SEO Manager; the two route pages (2 each) and `routes.test.ts`: 72 tests in 9
+    files. The whole admin unit suite: 2,022 passed and one upload test timed out at 5 seconds under load,
+    which passed when run alone (22). End-to-end (Desktop Chromium, against the real API):
+    `content-bin.spec.ts` (2: a page moved to the bin from its row comes back as a draft with Undo; a post
+    moved to the bin from its editor is restored from the bin, with axe on the bin and the Restore dialog)
+    and `role-matrix.spec.ts` (12, with `/no-access` on both bins for the roles without the permission);
+    `bundle-budget.spec.ts` (2: the two bins within the budget, without TipTap).
+    The admin typecheck, eslint and prettier on every changed file.
 
 - [x] **P8-AD-12 — A permission refused mid-action reloads the session**
   - **Do:** When the API answers `403 FORBIDDEN` to an action on a screen the admin could open (their
@@ -540,6 +566,94 @@ steps wait for the owner.
     tab the note is in the upload area, visible under 768 px and hidden above: passed on Desktop Chromium
     and Phone Chromium (2). The note's place on the preview screen is checked by the unit test only.
 
+### Follow-ups (2026-12-19)
+
+- [x] **P8-AD-14 — Accent picker in General settings**
+  - **Do:** General settings shows the five accents as a labelled choice with a colour sample each, and
+    saves `accent` with the group (P8-BE-16).
+  - **Where:** `apps/admin/app/(panel)/system/settings/general`, its feature folder.
+  - **Depends on:** P8-BE-16.
+  - **Done when:** an admin with `settings.manage` can choose the website's accent.
+  - **Tests:** a unit test of the form (five choices, the saved value selected, the body sent); a Playwright
+    test that chooses Green, saves, reloads and sees Green, then sets Purple back; axe on the screen.
+  - **Built (2026-12-19):** General settings has an "Accent colour" radio group after "Theme for new
+    visitors": Purple ("From the logo. The default."), Coral, Blue, Violet and Green, each a native radio
+    button named by its label (the arrow keys move between them) with a round sample of the accent's fill
+    before the name. The sample is hidden from screen readers and coloured by the website's own tokens
+    (`data-accent` on the sample, `bg-acc-fill`), so the name, not the colour, tells the choices apart.
+    `RadioOption` (`components/form/choice-fields.tsx`) gained an optional `sample`; `ACCENT_OPTIONS` and
+    the form schema's `accent` are in `features/settings/lib/general-settings.ts`; the whole group is sent
+    on save as before.
+  - **Tests (passed, 2026-12-19):** unit `features/settings/components/general-settings-screen.test.tsx`
+    (3: the five choices by name, each with a hidden sample carrying its accent; the saved accent, Blue, is
+    the one checked; choosing Green sends the whole group with `accent: 'green'`) with
+    `phase-7-settings-screens.test.tsx` (2 files, 27 passed); then the whole `apps/admin` unit suite (277
+    files, 2,038 passed). Playwright `tests/accent-settings.spec.ts` in Desktop Chromium: Green chosen,
+    saved, axe clean, still checked after a reload and `GET /v1/settings` answers `green`; Purple chosen
+    with the arrow key from Green, saved, checked after a reload and answered as `purple`; the group put
+    back. Run with `tests/phase-7-settings.spec.ts` and `tests/keyboard.spec.ts`: 20 passed. `apps/admin`
+    typecheck; eslint and prettier on the changed files.
+  - **Fixed after CI (2026-12-19):** the Playwright test failed in Desktop WebKit (CI run 50464982496): WebKit
+    does not wrap the arrow key from the last radio choice to the first. The test now presses the up arrow
+    (Green to Violet) and then chooses Purple back. Tests (passed, 2026-12-19): `tests/accent-settings.spec.ts`
+    in Desktop WebKit and Desktop Chromium, 2 passed.
+
+- [x] **P8-AD-15 — The isolation option says what it costs**
+  - **Do:** The game configuration's "Cross-origin isolation" hint says that ads and other embeds are off
+    around the game while it is on (P8-FE-12).
+  - **Where:** `apps/admin/features/games/components/game-configuration-form.tsx`.
+  - **Depends on:** P8-FE-12.
+  - **Done when:** the hint matches what the website does.
+  - **Tests:** the form's unit test checks the hint.
+  - **Built (2026-12-19):** the "Cross-origin isolation" hint now reads "Only for games that need shared
+    memory, such as some Unity and Godot builds. While it is on, the game's page on the website shows no ads
+    and no other embeds around the game. A change reaches the game within a minute or two.", matching the
+    website's isolated game page (P8-FE-12,
+    [FE-0035](../../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)); described in
+    [../game-management-flow.md](../game-management-flow.md) step 5.
+  - **Tests (passed, 2026-12-19):** `features/games/components/game-configuration-form.test.tsx` "says that
+    cross-origin isolation turns off ads and other embeds around the game (P8-AD-15)" (the file: 32 tests);
+    the admin type check and lint on the two files.
+
+- [x] **P8-AD-16 — Admin guide pictures after the bin**
+  - **Do:** Draw the guide pictures again (the page editor shows **Move to bin**, not Delete) and update the
+    guide's text where the bin changed it.
+  - **Where:** `kyp/adminpanel/guide-images/`, [../admin-guide.md](../admin-guide.md).
+  - **Depends on:** P8-AD-11.
+  - **Done when:** the guide matches the panel.
+  - **Tests:** the picture script runs (`pnpm --filter @zappyo/admin guide:images`); `pnpm kyp:check-links`.
+  - **Built (2026-12-19):** the picture script drew all thirteen pictures again from the current panel; five
+    changed: `page-editor.png` (Revisions and **Move to bin**), `game-builds.png`, `game-publication.png`,
+    `no-access.png` and `submission-review.png` (small changes since 2026-12-17). The guide's text already
+    described the bin (P8-AD-11), so it needed no change. 852 KiB in all.
+  - **Tests (passed, 2026-12-19):** `pnpm --filter @zappyo/admin guide:images` (1 passed); each changed
+    picture looked at; `pnpm kyp:check-links`.
+
+### Follow-ups (owner answers, 2026-12-19)
+
+Work the owner's answers of 2026-12-19 call for.
+
+- [x] **P8-AD-17 — Cookiebot in the consent settings**
+  - **Do:** The consent screen offers Cookiebot as a tool, with a "Cookiebot Domain Group ID" field and a
+    short hint saying where Cookiebot shows it. The form refuses a missing id or one that is not a UUID with
+    a plain message before it sends anything; the overview names the tool.
+  - **Where:** `apps/admin/features/ads` (consent form and screen, labels).
+  - **Depends on:** P8-BE-18.
+  - **Done when:** an admin with `ads.manage` can choose Cookiebot and save its Domain Group ID.
+  - **Tests:** unit tests of the form schema and body (Cookiebot needs a UUID; the id is kept for Cookiebot,
+    dropped for none); the screen's unit test (Cookiebot offered with its hint, the id field named for
+    Cookiebot, a wrong id refused, a right one sent); a Playwright test that chooses Cookiebot, saves an id,
+    reloads and sees it, then puts the settings back.
+  - **Built (2026-12-19):** `consent-form.ts` refuses Cookiebot without a UUID (`cookiebotIdProblem`);
+    `ad-labels.ts` names it; `consent-screen.tsx` builds the tool choices from `CONSENT_TOOLS`, shows the
+    Cookiebot hint and the "Cookiebot Domain Group ID" field, and its description says the tool runs with ads
+    on or off. `tests/support/settings.ts` locks the `consent` group for specs that change it.
+  - **Tests (passed, 2026-12-19):** `apps/admin` `features/ads` 9 files, 66 (whole unit suite 277 files,
+    2,042); Playwright `consent-settings.spec.ts` with `advertising.spec.ts` (Desktop Chromium) 4: an
+    advertising manager chooses Cookiebot, a wrong id is refused, the right one is saved, passes axe, stays
+    after a reload and reaches the public ad configuration, and the settings are put back. Typecheck and lint
+    clean.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -599,3 +713,10 @@ steps wait for the owner.
 | 2026-12-18 | P8-AD-12 ticked: a change the API refuses with `403 FORBIDDEN` shows "You are no longer allowed to do this." and reloads the session (`router.refresh()`), so the sidebar and buttons follow the new permissions; reads and `CSRF_FAILED` keep their own handling. [../roles-and-permissions.md](../roles-and-permissions.md) sections 2 and 6, [../conventions.md](../conventions.md) sections 1 and 5, [../testing.md](../testing.md) section 8, [../folder-structure.md](../folder-structure.md) and [../admin-guide.md](../admin-guide.md) updated. |
 | 2026-12-18 | P8-AD-13 ticked: the build upload and the build preview say "A desktop is recommended for this." under 768 px, and an upload refused over a limit links to Settings → Game uploads for an admin with `settings.manage`. [../ui-ux.md](../ui-ux.md) section 14, [../game-management-flow.md](../game-management-flow.md), [../screens.md](../screens.md), [../testing.md](../testing.md) section 8 and [../admin-guide.md](../admin-guide.md) updated; the two gaps and the 403 gap removed from [../README.md](../README.md). |
 | 2026-12-18 | P8-AD-12 review fix: the refusal "You can only give or take away permissions you hold yourself." (roles and admins, `403 FORBIDDEN` with `missingPermissions`) is a rule of the form, so it no longer shows "You are no longer allowed to do this." or reloads the session; `api-client.test.ts` covers it (with `features/auth`: 14 files, 115 tests passed). |
+| 2026-12-18 | P8-AD-11 ticked: pages and posts have a bin. Delete is **Move to bin** with Undo in the toast; `/pages/trash` and `/blog/posts/trash` restore an item as a draft, and a taken slug stays in the dialog. [../conventions.md](../conventions.md) section 4, [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md) and the known gaps in [../README.md](../README.md) updated. The step text names the folders that were changed. |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-AD-14 (accent picker), P8-AD-15 (the isolation hint) and P8-AD-16 (guide pictures after the bin). |
+| 2026-12-19 | P8-AD-16 ticked: the guide pictures drawn again; the page editor now shows Move to bin. |
+| 2026-12-19 | P8-AD-14 ticked: General settings offers the five accent colours as named radio choices with a colour sample each, saved with the group. |
+| 2026-12-19 | P8-AD-15 done and ticked: the cross-origin isolation hint says that ads and other embeds are off around the game while it is on, as the website now does (P8-FE-12, FE-0035). |
+| 2026-12-19 | P8-AD-14 fix: the accent test failed in Desktop WebKit (no arrow-key wrap from the last radio choice); it now moves up from Green to Violet with the keyboard. |
+| 2026-12-19 | P8-AD-17 ticked: the consent screen offers Cookiebot with its Domain Group ID field and hint; a missing or wrong id is refused before sending. |

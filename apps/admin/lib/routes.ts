@@ -107,11 +107,15 @@ export const routes = {
   /** The CMS pages (P4-AD-08, P4-AD-09). */
   pages: (): string => '/pages',
   newPage: (): string => '/pages/new',
+  /** The pages in the bin (P8-AD-11). */
+  pagesBin: (): string => '/pages/trash',
   page: (pageId: string): string => `/pages/${encodeURIComponent(pageId)}`,
   pageRevisions: (pageId: string): string => `/pages/${encodeURIComponent(pageId)}/revisions`,
   /** The blog posts (P4-AD-11, P4-AD-12). */
   blogPosts: (): string => '/blog/posts',
   newBlogPost: (): string => '/blog/posts/new',
+  /** The blog posts in the bin (P8-AD-11). */
+  blogPostsBin: (): string => '/blog/posts/trash',
   blogPost: (postId: string): string => `/blog/posts/${encodeURIComponent(postId)}`,
   blogPostRevisions: (postId: string): string =>
     `/blog/posts/${encodeURIComponent(postId)}/revisions`,

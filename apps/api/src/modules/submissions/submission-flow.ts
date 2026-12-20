@@ -25,7 +25,7 @@ import type { Logger } from 'pino';
 import type { EmailNotifier } from '../../common/email/index.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
-import { generateGameKey } from '../games/index.js';
+import { DEFAULT_GAME_KEY_PREFIX, generateGameKey } from '../games/index.js';
 import {
   issueSubmissionToken,
   submissionReviewUrl,
@@ -57,6 +57,8 @@ export interface SubmissionFlowDependencies {
   logger: Logger;
   webOrigin: string;
   adminOrigin: string;
+  /** The first letter of new preview keys (`GAME_KEY_PREFIX`; `g` when left out, decision 0039). */
+  gameKeyPrefix?: string;
 }
 
 export interface SubmissionFlow {
@@ -111,10 +113,11 @@ export function createSubmissionFlow({
   logger,
   webOrigin,
   adminOrigin,
+  gameKeyPrefix = DEFAULT_GAME_KEY_PREFIX,
 }: SubmissionFlowDependencies): SubmissionFlow {
   async function newPreviewKey(transaction: Transaction): Promise<string> {
     for (let attempt = 0; attempt < PREVIEW_KEY_ATTEMPTS; attempt += 1) {
-      const key = generateGameKey();
+      const key = generateGameKey(gameKeyPrefix);
       if (!(await isPreviewKeyTaken(transaction, key))) {
         return key;
       }

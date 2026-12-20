@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — the open steps wait for the owner's Construct build and a Unity WebGL build with the decompression fallback; Unity with Brotli files (an open-source build) and with Gzip and no compression (re-packed from it) are verified (2026-12-15) |
+| **Status** | Done, with exceptions accepted by the owner (2026-12-19, [decision 0038](../../decisions/0038-owner-launch-answers.md) point 14): Construct and Unity's decompression fallback are not verified, because no build exists; every other engine passes the pipeline test with a real build |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -1030,7 +1030,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
       status lists swapped, the zero default, the game title, the guard's header, the route permission); all
       12 fail a test.
 
-- [ ] **P2-BE-26 — Verify with real builds**
+- [x] **P2-BE-26 — Verify with real builds**
   - **Do:** Run each real build fixture through upload → process → preview → activate → play through the
     proxy. Fill the table at the end of [../game-pipeline.md](../game-pipeline.md). Fix what fails. Confirm
     no double compression and WebAssembly streaming for Unity.
@@ -1102,6 +1102,20 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     decompression-fallback build and Construct still wait for the owner; the step stays open.
   - **Tests (part 4):** `process-build.integration.test.ts` passes, 78 of 78 (the Unity test for each of
     the three modes).
+  - **Done (2026-12-19):** the owner chose to launch with the tested open-source samples; Construct and
+    Unity's decompression fallback stay "not verified" and the owner sends builds later if needed
+    ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14). Every real build we have runs
+    through the pipeline test, and every row of section 15 of [../game-pipeline.md](../game-pipeline.md) is
+    dated: verified for HTML5 Canvas, Phaser, Godot, PlayCanvas, Three.js and Unity WebGL with Brotli, Gzip
+    and no compression (the last two re-packed); "Not verified — no build" for Construct and the
+    decompression fallback, whose detection and headers are implemented and unit-tested only. No engine is
+    claimed as verified without a real build: `/submit-game` lists those two as not yet verified
+    (P8-FE-06). If the owner sends either build, it gets a pipeline test like the others.
+  - **Tests (passed, 2026-12-19):** CI run 50470290464 (commit 2d75caa, 2026-12-19), all 12 jobs green:
+    "Integration tests" ran `process-build.integration.test.ts`, 108 of 108 (every real build above, with
+    its status, engine, entry point and stored headers); "Browser tests (scenarios, all browsers)" played
+    them through the proxy (`tests/e2e/real-builds/`, 88 passed and 12 skipped in headless Firefox, which
+    has no WebGL).
 
 
 ### Public game page
@@ -1227,9 +1241,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All steps ticked. (2026-12-19, P2-BE-26 last.)
+- [x] All tests listed above pass in CI. (CI run 50470290464, commit 2d75caa, 2026-12-19: "Format, lint, type-check, unit tests, build", "Integration tests" and the browser jobs all green. The manual checks are not CI tests: the automated scenarios upload the Unity sample through the admin panel and preview it in four browser projects; `scan_result` is checked by the integration tests.)
+- [x] Lint and type-check pass. (The same CI run.)
 - [x] ZIP safety, token and safe-fetch code meet the security coverage target: add their folders to the 95%
   floors in `apps/worker/vitest.coverage.config.ts` and `apps/api/vitest.coverage.config.ts` (built in
   P1-PL-08; `pnpm test:coverage`, run by CI). Done 2026-12-14: the floors name the ZIP safety code, the
@@ -1238,8 +1252,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   family and single-address forms, an untrusted certificate, a refused connection and a redirect to an
   invalid address in safe fetch (`safe-fetch.integration.test.ts`, against the local HTTPS test site). With
   only safe fetch's unit tests the run fails on its floor (73% < 95%), so the floor is enforced.
-- [ ] The real-build table in [../game-pipeline.md](../game-pipeline.md) is filled for every engine we claim.
-- [ ] kyp docs updated (list below).
+- [x] The real-build table in [../game-pipeline.md](../game-pipeline.md) is filled for every engine we claim. (2026-12-19: every row is dated; Construct and Unity's decompression fallback say "Not verified — no build", the owner's choice in [decision 0038](../../decisions/0038-owner-launch-answers.md) point 14, and are not claimed as verified anywhere.)
+- [x] kyp docs updated (list below). (Checked in P2-PL-07: part 1 on 2026-12-14, the closing status lines on 2026-12-19.)
 
 ## Docs to update when this plan is finished
 
@@ -1253,7 +1267,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-BE-26 (Unity fallback; Construct) | Real builds from the owner: Unity WebGL with the decompression fallback (Brotli is verified with an open-source Unity 6 build, Gzip and uncompressed with variants re-packed from it, 2026-12-15) and Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12); Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
+| — | Nothing. Until 2026-12-19, P2-BE-26 waited for a Construct build and a Unity WebGL build with the decompression fallback; the owner chose to launch with the open-source samples ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14), so those two stay not verified. | — |
 
 ## Change log
 
@@ -1309,3 +1323,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-15 | P2-BE-26 part 3: the open-source Unity 6 Brotli sample (decision 0023, amended) passes the pipeline test (engine, evidence, Brotli files stored with `Content-Encoding: br` and `no-transform`, memory hint); the Unity Brotli row of game-pipeline.md section 15 is filled. Status and blocked items now name only Construct and the other Unity modes. |
 | 2026-12-15 | P2-BE-26 part 3 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). |
 | 2026-12-15 | P2-BE-26 part 4: the re-packed Gzip and uncompressed Unity variants pass the pipeline test (78 of 78); their rows of game-pipeline.md section 15 are filled. Status and blocked items name only the Unity decompression fallback and Construct. |
+| 2026-12-19 | P2-BE-26 ticked after the owner's answer ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14: launch with the tested open-source samples): every row of game-pipeline.md section 15 is dated, Construct and Unity's decompression fallback as "Not verified — no build". Evidence: CI run 50470290464 (commit 2d75caa), all 12 jobs green, `process-build.integration.test.ts` 108 of 108. Definition of done checked; blocked items cleared; status `Done`, with that exception. |

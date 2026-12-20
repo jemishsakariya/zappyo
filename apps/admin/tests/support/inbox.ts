@@ -2,7 +2,8 @@
  * Contact messages and game reports in browser tests (P6-AD-06, P6-AD-07). They are sent the way a visitor
  * sends them: through the public routes of the test API, with the bot check's test token (the test API
  * runs `BOT_CHECK_MODE=test`, decision 0029) and an `Idempotency-Key`. Every test comes from the same
- * address, so the hourly limits of both routes are cleared first, and again on a `429`. The rows are deleted when the test ends,
+ * address, so the hourly limits of both routes, and the per-minute limit of all public routes, are cleared
+ * first, and again on a `429`. The rows are deleted when the test ends,
  * as no admin route deletes them.
  */
 import { randomUUID } from 'node:crypto';
@@ -17,19 +18,25 @@ import { API_TEST_URL } from './test-servers';
 /** The token the bot check accepts in test mode. */
 const TEST_BOT_CHECK_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 
-/** Clears the hourly limit of a public bucket for every address (`*:rl:<bucket>:*`). */
+/**
+ * Clears, for every address, the hourly limit of a public bucket and the per-minute limit every public
+ * request counts against (`*:rl:<bucket>:*`, `*:rl:global-public:*`): the parallel tests share one address,
+ * so together they can fill the 300 a minute of `global-public` too.
+ */
 async function resetPublicLimit(bucket: 'contact' | 'game-report'): Promise<void> {
   const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
   await redis.connect();
   try {
-    let cursor = '0';
-    do {
-      const [next, keys] = await redis.scan(cursor, 'MATCH', `*:rl:${bucket}:*`, 'COUNT', 200);
-      cursor = next;
-      if (keys.length > 0) {
-        await redis.del(...keys);
-      }
-    } while (cursor !== '0');
+    for (const pattern of [`*:rl:${bucket}:*`, '*:rl:global-public:*']) {
+      let cursor = '0';
+      do {
+        const [next, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+        cursor = next;
+        if (keys.length > 0) {
+          await redis.del(...keys);
+        }
+      } while (cursor !== '0');
+    }
   } finally {
     redis.disconnect();
   }

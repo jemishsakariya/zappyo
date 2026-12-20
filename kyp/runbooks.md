@@ -10,7 +10,7 @@ P8-PL-12 and P8-BE-13; each runbook is followed once on staging by someone who d
 | [Deploy a release](#deploy-a-release) | Written (P8-PL-06, 2026-12-17); the script tested on the production-stack check, not yet on staging |
 | [Roll back a release](#roll-back-a-release) | Written (P8-PL-06, 2026-12-17); the automatic and the manual rollback tested on the production-stack check, not yet on staging |
 | [Restore a backup](#restore-a-backup) (and set the backups up) | Written (P8-PL-07, 2026-12-17); the whole restore tested on one machine with `pnpm backup:check` (last test 2026-12-17), not yet on a throwaway server |
-| [Rotate a secret](#rotate-a-secret) | Written (P8-BE-04, 2026-12-17); `ENCRYPTION_KEY` drilled locally, not yet followed on staging |
+| [Rotate a secret](#rotate-a-secret) | Written (P8-BE-04, 2026-12-17; the two database passwords P8-BE-17, 2026-12-19); `ENCRYPTION_KEY` drilled locally, not yet followed on staging |
 | [A dependency is down](#a-dependency-is-down) (PostgreSQL, Redis, storage, ClamAV) | Written (P8-BE-10, 2026-12-17); each outage drilled locally by integration tests, not yet on staging |
 | [A build is stuck or failed](#a-build-is-stuck-or-failed) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
 | [The queue is backing up](#the-queue-is-backing-up) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
@@ -235,9 +235,11 @@ with `ZAPPYO_IMAGE_TAG=<commit>` set (the project is `zappyo-staging` for stagin
      --volume /root/zappyo-backup.key:/run/secrets/backup-age-identity:ro backup restore-database latest
    ```
 
-   It refuses a database that holds tables, restores in one transaction and prints the time it took.
+   It refuses a database that holds tables, restores in one transaction and prints the time it took. It
+   leaves out the dump's grants: the app role they name does not exist yet on a new server.
 6. Prepare storage and apply any newer migrations: `dc run --rm migrate` (it creates the buckets and the
-   keys, and finds no pending migration if the release matches the dump).
+   keys, finds no pending migration if the release matches the dump, and creates the app role `zappyo_app`
+   with its rights). Do not skip it: until it has run, the API and the worker cannot sign in.
 7. Copy the buckets back: `dc run --rm backup restore-storage`. It copies `current` into the games and media
    buckets and never deletes; a file deleted in the 30 days before the loss is in
    `storage/<bucket>/deleted/<day>/` if you need it.
@@ -337,11 +339,42 @@ section 12). Rotate one service's key at a time, so nothing stops:
 3. Delete the old key (`garage key delete <old key> --yes`). Signed URLs made with it stop working (they
    are short-lived, 15 minutes by default); an admin whose upload is cut off resumes it, which signs again.
 
+### `POSTGRES_APP_PASSWORD` (the API and the worker's database role, `zappyo_app`)
+
+The `migrate` step sets this password on the role on every deploy
+([BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)), so a rotation is a
+deploy of the running release.
+
+1. Make a new value (`openssl rand -hex 32`; never the `POSTGRES_PASSWORD` value, which `migrate` refuses) and
+   set it in `.env`.
+2. Deploy the running release again: `infrastructure/production/deploy.sh deploy production <commit of the
+   current release>`. It runs `migrate`, which sets the new password, then recreates `api` and `worker`
+   with it. Between the two, open connections keep working; a new connection the old containers open in
+   those seconds is refused, and the request or job retries.
+3. Check both readiness routes (the deploy does) and the worker's log for `password authentication failed`
+   (there should be none after the restart).
+
+### `POSTGRES_PASSWORD` (the owner, `zappyo`: `migrate` and `backup`)
+
+PostgreSQL reads `POSTGRES_PASSWORD` only when its data volume is first made, so the password is changed in
+PostgreSQL first. No running app uses it (the API and the worker connect as `zappyo_app`).
+
+1. Make a new value (`openssl rand -hex 32`, never the `POSTGRES_APP_PASSWORD` value).
+2. Set it in PostgreSQL, typed at a prompt so it is in no shell history or log:
+   `deploy.sh compose production exec postgres psql -U zappyo -d zappyo -c '\password zappyo'`.
+3. Set the same value as `POSTGRES_PASSWORD` in `.env`, and in the copy kept off the server (a restore
+   needs it).
+4. Recreate the `postgres` container, whose settings changed, at a quiet time:
+   `deploy.sh compose production up -d --wait postgres` (a restart of a few seconds; the API and the
+   worker reconnect on their own). Otherwise the next deploy does it.
+5. Check: `deploy.sh compose production run --rm migrate status` signs in as the owner and lists the
+   migrations as applied.
+
 ### Other secrets
 
-The database and Redis passwords, `SMTP_PASSWORD` and `BOT_CHECK_SECRET_KEY` are changed at their own service
-(PostgreSQL `ALTER ROLE … PASSWORD`, the Redis `requirepass`, the mail provider, the Cloudflare dashboard),
-then in `.env`, then every service that reads them is recreated. After any rotation, run the log scan
+The Redis password, `SMTP_PASSWORD` and `BOT_CHECK_SECRET_KEY` are changed at their own service (the Redis
+`requirepass`, the mail provider, the Cloudflare dashboard), then in `.env`, then every service that reads
+them is recreated. After any rotation, run the log scan
 (`pnpm logs:scan`, [backend security](./backend/security.md) section 14) over the day's logs.
 
 ## A dependency is down
@@ -567,7 +600,7 @@ change the game's status, and **Enable** undoes it ([admin guide](./adminpanel/a
    disables the game and resolves the report). The API: `POST /v1/admin/games/{gameId}/disable` with
    `{ "reason": "…" }` (`409` if it is already disabled).
 2. At once, the website stops listing and embedding the game (`/play` answers `404`) and the proxy refuses
-   its pages on `<gameKey>.play.zappyo.games`. The worker's `disable-game-origin` job then purges that host
+   its pages on `<gameKey>.zappyo.games`. The worker's `disable-game-origin` job then purges that host
    from Cloudflare ([backend/game-pipeline.md](./backend/game-pipeline.md), "Emergency disable").
 3. Within two minutes, check: the game's page no longer shows it, and the worker purged it:
    `deploy.sh compose production logs --since 10m worker | grep 'purged from the edge cache'`. If the log

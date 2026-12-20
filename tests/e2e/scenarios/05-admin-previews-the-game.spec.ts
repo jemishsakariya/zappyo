@@ -119,7 +119,8 @@ const seededBuilds: SeededBuild[] = [];
 
 /** A draft game with one READY build, as upload and processing leave it, with its files in Garage. */
 async function seedDraftBuild(storage: Storage): Promise<SeededBuild> {
-  const gameKey = `e2e${randomBytes(4).toString('hex')}`;
+  // Production game keys start with g; the release stack's proxy answers no other game host.
+  const gameKey = `ge2e${randomBytes(4).toString('hex')}`;
   const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
   await client.connect();
   let seeded: SeededBuild;

@@ -16,7 +16,7 @@ import {
 } from './host-messenger.js';
 
 const PAGE_ORIGIN = 'https://zappyo.com';
-const GAME_ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+const GAME_ORIGIN = 'https://g7k2m9xq4.zappyo.games';
 
 /** Runs every queued delivery, and what those deliveries start. */
 async function settle(): Promise<void> {

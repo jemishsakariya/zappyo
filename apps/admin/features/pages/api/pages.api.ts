@@ -30,7 +30,10 @@ export function pagePath(pageId: string): string {
   return `/pages/${encodeURIComponent(pageId)}`;
 }
 
-/** `GET /pages`: a page of CMS pages, searched by title or slug, filtered by status. */
+/**
+ * `GET /pages`: a page of CMS pages, searched by title or slug, filtered by status; with `deleted: 'only'`
+ * the pages in the bin instead (P8-BE-15).
+ */
 export function listPages(
   params: ListPagesQuery,
   signal?: AbortSignal,
@@ -123,7 +126,15 @@ export function restorePageRevision(
   );
 }
 
-/** `DELETE /pages/:id`: the page goes with its revisions, SEO fields and menu links; its slug is free. */
+/**
+ * `DELETE /pages/:id`: the page moves to the bin with its revisions and SEO fields; the menus stop linking
+ * to it and its slug is free.
+ */
 export function deletePage(pageId: string): Promise<void> {
   return apiClient.sendWithoutData('DELETE', pagePath(pageId));
+}
+
+/** `POST /pages/:id/restore`: the page leaves the bin as a draft. A slug now taken is `409 SLUG_TAKEN`. */
+export function restorePage(pageId: string): Promise<AdminPage> {
+  return apiClient.send('POST', `${pagePath(pageId)}/restore`, AdminPageSchema);
 }

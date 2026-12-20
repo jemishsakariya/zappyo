@@ -3,7 +3,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { checkEnvironment, composeArguments, envFileText } from './plan.js';
+import { checkEnvironment, composeArguments, envFileText, hostsOf } from './plan.js';
+import { originAltNames } from './tls.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -79,5 +80,37 @@ describe('composeArguments', () => {
     expect(composeArguments({ envFile: '/e', withPlayers: true }).join(' ')).toContain(
       'compose.check-players.yml',
     );
+  });
+});
+
+describe('hostsOf (decision 0039)', () => {
+  it('names every production host one label under the domain, games included', () => {
+    expect(hostsOf('zappyo.games')).toEqual({
+      web: 'zappyo.games',
+      www: 'www.zappyo.games',
+      admin: 'admin.zappyo.games',
+      assets: 'assets.zappyo.games',
+      uploads: 'uploads.zappyo.games',
+      gameDomain: 'zappyo.games',
+    });
+  });
+
+  it('names the staging hosts with their own site host and prefix, still one label deep', () => {
+    expect(
+      hostsOf('zappyo.games', { siteHost: 'staging.zappyo.games', hostPrefix: 'staging-' }),
+    ).toEqual({
+      web: 'staging.zappyo.games',
+      www: 'staging-www.zappyo.games',
+      admin: 'staging-admin.zappyo.games',
+      assets: 'staging-assets.zappyo.games',
+      uploads: 'staging-uploads.zappyo.games',
+      gameDomain: 'zappyo.games',
+    });
+  });
+});
+
+describe('originAltNames', () => {
+  it("covers the domain and one wildcard level only, like Cloudflare's free Universal certificate", () => {
+    expect(originAltNames('zappyo.test')).toBe('subjectAltName=DNS:zappyo.test,DNS:*.zappyo.test');
   });
 });

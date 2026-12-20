@@ -53,7 +53,7 @@ export const SAMPLE_EXTERNAL_GAME: ExternalPlayableGame = {
 };
 
 export const PRODUCTION: FrameHosting = {
-  gameDomain: 'play.zappyo.games',
+  gameDomain: 'zappyo.games',
   protocol: 'https',
   siteOrigin: 'https://zappyo.games',
 };

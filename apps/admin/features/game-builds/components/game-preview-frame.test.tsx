@@ -36,12 +36,12 @@ const GAME: HostedPlayableGame = {
 };
 
 const HOSTING: FrameHosting = {
-  gameDomain: 'play.zappyo.games',
+  gameDomain: 'zappyo.games',
   protocol: 'https',
   siteOrigin: 'https://admin.zappyo.games',
 };
 
-const PREVIEW_ORIGIN = 'https://preview-k3x9qz.play.zappyo.games';
+const PREVIEW_ORIGIN = 'https://preview-k3x9qz.zappyo.games';
 const previewOf = (token: string): string =>
   `${PREVIEW_ORIGIN}/${token}/${GAME.buildId}/index.html`;
 const FIRST = previewOf('first-token-abcdefgh');
@@ -144,8 +144,8 @@ describe('the preview player', () => {
     for (const origin of [
       'https://evil.example',
       'https://admin.zappyo.games',
-      'https://k3x9qz.play.zappyo.games',
-      'https://preview-other.play.zappyo.games',
+      'https://k3x9qz.zappyo.games',
+      'https://preview-other.zappyo.games',
     ]) {
       post(frame, origin, hello());
     }
@@ -163,7 +163,7 @@ describe('the preview player', () => {
   });
 
   it('refuses an address that is not this build on its preview host, with no frame', () => {
-    const elsewhere = `https://k3x9qz.play.zappyo.games/first-token-abcdefgh/${GAME.buildId}/index.html`;
+    const elsewhere = `https://k3x9qz.zappyo.games/first-token-abcdefgh/${GAME.buildId}/index.html`;
     render(<GamePreviewFrame game={GAME} hosting={HOSTING} previewSource={elsewhere} />);
     expect(document.querySelectorAll('iframe')).toHaveLength(0);
     expect(logLines().at(-1)).toContain('Cannot load the game (invalid-preview-source)');

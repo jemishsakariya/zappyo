@@ -52,7 +52,7 @@ describe('customAdapter', () => {
   it('loads with exactly the configured options', () => {
     expect(customAdapter.buildFrame).toBe(buildHostedFrame);
     expect(customAdapter.buildFrame(CUSTOM_GAME, PRODUCTION)).toEqual({
-      src: `https://g7k2m9xq4.play.zappyo.games/${CUSTOM_GAME.buildId}/build/start.html?level=2&name=Ann+%26+Bob`,
+      src: `https://g7k2m9xq4.zappyo.games/${CUSTOM_GAME.buildId}/build/start.html?level=2&name=Ann+%26+Bob`,
       title: 'Car Racing game',
       sandbox:
         'allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock allow-forms',

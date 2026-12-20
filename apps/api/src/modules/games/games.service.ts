@@ -110,6 +110,7 @@ import {
 import {
   copySlugCandidates,
   copyTitleOf,
+  DEFAULT_GAME_KEY_PREFIX,
   generateGameKey,
   isPrimaryCategoryValid,
   mediaKindFitsRole,
@@ -204,6 +205,8 @@ export interface GamesServiceDependencies {
   logger: Logger;
   /** The runtime configuration of a game without its own (the `games.playerDefaults` setting). */
   readRuntimeDefaults: () => Promise<RuntimeConfig>;
+  /** The first letter of new game keys (`GAME_KEY_PREFIX`; `g` when left out, decision 0039). */
+  gameKeyPrefix?: string;
 }
 
 const NOT_FOUND_MESSAGE = 'This game does not exist.';
@@ -387,6 +390,7 @@ export function createGamesService({
   jobs,
   logger,
   readRuntimeDefaults,
+  gameKeyPrefix = DEFAULT_GAME_KEY_PREFIX,
 }: GamesServiceDependencies): GamesService {
   async function loadGame(
     client: Database,
@@ -424,7 +428,7 @@ export function createGamesService({
 
   async function newGameKey(client: Database): Promise<string> {
     for (let attempt = 0; attempt < GAME_KEY_ATTEMPTS; attempt += 1) {
-      const gameKey = generateGameKey();
+      const gameKey = generateGameKey(gameKeyPrefix);
       if (!(await repository.isGameKeyTaken(client, gameKey))) {
         return gameKey;
       }

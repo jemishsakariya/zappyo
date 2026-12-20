@@ -1,6 +1,6 @@
 'use client';
 
-import type { PermissionKey } from '@zappyo/validation';
+import type { Accent, PermissionKey } from '@zappyo/validation';
 import Link from 'next/link';
 import { useState, type JSX } from 'react';
 
@@ -16,6 +16,7 @@ import {
   useSaveGeneralSettings,
 } from '../api/settings.queries';
 import {
+  ACCENT_OPTIONS,
   GeneralFormSchema,
   SITE_NAME_MAX,
   TAGLINE_MAX,
@@ -33,7 +34,26 @@ const FIELD_LABELS = {
   siteName: 'Site name',
   tagline: 'Tagline',
   defaultTheme: 'Theme for new visitors',
+  accent: 'Accent colour',
 };
+
+/**
+ * A round sample of an accent's fill colour. The colour comes from the same tokens the website uses
+ * (`[data-accent=…]` in `tokens.css`); purple has no rule there, so its sample keeps the default purple.
+ */
+function AccentSample({ accent }: { accent: Accent }): JSX.Element {
+  return (
+    <span
+      data-accent={accent}
+      className="block size-5 rounded-pill border border-line bg-acc-fill"
+    />
+  );
+}
+
+const ACCENT_CHOICES = ACCENT_OPTIONS.map((option) => ({
+  ...option,
+  sample: <AccentSample accent={option.value} />,
+}));
 
 /** The `general` group's form, from the version it loaded. */
 function GeneralForm({ loaded }: { loaded: GeneralSettingsGroup }): JSX.Element {
@@ -82,6 +102,12 @@ function GeneralForm({ loaded }: { loaded: GeneralSettingsGroup }): JSX.Element 
           label="Theme for new visitors"
           options={THEME_OPTIONS}
           hint="A visitor who chose a theme keeps their own."
+        />
+        <RadioField<GeneralValues>
+          name="accent"
+          label="Accent colour"
+          options={ACCENT_CHOICES}
+          hint="The colour of links, buttons and highlights on the website, in both themes. The orange and yellow of the logo stay."
         />
       </FormSection>
     </AppForm>
@@ -169,7 +195,7 @@ export function GeneralSettingsScreen(): JSX.Element {
       <GroupBody
         query={query}
         subject="the general settings"
-        fields={3}
+        fields={4}
         render={(loaded) => <GeneralForm loaded={loaded} />}
       />
       <SettingsElsewhere />

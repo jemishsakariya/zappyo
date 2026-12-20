@@ -26,7 +26,7 @@ messages. If you need a new term, add it here first.
 | **Placement** | A named spot on a page where an ad may appear, for example `home_leaderboard`. |
 | **Ad unit** | The provider-side id (for example an AdSense slot id) that fills a placement. |
 | **Ad provider** | A company or source that supplies ads: AdSense, H5 Games Ads, Ad Manager, a direct sponsor, or our own promo. |
-| **Consent tool (CMP)** | The Google-certified banner that asks visitors in the EU/UK for permission before personalised ads. |
+| **Consent tool (CMP)** | The Google-certified banner that asks visitors in the EU/UK for permission before personalised ads, analytics and error tracking. Zappyo's is Cookiebot (FE-0036). |
 | **Homepage section** | One configurable block on the homepage (Trending, New this week, …). Admins order and toggle them. |
 | **CMS page** | A page whose content admins edit: About, Privacy Policy, Terms, and so on. |
 
@@ -85,7 +85,7 @@ is `SUBMISSION_TRANSITIONS` ([decision 0028](./decisions/0028-phase-6-submission
 | **Bucket** | A top-level container in Garage. We use separate buckets for quarantine, games and media. |
 | **Storage key** | The path of a file inside a bucket, for example `games/g7k2m9xq/builds/018f…/index.html`. The database stores keys, never full URLs. |
 | **Quarantine** | The private bucket where uploads wait until they pass security checks. Nothing in it is ever served publicly. |
-| **Game domain** | The domain whose subdomains serve game files: `play.zappyo.games` in production ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)), `games.localhost:8080` locally. Set through the `GAME_DOMAIN` environment variable and written `<GAME_DOMAIN>` in these docs. Each game gets its own host on it. Our cookies are never sent to it. |
+| **Game domain** | The domain whose subdomains serve game files: `zappyo.games` itself in production, so each game is one label under it, like `admin` ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)), `games.localhost:8080` locally. Set through the `GAME_DOMAIN` environment variable and written `<GAME_DOMAIN>` in these docs. Each game gets its own host on it. Our cookies are never sent to it. |
 | **Origin** | Scheme + host + port. Browsers keep storage and cookies separate per origin. Each game gets its own. |
 | **Session** | A login record on the server, referenced by an HTTP-only cookie. |
 | **TOTP** | The 6-digit code from an authenticator app. Optional for admins: off by default, turned on from My account. |

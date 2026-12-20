@@ -55,3 +55,22 @@ export function consentStateFromSignals(signals: ConsentSignals): ConsentState {
 export function consentStateFromReading(reading: ConsentToolReading): ConsentState {
   return reading.status === 'answered' ? consentStateFromSignals(reading.signals) : NO_CONSENT;
 }
+
+/** Whether two readings say the same. */
+export function isSameReading(left: ConsentToolReading, right: ConsentToolReading): boolean {
+  if (left.status !== 'answered' || right.status !== 'answered') {
+    return left.status === right.status;
+  }
+  return CONSENT_MODE_TYPES.every((type) => left.signals[type] === right.signals[type]);
+}
+
+/**
+ * The previous reading while the new one says the same, else the new one: an adapter's `read` gives the
+ * same object until the answer changes, as React's store snapshots must.
+ */
+export function keepSameReading(
+  previous: ConsentToolReading,
+  next: ConsentToolReading,
+): ConsentToolReading {
+  return isSameReading(previous, next) ? previous : next;
+}

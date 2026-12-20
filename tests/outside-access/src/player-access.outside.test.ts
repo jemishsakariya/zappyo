@@ -27,6 +27,8 @@ interface SignedInPlayer {
   email: string;
   cookie: string;
   csrfToken: string;
+  /** The Set-Cookie lines of the login answer, attributes included. */
+  setCookie: readonly string[];
 }
 
 function json(body: unknown): { body: string; headers: Record<string, string> } {
@@ -80,7 +82,12 @@ async function logIn({ email, password }: PlayerCredentials): Promise<SignedInPl
   if (typeof csrfToken !== 'string') {
     throw new Error('The login answer has no CSRF token.');
   }
-  return { email, cookie: answer.cookies.join('; '), csrfToken };
+  return {
+    email,
+    cookie: answer.cookies.join('; '),
+    csrfToken,
+    setCookie: answer.headers['set-cookie'] ?? [],
+  };
 }
 
 async function sessionEmailOf(cookie: string): Promise<string | null> {
@@ -148,7 +155,7 @@ describe.skipIf(players === undefined)('a signed-in player', () => {
       'x-csrf-token': first.csrfToken,
     });
     const gameOrigin = await rename(first.cookie, {
-      origin: `https://zcheck01.${hosts.gameDomain}`,
+      origin: `https://${target.sampleGameKey}.${hosts.gameDomain}`,
       'x-csrf-token': first.csrfToken,
     });
     const noOrigin = await rename(first.cookie, { 'x-csrf-token': first.csrfToken });
@@ -163,6 +170,18 @@ describe.skipIf(players === undefined)('a signed-in player', () => {
       'x-csrf-token': first.csrfToken,
     });
     expect(allowed.status).toBe(200);
+  });
+
+  // Game hosts share the registered domain with the website (decision 0039), so a cookie the website set
+  // for the whole domain would reach every game. `__Host-` makes the browser refuse a Domain attribute.
+  it('keeps the session cookie to the website host alone', () => {
+    expect(first.setCookie.length).toBeGreaterThan(0);
+    for (const line of first.setCookie) {
+      expect(line).toMatch(/^__Host-/);
+      expect(line).toMatch(/;\s*Secure/i);
+      expect(line).toMatch(/;\s*Path=\//i);
+      expect(line).not.toMatch(/;\s*Domain=/i);
+    }
   });
 
   it('never reaches another player’s account', async () => {
