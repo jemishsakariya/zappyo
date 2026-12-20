@@ -88,10 +88,10 @@ export interface WebConfig {
   readonly trustedDomainsMaxAgeMs: number;
   /** Scheme, host and port of the media host, e.g. `https://media.zappyo.games`. */
   readonly mediaOrigin: string;
-  /** `GAME_DOMAIN`, e.g. `play.zappyo.games` (with a port locally: `games.localhost:8080`). */
+  /** `GAME_DOMAIN`, e.g. `zappyo.games` (with a port locally: `games.localhost:8080`). */
   readonly gameDomain: string;
   readonly gameDomainProtocol: 'http' | 'https';
-  /** The CSP `frame-src` source that matches every game host, e.g. `https://*.play.zappyo.games`. */
+  /** The CSP `frame-src` source that matches every game host, e.g. `https://*.zappyo.games`. */
   readonly gameFrameSource: string;
   /** Scheme, host and port browsers send upload parts to, e.g. `https://upload.zappyo.games`. */
   readonly storageUploadOrigin: string;

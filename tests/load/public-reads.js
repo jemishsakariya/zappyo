@@ -82,6 +82,9 @@ export function renderPage(catalogue) {
     const word = pick(SEARCH_WORDS);
     get(`/v1/search/suggestions?q=${word.slice(0, 4)}`, 'search', 'suggestions');
     get(`/v1/search?q=${word}&page=1&pageSize=24`, 'search', 'search');
+  } else if (catalogue.tags.length === 0) {
+    // A catalogue without tags (a small development database): the tag page's share goes to the lists.
+    get(`/v1/games?sort=${pick(SORTS)}&page=1&pageSize=24`, 'list', 'list');
   } else {
     const tag = pick(catalogue.tags);
     get(`/v1/tags/${tag}`, 'tag', 'tag');

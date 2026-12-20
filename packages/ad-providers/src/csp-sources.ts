@@ -11,6 +11,10 @@
  *   (support.google.com/adsense/answer/16283098) recommends a nonce with `'strict-dynamic'` rather than a
  *   host list; this list is our best reading of the hosts the ad code uses and must be checked against the
  *   report-only reports once AdSense serves live ads (P5-FE-07, blocked on approval).
+ * - `COOKIEBOT` (P8-FE-13, FE-0036): the hosts of Cookiebot's own CSP guide
+ *   (support.cookiebot.com/hc/en-us/articles/360018907220). Its guide pairs a nonce with
+ *   `'strict-dynamic'`; our policy names hosts instead, so the two hosts its script loads more scripts from
+ *   (`consent.` for the banner, `consentcdn.` for the configuration) are script sources too.
  */
 import type { AdProviderKey, ConsentTool } from '@zappyo/validation';
 
@@ -62,9 +66,24 @@ export const PROVIDER_CSP_SOURCES: { readonly [Key in AdProviderKey]: ProviderCs
   h5_games_ads: NONE,
 };
 
-/** Each consent tool's sources. The `STUB` banner is our own code; the certified tool is not chosen yet. */
+/** Where Cookiebot's script and banner come from (`.com`: Cookiebot's default, not its EU CDN). */
+export const COOKIEBOT_ORIGIN = 'https://consent.cookiebot.com';
+const COOKIEBOT_CDN_ORIGIN = 'https://consentcdn.cookiebot.com';
+
+const COOKIEBOT: ProviderCspSources = {
+  scriptSources: [COOKIEBOT_ORIGIN, COOKIEBOT_CDN_ORIGIN],
+  // The CDN frame keeps the visitor's answer across the site's subdomains.
+  frameSources: [COOKIEBOT_CDN_ORIGIN],
+  // The banner's "Powered by" image and the floating widget's icon.
+  imageSources: ['https://imgsct.cookiebot.com', COOKIEBOT_CDN_ORIGIN],
+  // The answer is logged with Cookiebot; the banner's texts come from the CDN.
+  connectSources: [COOKIEBOT_ORIGIN, COOKIEBOT_CDN_ORIGIN],
+};
+
+/** Each consent tool's sources. The `STUB` banner is our own code. */
 export const CONSENT_TOOL_CSP_SOURCES: { readonly [Tool in ConsentTool]: ProviderCspSources } = {
   NONE,
+  COOKIEBOT,
   STUB: NONE,
 };
 

@@ -143,8 +143,11 @@ restore_database() {
   started_at=$(date -u +%s)
   log "database: restoring $path into $PGDATABASE"
   # One transaction: a dump that fails half-way leaves the database empty, ready for another try.
+  # --no-privileges: the dump's grants name the app role (zappyo_app, BE-0044), which a new server does not
+  # have yet; the migrate step that follows the restore creates it and grants its rights again.
   run_rclone cat "$(offsite_path "database/$path")" |
     age --decrypt --identity "$identity" |
-    pg_restore --dbname="$PGDATABASE" --no-password --no-owner --exit-on-error --single-transaction
+    pg_restore --dbname="$PGDATABASE" --no-password --no-owner --no-privileges --exit-on-error \
+      --single-transaction
   log "database: restored $path in $(($(date -u +%s) - started_at)) s"
 }

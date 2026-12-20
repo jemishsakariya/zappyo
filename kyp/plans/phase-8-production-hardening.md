@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phases 1–7 done (blocked ad items excepted) |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -111,6 +111,10 @@ branch rule on `main` (Phase 1); a Construct build and a Unity build with the de
 review (P7-BE-03); and the legal review of the policy pages.
 
 ## Open questions for the owner (P8-PL-01)
+
+Answered on 2026-12-19: see [../decisions/0038-owner-launch-answers.md](../decisions/0038-owner-launch-answers.md).
+The game-host certificate in question 3 was settled the same day by moving every host one label under
+`zappyo.games`, on the free certificate ([../decisions/0039-game-hosts-one-label-under-zappyo-games.md](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)).
 
 1. **Hosting** ([../README.md](../README.md) open question 7): the provider and server size, and whether
    staging is a second, smaller server or a separate Compose project ([../deployment.md](../deployment.md)
@@ -576,6 +580,9 @@ Write each one into its step, or in a decision record where it is a real choice.
     served from its own `{gameKey}.play.zappyo.games` host, written by other people, and must count as its
     own site (decision 0016). The domain must be registered for at least two more years. Full text in
     [../security.md](../security.md) section 9.6. Nothing is relaxed while it waits.
+    *Withdrawn (2026-12-19):* every host is now one label under `zappyo.games`
+    ([decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)), so no entry is
+    possible; P8-PL-15 adds the outside checks that prove the separation instead.
   - **Tests (passed, 2026-12-17), locally:** `hostile-game.spec.ts` on all five Playwright projects (5
     passed); the API integration suite (85 files, 982 tests) with the new admin-route test; the proxy
     integration tests (66); `packages/config` (36, with the five lint-rule tests); the admin's
@@ -618,6 +625,11 @@ Write each one into its step, or in a decision record where it is a real choice.
     second (p95 3 ms); origin check 800 a second (p95 3 ms); admin reads 5 a second (p95 127 ms); renders,
     analytics and admin together pass. First bottleneck: PostgreSQL on the reads Redis does not keep. Not
     run: staging, the agreed traffic level, and builds processed during the load (Blocked items).
+  - **The owner's target (2026-12-19, [decision 0038](../decisions/0038-owner-launch-answers.md) point 6):**
+    500 players active at once, 50,000 visits a day, 1,000 connections at once. `tests/load/launch-target.js`
+    runs all three together; checked at 5 % scale locally (all thresholds pass, 0 % errors; p95 212 ms,
+    206 ms and 309 ms, [../backend/performance.md](../backend/performance.md) section 6.2). Still not ticked:
+    the full run needs staging.
 
 - [ ] **P8-PL-11 — Full end-to-end run and quality gates on staging**
   - **Do:** Run all 23 scenarios on every browser and mobile viewport against the release images on the
@@ -772,6 +784,84 @@ Write each one into its step, or in a decision record where it is a real choice.
     removal; `docker buildx build --check` on the six Dockerfiles (no warnings), the API image's base stage
     built from the pinned Node image, and the three pinned base images pulled by digest;
     `pnpm kyp:check-links`. The full image builds and the production-stack check run in CI.
+  - **Follow-up (2026-12-18):** CI's first run with the pinned images failed two jobs. The Trivy scan found
+    busybox CVE-2026-124747 (HIGH, fixed in Alpine `1.38.0-r12`) in the newest `node:24-alpine`, which no
+    rebuilt Node image fixes yet: each runtime stage now runs `apk upgrade --no-cache` first (decision 0037,
+    note). The website's six phone gallery pictures grew 44 px, since the footer's Company column has one
+    more link (Contact us; Submit a game is hidden there because submissions are closed in the test data):
+    they were replaced by the pictures CI drew.
+    **Tests (passed, 2026-12-18):** a sixth test in `pinned-images.test.ts` (every runtime stage upgrades its
+    Alpine packages; it fails on the previous Dockerfiles); `docker buildx build --check` on the six
+    Dockerfiles. This container cannot reach Alpine's mirror, so the image builds and the Trivy scan are
+    checked by CI: run 50218451956 (commit `16effcd`) passed every job, and Trivy found nothing in the six
+    images.
+  - **Follow-up (2026-12-18, the first Dependabot run):** Dependabot opened seven pull requests, one of them
+    `node:25-alpine` (not long-term support, and not the Node 24 of [../tech-stack.md](../tech-stack.md)). The
+    docker and docker-compose entries now ignore major versions of images (decision 0037, second note); the
+    pull requests themselves are left to the owner to review, merge or close.
+    **Tests (passed, 2026-12-18):** a fifth test in `scripts/src/repository/dependabot.test.ts` (both image
+    entries ignore major versions; it fails on the previous file).
+
+- [x] **P8-PL-15 — Every host one label under `zappyo.games` (decision 0039)**
+  - **Do:** The owner keeps Cloudflare's free plan, with no second domain and no paid certificate
+    (2026-12-19). Move the game and preview hosts from `{gameKey}.play.zappyo.games` to
+    `{gameKey}.zappyo.games` (the game's key, not its slug), and staging from `*.staging.zappyo.games` to
+    `staging.zappyo.games` and `staging-{www,admin,assets,uploads}.zappyo.games`, with staging game keys
+    starting with `s` and production ones with `g` so one free Origin Rule routes staging. Write the
+    Cloudflare setup (wildcard DNS, Universal SSL, Full strict with one origin certificate, rules by first
+    letter). Verify HTTPS, wildcard routing and isolation between games and the platform before any
+    deployment, and update the architecture and deployment docs.
+  - **Where:** `apps/api` (`GAME_KEY_PREFIX`), `docker-compose.prod.yml`,
+    `infrastructure/production/production.env.example`, `infrastructure/proxy/production/zappyo.conf.template`,
+    `scripts/src/prod-check`, `scripts/src/backup-check`, `scripts/src/release-stack`, `scripts/src/proxy`,
+    `tests/outside-access`, `tests/e2e/scenarios/05-…`, `.github/workflows/deploy.yml`,
+    `infrastructure/cloudflare/README.md`, `kyp/`.
+  - **Depends on:** P8-PL-04, P8-PL-05, P8-PL-09.
+  - **Done when:** the production template answers exactly the one-label hosts of each stack; the
+    production-stack check passes with a certificate for `domain` and `*.domain` only, including the new
+    isolation checks; the docs describe the new names.
+  - **Tests:** `generateGameKey` with a prefix and `GAME_KEY_PREFIX` config tests (`apps/api`);
+    `scripts/src/proxy/production-hosts.test.ts` (which server block answers each name, production and
+    staging values; no production name starts with `s`); `hostsOf` and the certificate names
+    (`scripts/src/prod-check/plan.test.ts`); the outside-access target for production and staging
+    (`target.test.ts`); `tests/outside-access/src/game-isolation.outside.test.ts` and the `__Host-` cookie
+    check in `player-access.outside.test.ts`, run by `pnpm prod:check` (CI's "Production stack check").
+  - **Built (2026-12-19):** the API makes keys
+    starting with `GAME_KEY_PREFIX` (default `g`) for games, drafts and submission previews; the Compose file
+    reads `ZAPPYO_SITE_HOST`, `ZAPPYO_HOST_PREFIX` and `GAME_KEY_PREFIX`, and `GAME_DOMAIN` is
+    `ZAPPYO_DOMAIN`; the production proxy's named hosts use the prefix and its game and preview patterns
+    are `{GAME_KEY_PREFIX}[a-z0-9]{3,31}` directly under the domain, so deeper names are refused at the
+    handshake; the check's test certificate names `zappyo.test` and `*.zappyo.test` only; the check and
+    backup-check fixtures and scenario 5 use `g` keys; the deploy workflow runs the outside checks with
+    staging's names. Docs: [decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)
+    (0016 superseded in part, 0038 points 3 and 18 noted), [../architecture.md](../architecture.md)
+    section 2, [../deployment.md](../deployment.md) sections 2, 4, 5 and 14,
+    [../security.md](../security.md) sections 9.3, 9.6 and 9.7,
+    [../../infrastructure/cloudflare/README.md](../../infrastructure/cloudflare/README.md) rewritten,
+    [../owner-launch-steps.md](../owner-launch-steps.md) 2.3 and 4, the root README (open question 10
+    removed, answer recorded).
+  - **Tests (passed, 2026-12-19), locally:** `apps/api` unit suite (75 files, 762 tests) and the CSRF and
+    games integration tests (7 files, 144); the worker unit suite (36 files, 386) and
+    `disable-game-origin.integration.test.ts` (5); `scripts` (27 files, 233, with the 32 new host cases);
+    `tests/outside-access` unit tests (8) and type check; `packages/game-adapters` (537), `packages/storage`
+    (41), `apps/web` (1051), `apps/admin` (2042), `infrastructure/migrate` (34); type check and lint of every
+    workspace; Prettier. By hand: the real `nginx:1.30-alpine` with the production template, filled with
+    production and then staging values, behind a test certificate for `zappyo.games` and `*.zappyo.games`:
+    every named, game and preview host completed a verified TLS handshake; a game host answered `404` to
+    `/` and `/api/v1/settings` and a preview host `403`; `g….play.zappyo.games`, `admin.g….zappyo.games` and
+    the other stack's names were refused at the handshake. Not run here: `pnpm prod:check`, because this
+    container cannot reach Alpine's package mirror to build the images (`apk upgrade` exits 99); it runs in
+    CI.
+  - **Tests (passed, 2026-12-19), in CI:** run 50494790523 (commit `83a4180`), job "Production stack check":
+    the stack served with a certificate for `zappyo.test` and `*.zappyo.test` only;
+    `game-isolation.outside.test.ts` 16 of 16, the other outside checks 173 passed (the player file skipped in
+    that run, as designed), then `player-access.outside.test.ts` with registered players 5 of 5 (the
+    `__Host-` cookie check included), plain HTTP and the game-file headers through the proxy. The release
+    stack scenarios (with scenario 5's `g` key) passed in the same run. Its one failed job, the admin
+    panel's Chromium tests, was `security-review.spec.ts` sending a contact message: `429` three times, from
+    the shared 300-a-minute public limit that the parallel tests fill from one address, which the helper did
+    not clear. `apps/admin/tests/support/inbox.ts` now clears it too; `security-review.spec.ts` and
+    `inboxes.spec.ts` pass locally on Desktop Chromium (10 tests).
 
 ## Testing summary
 
@@ -801,23 +891,20 @@ Write each one into its step, or in a decision record where it is a real choice.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided; whether they are registered and who holds their DNS is asked in P8-PL-02), and the Turnstile production keys | 2026-12-04 |
-| Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
-| Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
-| P8-PL-08: the test error in the tracker, the alert rules and their delivery, each alert on staging | The owner's Sentry project and DSN (`SENTRY_DSN` for each environment), and where alerts go; staging (P8-PL-04) | 2026-12-17 |
+| P8-PL-02 and everything after it | Hosting choice and the server, from the owner; the Cloudflare account (free plan; the game-host certificate is the free Universal one since [decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)); the Turnstile production keys. The owner's own steps are in [../owner-launch-steps.md](../owner-launch-steps.md) | 2026-12-04 |
+| Launch checklist: policy pages | The owner delegated the policy text to the team: the pages are written (P8-BE-19, 2026-12-19), with `[OWNER: …]` placeholders for the facts only the owner knows. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
+| Launch checklist: real ads | Not at launch: the owner launches without ads and applies to the networks after launch (decision 0038 point 17) | 2026-12-04 |
+| P8-PL-08: the test error in the tracker, the alert rules and their delivery, each alert on staging | The owner's Sentry project and DSN (`SENTRY_DSN`, production only: decision 0038 point 11), and where alerts go; staging (P8-PL-04) | 2026-12-17 |
 | P8-PL-08: source-map upload from CI | The Sentry project and its upload token (a CI secret) | 2026-12-17 |
-| P8-PL-08: uptime checks | The outside uptime checker, chosen before launch (decision 0031) | 2026-12-17 |
 | P8-PL-04: running the stack on staging, the header test and the outside checks against the real hosts | The real server (P8-PL-02, P8-PL-03). Everything else is built and passes `pnpm prod:check` | 2026-12-17 |
 | P8-PL-03: the setup script on a real (throwaway) server, the block storage mount, and a port scan from outside showing only SSH, with 80 and 443 answering through Cloudflare only | The server (P8-PL-02). The script passes ShellCheck and two runs in Ubuntu 24.04 containers | 2026-12-17 |
 | P8-PL-05: the Cloudflare dashboard (DNS, TLS, origin certificates, cache, compression, firewall rules), the zone id and purge token on the server, the cache-status checks and a real purge | The owner's Cloudflare account and zone, and the server. Every setting is written in `infrastructure/cloudflare/README.md`; the purge is built and tested against a stand-in | 2026-12-17 |
 | P8-PL-06: the first push to GHCR and deploy over SSH, a harmless change through the whole pipeline, a broken image rolled back on staging, a release tag to production | The server, the four `DEPLOY_SSH_*` repository secrets and the variable `DEPLOY_PUBLISH_IMAGES=true` (until then the deploy jobs are skipped); the branch rule on `main` (Phase 1 Blocked item), so a red check cannot reach staging | 2026-12-17 |
-| P8-PL-07: a backup to the real off-server store, the timer enabled on the server, and a restore onto a throwaway server with the smoke tests and a game played | The owner's off-server store and its key, the age key pair (kept by the owner and a second person), and the server (P8-PL-02). Everything else is built and passes `pnpm backup:check` against a stand-in store | 2026-12-17 |
-| P8-PL-10: the load test on staging at the agreed traffic level, with large builds processed at the same time | Staging (P8-PL-04) and the owner's traffic level (question 9); the scripts and a local baseline are done (P8-BE-08) | 2026-12-17 |
+| P8-PL-07: a backup to a real off-server store and a restore | Not used at launch: the owner chose no backups ([../decisions/0038-owner-launch-answers.md](../decisions/0038-owner-launch-answers.md) point 4). The backup image stays built and tested in CI | 2026-12-19 |
+| P8-PL-10: the load test on staging at the owner's target (500 active players, 50,000 visits a day, 1,000 connections at once; decision 0038 point 6), with large builds processed at the same time | Staging (P8-PL-04). `tests/load/launch-target.js` runs the target; checked locally at 5 % scale (2026-12-19) | 2026-12-17 |
 | P8-PL-09: the review against the deployed staging hosts (the outside header and access checks on the real website, admin, game, upload and assets hosts, behind Cloudflare) | Staging (P8-PL-04). Everything else in the review is done locally and in CI ([../security.md](../security.md) section 9) | 2026-12-17 |
-| P8-PL-09: the Public Suffix List entry for `play.zappyo.games` | The owner opens the pull request and adds the `_psl` DNS record (step text and [../security.md](../security.md) section 9.6); the domain must be registered first (P8-PL-02) | 2026-12-17 |
-| P8-PL-09: finding F4, an email to an admin on a lockout or a sign-in from a new device | A team decision: build it before launch or accept the audit log alone ([../security.md](../security.md) section 9.6) | 2026-12-17 |
-| P8-PL-12: the timed disaster-recovery rehearsal from nothing to a working site on a real server, against the targets of `deployment.md` section 12 | A throwaway server, the owner's off-server store and the age key (P8-PL-02, P8-PL-03, P8-PL-07); the restore is timed on one machine by `pnpm backup:check` | 2026-12-17 |
-| P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person (owner question 11); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
+| P8-PL-12: the timed disaster-recovery rehearsal | Not used at launch: there are no backups to restore from (decision 0038 point 4) | 2026-12-19 |
+| P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person, after launch (decision 0038 point 15); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
 | P8-PL-11: the first green nightly run of the scenarios on the release images and the admin panel's other projects | A run of `nightly.yml` in CI (the jobs are built; the release images cannot be built on the build computer) | 2026-12-17 |
 | P8-PL-11: the read-only smoke set against staging | Staging (P8-PL-04); it runs from `deploy.yml` after each staging deploy | 2026-12-17 |
 
@@ -854,3 +941,16 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-11: both release-image suites are now green in CI: the scenarios (nightly run 50110265363) and the admin suite (nightly run 50118982428, P8-AD-10 ticked). The step stays open for the smoke set on staging (Blocked). |
 | 2026-12-18 | Added P8-PL-14 (maintenance follow-ups: Dependabot, base images by digest, the seed footer links, `GridSkeleton` removed, two doc fixes), and the follow-up steps P8-BE-15, P8-AD-11, P8-AD-12 and P8-AD-13 in the area plans. |
 | 2026-12-18 | P8-PL-14 ticked: Dependabot ([decision 0037](../decisions/0037-dependency-update-pull-requests.md)), outside images pinned by digest with one list for the CI pulls, the seed footer's Contact us and Submit a game, `GridSkeleton` removed, the HSTS row and the conventions example corrected. |
+| 2026-12-18 | P8-PL-14 follow-up: the release images' runtime stages run `apk upgrade --no-cache` (Trivy found a busybox advisory that no Node image fixes yet; decision 0037, note), and the phone gallery pictures were redrawn for the longer footer. |
+| 2026-12-18 | P8-PL-14: CI green on `16effcd` (run 50218451956, Trivy clean). Dependabot's first run proposed `node:25-alpine`; image entries now ignore major versions, which are planned with a decision record (decision 0037, second note). |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-BE-16 and P8-BE-17, P8-FE-11 and P8-FE-12, P8-AD-14 to P8-AD-16 in the area plans (the accent setting, cross-origin isolation verified, separate database users, the guide pictures). |
+| 2026-12-19 | P8-BE-16, P8-FE-11 and P8-AD-14 ticked: the site accent. Admins choose purple, coral, blue, violet or green in General settings; the website sets it as `data-accent` on every page. |
+| 2026-12-19 | Area plans: P8-FE-12 (cross-origin isolated games, verified with a threaded test game in the five browser projects, [FE-0035](../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)) and P8-AD-15 (the isolation hint) done and ticked. |
+| 2026-12-19 | Area plan: P8-BE-17 ticked: the API and worker connect as `zappyo_app`, which can read and write rows but not change tables; the migrate step creates it and needs `POSTGRES_APP_PASSWORD` on every server ([BE-0044](../backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). P8-FE-12 fix: the production media host no longer sends `Cross-Origin-Resource-Policy` twice. |
+| 2026-12-19 | The owner's launch answers recorded ([decision 0038](../decisions/0038-owner-launch-answers.md)): Cloudflare free plan (the game-host certificate is still the owner's choice, README open question 10), no backups, no uptime service, Cookiebot, F4 accepted, Gmail SMTP, Sentry in production only, launch without ads, second person's checks after launch. Blocked rows for P8-PL-07, P8-PL-08 (uptime), P8-PL-09 (F4) and P8-PL-12 rewritten or removed; `deployment.md` sections 5, 10, 11, 12 and 14 updated; the owner's hand steps in [../owner-launch-steps.md](../owner-launch-steps.md). |
+| 2026-12-19 | P8-PL-10: `tests/load/launch-target.js` runs the owner's target; checked at 5 % scale locally; `public-reads.js` reads a list when the catalogue has no tags. Still waits for staging. |
+| 2026-12-19 | The six Dependabot pull requests reviewed: all safe to merge after `@dependabot rebase`; the owner merges them (decision 0037). The branch rule on `main` could not be set from here (the proxy refuses the rulesets API), so it is an owner step. |
+| 2026-12-19 | Area plan: P8-BE-19 ticked (owner's answer 21): the policy pages are written in full, from a review of comparable game sites' legal pages and the code, with `[OWNER: …]` placeholders for the legal name, address, country, contact email, minimum age, governing law, courts, hosting provider, EU and UK representative and copyright agent. The lawyer's review is still needed before the six legal pages are published. |
+| 2026-12-19 | Area plans: Cookiebot built as the consent tool (owner's answer 9): P8-BE-18, P8-FE-13 and P8-AD-17 ticked ([FE-0036](../frontend/decisions/FE-0036-cookiebot-consent-adapter.md)). Works with ads switched off. The owner's Cookiebot account and Domain Group ID are steps in [../owner-launch-steps.md](../owner-launch-steps.md) section 3.1. |
+| 2026-12-19 | P8-PL-15 added and built (owner's choice: no second domain, no paid certificate; games by ID): every host one label under `zappyo.games`, staging `staging.`/`staging-…` with `s` game keys, the Cloudflare setup rewritten for the free plan, new isolation checks; decision 0039 supersedes the `play.` level and the Public Suffix List entry of decision 0016, whose blocked row is removed. Ticked after CI's production stack check. |
+| 2026-12-19 | P8-PL-15 ticked: CI run 50494790523 passed the production stack check with the new isolation checks; the admin test helper for public posts also clears the shared public per-minute limit (a `429` in that run's admin Chromium job). |

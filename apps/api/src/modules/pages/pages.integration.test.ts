@@ -2,7 +2,7 @@
  * P4-BE-06: CMS pages against a real database — create, edit, publish and unpublish with the stale-edit
  * check and the audit log; reserved slugs; revisions on every save and restoring one; the shared hostile
  * rich-text set stored harmless; the public page (drafts are 404) with its `seo` block; the redirect left by
- * a published page's new slug; cache refreshes; permission refusals.
+ * a published page's new slug; cache refreshes; permission refusals. P8-BE-15: the bin and restore.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -385,19 +385,153 @@ describe('publishing and the public page', () => {
 });
 
 describe('deleting pages', () => {
-  it('soft-deletes the page and its revisions, frees the slug and refreshes a public page', async () => {
+  it('moves the page to the bin with its revisions and SEO row, frees the slug and refreshes a public page', async () => {
     const published = await publish(await createPage());
+    await database.client.seoMetadata.create({
+      data: { entityType: 'CONTENT_PAGE', entityId: published.id, metaTitle: 'Kept' },
+    });
     testApp.cacheRefreshes.length = 0;
     ok(await send('DELETE', `/v1/admin/pages/${published.id}`), 204);
     expect((await send('GET', `/v1/admin/pages/${published.id}`)).statusCode).toBe(404);
     expect((await getPublic(`/v1/pages/${published.slug}`)).statusCode).toBe(404);
+    // Kept while it is in the bin, so a restore brings them back (BE-0043).
     expect(
       await database.client.contentRevision.count({
         where: { entityType: 'CONTENT_PAGE', entityId: published.id },
       }),
-    ).toBe(0);
+    ).toBe(1);
+    expect(await database.client.seoMetadata.count({ where: { entityId: published.id } })).toBe(1);
     expect(testApp.cacheRefreshes.flat()).toContain(`page:${published.slug}`);
     await createPage({ title: 'Again', slug: published.slug });
+  });
+});
+
+describe('the bin (P8-BE-15)', () => {
+  async function binned(body: object = {}): Promise<AdminPage> {
+    const page = await createPage(body);
+    ok(await send('DELETE', `/v1/admin/pages/${page.id}`), 204);
+    return page;
+  }
+
+  it('lists the pages in the bin, newest moved first, and keeps them out of the normal list', async () => {
+    const marker = unique();
+    const first = await binned({ title: `Bin ${marker} one` });
+    const second = await binned({ title: `Bin ${marker} two` });
+    const live = await createPage({ title: `Bin ${marker} live` });
+
+    const bin = PagesBody.parse(
+      ok(await send('GET', `/v1/admin/pages?deleted=only&q=${marker}`)).json(),
+    );
+    expect(bin.data.map((page) => page.id)).toEqual([second.id, first.id]);
+    expect(bin.data[0]?.deletedAt).not.toBeNull();
+    expect(bin.meta.total).toBe(2);
+
+    const listed = PagesBody.parse(ok(await send('GET', `/v1/admin/pages?q=${marker}`)).json());
+    expect(listed.data.map((page) => page.id)).toEqual([live.id]);
+    expect(listed.data[0]?.deletedAt).toBeNull();
+  });
+
+  it('restores a published page as a draft with no schedule, its revisions and SEO row, and an audit entry', async () => {
+    const page = await publish(await edit(await createPage(), { contentHtml: '<p>Two</p>' }));
+    await database.client.seoMetadata.create({
+      data: { entityType: 'CONTENT_PAGE', entityId: page.id, metaTitle: 'Kept' },
+    });
+    ok(await send('DELETE', `/v1/admin/pages/${page.id}`), 204);
+    await database.client.urlRedirect.create({
+      data: { fromPath: `/${page.slug}`, toPath: '/games', statusCode: 301, isAutomatic: true },
+    });
+    testApp.cacheRefreshes.length = 0;
+
+    const restored = PageBody.parse(
+      ok(await send('POST', `/v1/admin/pages/${page.id}/restore`)).json(),
+    ).data;
+    expect(restored).toMatchObject({
+      id: page.id,
+      slug: page.slug,
+      status: 'DRAFT',
+      scheduledPublishAt: null,
+      deletedAt: null,
+      revisionNumber: 2,
+    });
+    expect((await revisionsOf(restored)).meta.total).toBe(2);
+    expect(await database.client.seoMetadata.count({ where: { entityId: page.id } })).toBe(1);
+    // A draft is not public, and its address no longer leads elsewhere.
+    expect((await getPublic(`/v1/pages/${page.slug}`)).statusCode).toBe(404);
+    expect(
+      await database.client.urlRedirect.findUnique({ where: { fromPath: `/${page.slug}` } }),
+    ).toBeNull();
+    // The caches the delete refreshed, and the redirects.
+    expect(testApp.cacheRefreshes).toEqual([['pages', `page:${page.slug}`, 'navigation', 'seo']]);
+    const logged = await database.client.auditLog.findFirst({
+      where: { action: 'pages.restored', entityId: page.id },
+    });
+    expect(logged?.adminUserId).toBe(admin.adminUserId);
+    expect(logged?.details).toMatchObject({
+      before: { status: 'PUBLISHED' },
+      after: { status: 'DRAFT' },
+    });
+  });
+
+  it('restores a scheduled page as a draft without its schedule', async () => {
+    const page = await createPage();
+    const scheduled = PageBody.parse(
+      ok(
+        await send('POST', `/v1/admin/pages/${page.id}/schedule`, {
+          updatedAt: page.updatedAt,
+          publishAt: new Date(Date.now() + 86_400_000).toISOString(),
+        }),
+      ).json(),
+    ).data;
+    ok(await send('DELETE', `/v1/admin/pages/${scheduled.id}`), 204);
+    const restored = PageBody.parse(
+      ok(await send('POST', `/v1/admin/pages/${page.id}/restore`)).json(),
+    ).data;
+    expect(restored).toMatchObject({ status: 'DRAFT', scheduledPublishAt: null });
+  });
+
+  it('refuses to restore a page that is not in the bin (409) or does not exist (404)', async () => {
+    const live = await createPage();
+    const refused = await send('POST', `/v1/admin/pages/${live.id}/restore`);
+    expect(refused.statusCode).toBe(409);
+    expect(errorCode(refused)).toBe('INVALID_STATE_TRANSITION');
+    const missing = await send(
+      'POST',
+      '/v1/admin/pages/01900000-0000-7000-8000-000000000000/restore',
+    );
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('refuses a restore whose slug a live page took meanwhile (409), and changes nothing', async () => {
+    const page = await binned();
+    await createPage({ title: 'Took it', slug: page.slug });
+    const refused = await send('POST', `/v1/admin/pages/${page.id}/restore`);
+    expect(refused.statusCode).toBe(409);
+    expect(ErrorBodySchema.parse(refused.json()).error).toMatchObject({
+      code: 'SLUG_TAKEN',
+      message:
+        'Another page now uses this slug. Change that page’s slug first, then restore this one.',
+    });
+    const row = await database.client.contentPage.findUnique({ where: { id: page.id } });
+    expect(row?.deletedAt).not.toBeNull();
+    expect(
+      await database.client.auditLog.count({
+        where: { action: 'pages.restored', entityId: page.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('needs pages.manage, the permission that deletes a page, for the bin and a restore', async () => {
+    const page = await binned();
+    const seoManager = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
+    expect(
+      (await send('GET', '/v1/admin/pages?deleted=only', undefined, seoManager)).statusCode,
+    ).toBe(403);
+    expect(
+      (await send('POST', `/v1/admin/pages/${page.id}/restore`, undefined, seoManager)).statusCode,
+    ).toBe(403);
+    const editor = await loginAsAdmin(database.client, { permissions: ['pages.manage'] });
+    ok(await send('GET', '/v1/admin/pages?deleted=only', undefined, editor));
+    ok(await send('POST', `/v1/admin/pages/${page.id}/restore`, undefined, editor));
   });
 });
 

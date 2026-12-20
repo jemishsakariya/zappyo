@@ -11,16 +11,13 @@ this file.
 > | Phase | Admin plan status |
 > |---|---|
 > | 1 Foundation | Done (2026-12-05) |
-> | 2 Game management | Every step ticked and tested (P2-AD-24's Unity scenarios with an open-source Unity 6 build, 2026-12-15); the plan stays In progress until the root phase review P2-PL-07 |
+> | 2 Game management | Done (2026-12-19, in the root phase review P2-PL-07); P2-AD-24's Unity scenarios run with an open-source Unity 6 build (2026-12-15) |
 > | 3 Public experience | Done (2026-12-16) |
 > | 4 SEO and CMS | Done (2026-12-16) |
-> | 5 Advertising | Blocked: the real consent tool (P5-AD-09) and the providers' report numbers (P5-AD-10) wait for the owner and the providers; every other step is done and tested |
+> | 5 Advertising | Blocked: the providers' report numbers (P5-AD-10) wait for the providers; every other step is done and tested, and the consent tool is Cookiebot (P8-AD-17) |
 > | 6 Developer submissions | Blocked: every step built and tested; only real email delivery waits for the owner's Gmail details |
 > | 7 Analytics and administration | Blocked: built and tested; ad revenue numbers wait for the providers, the per-region consent rule for the legal review |
-> | 8 Production hardening | In progress. Done and tested: the role matrix on every route, write and gated control (P8-AD-01), session hardening (P8-AD-02), the security review's automated checks (P8-AD-05), the JavaScript budgets and the large-catalogue timings (P8-AD-07), the consistency sweep with its screen-by-screen checklist (P8-AD-08), the whole suite on the release images every night (P8-AD-10), a permission refused mid-action reloads the session (P8-AD-12), the phone note on the upload and preview and the upload limits link (P8-AD-13). Automated part built and tested, a manual part open: the accessibility audit (P8-AD-03, the screen-reader pass), the tablet and phone projects (P8-AD-04, a real phone and tablet), the admin guide (P8-AD-09, an outside reader's walkthrough). Blocked on the owner: the admin host's protection (P8-AD-06); a run behind Cloudflare waits for the hosting choice |
->
-> Known gaps, not built: no bin or Undo for
-> deleted pages and posts ([conventions.md](./conventions.md) section 4).
+> | 8 Production hardening | In progress. Done and tested: the role matrix on every route, write and gated control (P8-AD-01), session hardening (P8-AD-02), the security review's automated checks (P8-AD-05), the JavaScript budgets and the large-catalogue timings (P8-AD-07), the consistency sweep with its screen-by-screen checklist (P8-AD-08), the whole suite on the release images every night (P8-AD-10), a permission refused mid-action reloads the session (P8-AD-12), the phone note on the upload and preview and the upload limits link (P8-AD-13), a bin with Undo for pages and posts (P8-AD-11), the website's accent colour in General settings (P8-AD-14), Cookiebot with its Domain Group ID in the consent settings (P8-AD-17). Automated part built and tested, a manual part open: the accessibility audit (P8-AD-03, the screen-reader pass), the tablet and phone projects (P8-AD-04, a real phone and tablet), the admin guide (P8-AD-09, an outside reader's walkthrough). Blocked on the owner: the admin host's protection (P8-AD-06); a run behind Cloudflare waits for the hosting choice |
 
 ## What the admin panel is
 

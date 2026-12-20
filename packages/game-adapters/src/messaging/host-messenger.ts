@@ -82,7 +82,7 @@ export interface HostMessengerOptions {
   readonly host: HostWindow;
   /** The game frame's window, read on every message: it exists only once the frame is in the page. */
   readonly gameWindow: () => GameWindow | null;
-  /** The game's exact origin, e.g. `https://g7k2m9xq4.play.zappyo.games`. Never `*`. */
+  /** The game's exact origin, e.g. `https://g7k2m9xq4.zappyo.games`. Never `*`. */
   readonly gameOrigin: string;
   /** The SDK features this game may use (its runtime configuration). */
   readonly capabilities: readonly SdkCapability[];

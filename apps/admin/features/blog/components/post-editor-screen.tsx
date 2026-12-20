@@ -12,18 +12,18 @@ import { Button } from '@zappyo/ui';
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
-import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
 import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
 import { SeoFieldsCard } from '@/features/seo';
 import { useCan } from '@/hooks/use-can';
-import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
+import { moveToBinConfirm } from '@/lib/content-bin';
 import { routes } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
-import { blogPostKeys, useBlogPost, useDeleteBlogPost } from '../api/blog-posts.queries';
+import { blogPostKeys, useBlogPost } from '../api/blog-posts.queries';
+import { useMovePostToBin } from '../hooks/use-move-post-to-bin';
 
 import { PostFactsCard } from './post-facts-card';
 import { PostForm } from './post-form';
@@ -42,25 +42,25 @@ export function NewBlogPostScreen(): JSX.Element {
   );
 }
 
-/** Delete, asked first; afterwards the list of posts. */
-function DeletePostButton({ post }: { post: AdminBlogPost }): JSX.Element {
+/** Move to bin, asked first; afterwards the list of posts, with Undo in the toast (P8-AD-11). */
+function MoveToBinButton({ post }: { post: AdminBlogPost }): JSX.Element {
   const router = useRouter();
-  const remove = useDeleteBlogPost();
+  const moveToBin = useMovePostToBin();
+  const confirm = moveToBinConfirm('post', post.title);
   return (
     <ConfirmDialog
-      title={`Delete "${post.title}"?`}
-      description={`${publicPaths.blogPost(post.slug)} shows “Page not found”, and the post’s revisions go with it. Other posts stop listing it as related. This cannot be undone.`}
-      confirmLabel="Delete post"
+      title={confirm.title}
+      description={confirm.description}
+      confirmLabel={confirm.confirmLabel}
       tone="danger"
       trigger={
         <Button variant="danger">
           <Trash2 aria-hidden="true" />
-          Delete
+          Move to bin
         </Button>
       }
       onConfirm={async () => {
-        await remove.mutateAsync(post.id);
-        toast.success(`${post.title} deleted. ${WEBSITE_UPDATE_NOTE}`);
+        await moveToBin(post);
         router.push(routes.blogPosts());
       }}
     />
@@ -104,7 +104,7 @@ function PostEditor({ loaded }: { loaded: AdminBlogPost }): JSX.Element {
                 </Link>
               </Button>
             ) : null}
-            {mayManage ? <DeletePostButton post={post} /> : null}
+            {mayManage ? <MoveToBinButton post={post} /> : null}
           </>
         }
       />

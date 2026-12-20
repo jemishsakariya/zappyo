@@ -57,7 +57,7 @@ describe('website', () => {
   });
 
   it('sends www and plain HTTP to the main address', async () => {
-    const www = await send(target, `www.${hosts.web}`, '/games?page=2');
+    const www = await send(target, hosts.www, '/games?page=2');
 
     expect(www.status).toBe(308);
     expect(www.headers.location).toBe(`https://${hosts.web}/games?page=2`);
@@ -119,7 +119,7 @@ describe('game host', () => {
   it('sends HSTS on a refused request too', async () => {
     const { status, headers } = await send(
       target,
-      `zcheck01.${hosts.gameDomain}`,
+      `${target.sampleGameKey}.${hosts.gameDomain}`,
       '/no-build-here',
     );
 

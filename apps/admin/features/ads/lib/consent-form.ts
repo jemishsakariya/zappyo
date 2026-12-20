@@ -1,13 +1,27 @@
 import {
   ConsentSettingsSchema,
   ConsentToolSchema,
+  COOKIEBOT_ID_REQUIRED_MESSAGE,
+  CookiebotDomainGroupIdSchema,
   WithoutConsentSchema,
   type AdminConsentSettings,
   type SaveConsentSettingsBody,
 } from '@zappyo/validation';
 import { z } from 'zod';
 
-/** The consent form (P5-AD-09). The tool id is a text box: empty means none. */
+/** The message for an id that is not a UUID, as the API says it. */
+function cookiebotIdProblem(toolId: string): string | null {
+  if (toolId === '') {
+    return COOKIEBOT_ID_REQUIRED_MESSAGE;
+  }
+  const result = CookiebotDomainGroupIdSchema.safeParse(toolId);
+  return result.success ? null : (result.error.issues[0]?.message ?? COOKIEBOT_ID_REQUIRED_MESSAGE);
+}
+
+/**
+ * The consent form (P5-AD-09). The tool id is a text box: empty means none. Cookiebot needs its Domain
+ * Group ID, a UUID (P8-AD-17).
+ */
 export const ConsentFormSchema = z
   .object({
     requireConsent: z.boolean(),
@@ -16,6 +30,13 @@ export const ConsentFormSchema = z
     withoutConsent: WithoutConsentSchema,
   })
   .superRefine((values, context) => {
+    if (values.tool === 'COOKIEBOT') {
+      const problem = cookiebotIdProblem(values.toolId);
+      if (problem !== null) {
+        context.addIssue({ code: 'custom', path: ['toolId'], message: problem });
+      }
+      return;
+    }
     if (values.toolId === '' || values.tool === 'NONE') {
       return;
     }

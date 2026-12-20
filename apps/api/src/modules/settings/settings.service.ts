@@ -247,6 +247,7 @@ export function createSettingsService({
       siteName: general.siteName,
       tagline: general.tagline,
       defaultTheme: general.defaultTheme,
+      accent: general.accent,
       branding: {
         logoUrl: mediaUrl(branding.logoKey),
         iconUrl: mediaUrl(branding.iconKey),

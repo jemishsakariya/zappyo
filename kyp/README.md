@@ -14,8 +14,11 @@ to build next. Code and `kyp` must always tell the same story.
 > pages); the admin panel foundation (sign-in, guards, layout shell, building blocks, admin users, roles, My
 > account, dashboard); Dockerfiles for the four apps; CI (the admin panel's tests and the end-to-end
 > scenarios on every browser); and end-to-end scenario 1. Waiting for the owner: the Gmail details for real email, the final domain names, and a
-> branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is in progress**
-> (started 2026-12-06, [plan](./plans/phase-2-game-management.md)): the plans are reviewed (P2-PL-01), the
+> branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is done, with the
+> owner's exception** (2026-12-19, started 2026-12-06, [plan](./plans/phase-2-game-management.md)): Construct
+> and Unity's decompression fallback are not verified, because no build exists, and the owner chose to launch
+> with the tested open-source samples ([decision 0038](./decisions/0038-owner-launch-answers.md) point 14).
+> What it built: the plans are reviewed (P2-PL-01), the
 > test fixtures are generated (P2-PL-02), and ClamAV and the local proxy for game hosts, previews and media
 > run in Compose (P2-PL-03), with an automated test of the headers every kind of game file is served with
 > (P2-PL-04). Backend: the catalogue and game tables exist (P2-BE-01) and every Phase 2 route has its
@@ -53,8 +56,7 @@ to build next. Code and `kyp` must always tell the same story.
 > may upload can read the upload limits, so the panel shows them before a file is chosen (P2-BE-28). A game in
 > the bin can be deleted forever, with its versions and every stored file; if the cleanup cannot be queued,
 > nothing is deleted (P2-BE-29). The backend
-> steps of Phase 2 are done except the check with real game builds (P2-BE-26), which waits for the owner's
-> builds. The website steps have started: the game and the site now share one definition of every message
+> steps of Phase 2 are done, the check with real game builds (P2-BE-26) last. The website steps have started: the game and the site now share one definition of every message
 > they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01). The
 > player's states (waiting, checking, loading, playing, timed out, failed, unsupported, rotate) and the only
 > moves between them are plain tested code, with the loading timeout and the limit of three retries
@@ -178,8 +180,10 @@ to build next. Code and `kyp` must always tell the same story.
 > upload to published and playing, and CI frames a real external game (scenario 15). The security code meets its
 > 95% coverage floors. The Phase 2 docs and the Phase 3 plans were reviewed against the code (P2-PL-07, part
 > 1), which also moved the last hand-written storage keys onto `storageKeys` and audit-logs every preview
-> token. **What is left of Phase 2 waits only for the owner's Construct build and a Unity WebGL build with
-> the decompression fallback.** Every admin panel step of Phase 2 is ticked.
+> token. **Phase 2 closed on 2026-12-19** (P2-PL-06, P2-PL-07, P2-BE-26, P2-FE-15; CI run 50470290464 green
+> on every job): Construct, Unity's decompression fallback and the Unity bridge stay "not verified" until the
+> owner sends a build. Not checked: a very large Unity build on a slow connection and a real phone (checks on
+> real devices come after launch, decision 0038 point 15).
 >
 > **Phase 3 — Public Gaming Experience is done** (2026-12-16, started 2026-12-15 at the owner's request,
 > [plan](./plans/phase-3-public-experience.md)). Its four plans were reviewed against the code first
@@ -256,7 +260,8 @@ to build next. Code and `kyp` must always tell the same story.
 > **Blocked:** sending the AdSense and H5 Games Ads applications (P5-PL-02: they review a live site on its
 > own domain, with the owner's Google accounts); live AdSense and H5 Games Ads delivery and the AdSense
 > host list checked against live reports (P5-FE-07, P5-FE-09, P5-FE-13); the adapter for a Google-certified
-> consent tool, which the owner chooses (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case);
+> consent tool (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case), since built for Cookiebot
+> in Phase 8 (P8-FE-13, P8-AD-17, P8-BE-18);
 > provider report fetching and its numbers (P5-BE-11, P5-AD-10).
 >
 > **Phase 6 — Developer Submission System is built and tested; what is left waits for the owner's Gmail details**
@@ -300,6 +305,10 @@ to build next. Code and `kyp` must always tell the same story.
 > and before each deploy; `pnpm backup:check` backs up a stack, restores it into a new one and plays a game
 > from it (P8-PL-07 waits for the owner's store and the server). Migrations are checked for live-database
 > safety and the restore is timed (P8-BE-11 waits for staging).
+> Database users (2026-12-19, [BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)):
+> in production the API and the worker connect as `zappyo_app`, which reads and writes rows but cannot change
+> the schema; the migrate step creates or resets it after every migration, and only it and the backup use
+> the owner (P8-BE-17; the stack with both users is started by `pnpm prod:check` in CI).
 > Runbooks (2026-12-17): [runbooks.md](./runbooks.md) has every runbook the phase lists (deploy, roll back,
 > restore, rotate a secret, a dependency down, a stuck or failed build, a queue backing up, storage full,
 > Redis lost, a failed migration, a game or all ads switched off, a lost two-factor device, a malicious game,
@@ -308,7 +317,8 @@ to build next. Code and `kyp` must always tell the same story.
 > Security review (2026-12-17): every protection in [security.md](./security.md) is matched to its code and
 > test in its section 9, with the hand attacks automated (a hostile game on every browser, a player session
 > on every admin route) and each host's policy reviewed; no high-severity finding. P8-PL-09 waits for
-> staging, the owner's Public Suffix List request and a team decision on admin sign-in alerts.
+> staging (the Public Suffix List request was withdrawn by [decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md); admin sign-in alerts
+> were settled by decision 0038 point 8).
 >
 > End-to-end on the release images (2026-12-17, [decision 0034](./decisions/0034-scenarios-on-the-release-images.md)):
 > `pnpm release-stack` starts the release images in `docker-compose.prod.yml` with the test settings of
@@ -316,6 +326,12 @@ to build next. Code and `kyp` must always tell the same story.
 > and phone project against it, with the admin panel's other projects; a read-only smoke set
 > (`pnpm test:smoke`) runs after each staging deploy (P8-PL-11 waits for the first green nightly run and
 > for staging).
+>
+> Follow-ups (2026-12-19): admins choose the website's accent colour (purple, coral, blue, violet or green)
+> in General settings, and every page uses it (P8-BE-16, P8-FE-11, P8-AD-14). Cookiebot is the consent
+> tool (owner's answer 9): admins choose it and enter its Domain Group ID, and the website loads it and
+> follows its answer, with ads on or off (P8-BE-18, P8-FE-13, P8-AD-17,
+> [FE-0036](./frontend/decisions/FE-0036-cookiebot-consent-adapter.md)).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).
@@ -392,6 +408,7 @@ kyp/
 ├── getting-started.md         How to run the project on your machine
 ├── deployment.md              How it runs in production
 ├── runbooks.md                Step-by-step instructions for production: deploy, restore, incidents
+├── owner-launch-steps.md      What the owner does by hand before launch: keys, settings, checks
 ├── glossary.md                Words we use and what they mean
 ├── decisions/                 Project-wide technical decisions (one file each)
 ├── plans/                     Phase plans: step-by-step work with tests and status
@@ -478,10 +495,9 @@ The numbers stay fixed so that plans can refer to them; gaps are questions alrea
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 3 | **Game builds for testing:** Unity WebGL with the decompression fallback, one made with our Unity bridge, and Construct. The owner will send them later. Unity WebGL with Brotli files is covered by an open-source Unity 6 build, and Gzip and uncompressed by variants re-packed from it (verified 2026-12-15, decision 0023); Unity exports in those two modes are still welcome. Phaser and HTML5 Canvas are covered by our own example builds (verified 2026-12-12); Godot, PlayCanvas and Three.js by open-source samples (verified 2026-12-14, [decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)); the external game by a MarketJS demo game in CI (decision 0022). Construct has no open-source export. | Phase 2 |
-| 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
-| 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
-| 7 | **Hosting.** Not decided yet (asked again 2026-12-17). Everything is written for a plain Ubuntu server; staging runs as a second Compose project on the same server ([decision 0031](./decisions/0031-phase-8-production-rules.md)). | Phase 8 |
+| 5 | **Gmail credentials.** Gmail is the chosen SMTP server (confirmed 2026-12-19, [decision 0038](./decisions/0038-owner-launch-answers.md) point 9). The owner puts the Gmail address and an app password in the server's environment file themselves — never typed into chat or committed; the steps are in [owner-launch-steps.md](./owner-launch-steps.md). | Launch, for real sending. Development uses a local mail catcher |
+| 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet. Zappyo launches without ads and the owner applies after launch (2026-12-19, decision 0038 point 17); the consent tool is Cookiebot (point 7). | After launch, for real ads. The ad system is built and tested without them |
+| 7 | **Hosting.** The owner chooses the server later, preferring free or cheap services (2026-12-19, decision 0038 point 1). Everything is written for a plain Ubuntu server; staging runs as a second Compose project on the same server ([decision 0031](./decisions/0031-phase-8-production-rules.md)). | Phase 8 |
 | 9 | **Optional: vector (SVG) logo files**, the icon with a transparent background, and the logo font's name. The WebP files received work; SVG stays sharp at every size. Not blocking. | Phase 3, nice to have |
 
 ## 8. Answers the owner has given
@@ -519,3 +535,5 @@ A record of what was decided and where it is written down.
 | 2026-12-15 | Make re-packed Gzip and uncompressed Unity variants from the sample. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |
 | 2026-12-15 | Start Phase 3 development. | The "Current state" line at the top, [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) |
 | 2026-12-16 | Start Phase 4 development. | The "Current state" line at the top, [plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md) |
+| 2026-12-19 | Launch answers: hosting and budget later; domain most probably `zappyo.games`; Cloudflare free plan; no backups; no uptime service; load target 500 players, 50,000 visits a day, 1,000 requests at once; Cookiebot; F4 accepted (audit log enough); Gmail SMTP; Turnstile; Sentry in production only; branch rule, deploy settings, keys and validators done by the owner from written steps; launch with the open-source engine samples; second person's checks after launch; legal pages researched and written; launch without ads; Public Suffix List after the domain; review the Dependabot pull requests; delete leftover test data. | [decisions/0038](./decisions/0038-owner-launch-answers.md), [owner-launch-steps.md](./owner-launch-steps.md), [deployment.md](./deployment.md) |
+| 2026-12-19 | No second domain and no paid certificate: every host one label under `zappyo.games` on Cloudflare's free Universal certificate, with the admin panel on `admin.zappyo.games`, staging on `staging.zappyo.games`, and each game on a host named by its ID (first the slug was chosen, then the ID): `{gameKey}.zappyo.games`. No nested names. Verify HTTPS, wildcard routing and isolation before deployment. | [decisions/0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md), [architecture.md](./architecture.md) section 2, [deployment.md](./deployment.md) sections 2, 4 and 5, [security.md](./security.md) section 9.7, [infrastructure/cloudflare/README.md](../infrastructure/cloudflare/README.md) |

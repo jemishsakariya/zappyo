@@ -1,7 +1,7 @@
 /**
  * The Three.js and PlayCanvas sample games (`tests/fixtures/samples/`, P2-PL-02): small games of ours, with
  * the engine copied in from its npm package (both MIT), the way a developer ships it. The Godot sample needs
- * a download and an export, so it is made apart (`godot-sample.ts`).
+ * a download and an export, so it is made apart (`godot-sample.ts`). The threaded test game has no engine.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -44,4 +44,12 @@ export function npmSampleFiles(name: NpmSampleName): ZipEntry[] {
     data: readFileSync(join(PACKAGE_FOLDER, 'node_modules', from)),
   }));
   return [...folderFiles(join(SAMPLES_FOLDER, name)), ...engine];
+}
+
+/**
+ * The threaded test game (`samples/threaded-worker`, P8-FE-12): a page and a worker of ours that share
+ * memory through `SharedArrayBuffer` and `Atomics`, for the cross-origin isolation tests. No engine.
+ */
+export function threadedSampleFiles(): ZipEntry[] {
+  return folderFiles(join(SAMPLES_FOLDER, 'threaded-worker'));
 }

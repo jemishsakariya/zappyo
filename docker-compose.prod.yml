@@ -35,7 +35,7 @@ x-app: &app
 services:
   proxy:
     <<: *hardening
-    image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    image: nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     read_only: true
     # The master process starts as root to read the certificate and drops to the nginx user; it listens on
     # unprivileged ports inside the container, so it needs no NET_BIND_SERVICE.
@@ -62,7 +62,10 @@ services:
     environment:
       NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/conf.d
       ZAPPYO_DOMAIN: ${ZAPPYO_DOMAIN:?}
-      PROXY_GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      ZAPPYO_SITE_HOST: ${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ZAPPYO_HOST_PREFIX: ${ZAPPYO_HOST_PREFIX:-}
+      GAME_KEY_PREFIX: ${GAME_KEY_PREFIX:-g}
+      PROXY_GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       PROXY_GARAGE_WEB_ROOT_DOMAIN: web.garage.localhost
       API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
@@ -112,15 +115,15 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
       API_INTERNAL_URL: http://api:4000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
       API_WEBSITE_SECRET: ${API_WEBSITE_SECRET:?}
       WEB_ALLOW_INDEXING: ${WEB_ALLOW_INDEXING:-false}
       WEB_ENABLE_GALLERY: 'false'
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      STORAGE_UPLOAD_ORIGIN: https://uploads.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      STORAGE_UPLOAD_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}uploads.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       BOT_CHECK_SITE_KEY: ${BOT_CHECK_SITE_KEY:?}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -143,16 +146,16 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
       API_INTERNAL_URL: http://api:4000
       ADMIN_API_REWRITE: 'false'
       ADMIN_ENABLE_GALLERY: 'false'
       # Origins only, for the admin panel's Content Security Policy; it never reads a storage key.
       STORAGE_ENDPOINT: http://garage:3900
-      STORAGE_PUBLIC_ENDPOINT: https://uploads.${ZAPPYO_DOMAIN}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_PUBLIC_ENDPOINT: https://${ZAPPYO_HOST_PREFIX:-}uploads.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       SENTRY_DSN: ${SENTRY_DSN:-}
     tmpfs:
@@ -177,11 +180,12 @@ services:
       # Only our proxy's X-Forwarded-For and X-Request-Id are believed; it passes the visitor's address,
       # which it takes from Cloudflare only on Cloudflare's own ranges (proxy/production/cloudflare-ips.conf).
       API_TRUSTED_PROXIES: ${ZAPPYO_PROXY_ADDRESS:?}
-      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      # The app role: rows only, never the schema (BE-0044); the migrate step creates it.
+      DATABASE_URL: postgresql://zappyo_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/zappyo
       DATABASE_POOL_MAX: ${API_DATABASE_POOL_MAX:-10}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
       API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
       API_WEBSITE_SECRET: ${API_WEBSITE_SECRET:?}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
@@ -191,7 +195,7 @@ services:
       BOT_CHECK_MODE: turnstile
       BOT_CHECK_SECRET_KEY: ${BOT_CHECK_SECRET_KEY:?}
       STORAGE_ENDPOINT: http://garage:3900
-      STORAGE_PUBLIC_ENDPOINT: https://uploads.${ZAPPYO_DOMAIN}
+      STORAGE_PUBLIC_ENDPOINT: https://${ZAPPYO_HOST_PREFIX:-}uploads.${ZAPPYO_DOMAIN}
       STORAGE_REGION: garage
       STORAGE_ACCESS_KEY_ID: ${STORAGE_API_ACCESS_KEY_ID:?}
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_API_SECRET_ACCESS_KEY:?}
@@ -199,9 +203,11 @@ services:
       STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
       STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
+      # New game keys start with this letter: g in production, s on staging (decision 0039).
+      GAME_KEY_PREFIX: ${GAME_KEY_PREFIX:-g}
       SENTRY_DSN: ${SENTRY_DSN:-}
     networks: [edge, data]
     deploy:
@@ -223,11 +229,12 @@ services:
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      # The app role, as the API (BE-0044).
+      DATABASE_URL: postgresql://zappyo_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/zappyo
       DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-10}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
       API_INTERNAL_URL: http://api:4000
       API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?}
       WEB_INTERNAL_URL: http://web:3000
@@ -259,8 +266,8 @@ services:
       STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
       STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       SENTRY_DSN: ${SENTRY_DSN:-}
       # The operations health check reads the origin certificate's expiry (BE-0041); only the certificate
@@ -293,8 +300,10 @@ services:
           cpus: '2'
           memory: ${ZAPPYO_WORKER_MEMORY:-1536M}
 
-  # One-off: prepares storage, applies the migrations and loads the reference data, then exits. The API and
-  # the worker start only after it succeeded. Invite the first admin once with
+  # One-off: prepares storage, applies the migrations, creates or updates the app role zappyo_app (its
+  # password and rights) and loads the reference data, then exits. It is the only service that connects as
+  # the owner `zappyo` besides the backup. The API and the worker start only after it succeeded. Invite the
+  # first admin once with
   #   docker compose -p zappyo -f docker-compose.prod.yml --env-file … run --rm migrate first-admin
   migrate:
     <<: *app
@@ -307,6 +316,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://zappyo:${POSTGRES_PASSWORD:?}@postgres:5432/zappyo
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
       GARAGE_ADMIN_URL: http://garage:3903
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
       STORAGE_API_ACCESS_KEY_ID: ${STORAGE_API_ACCESS_KEY_ID:?}
@@ -321,11 +331,11 @@ services:
       STORAGE_BUCKET_QUARANTINE: ${STORAGE_BUCKET_QUARANTINE:-zappyo-quarantine}
       STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
       STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
-      STORAGE_MEDIA_PUBLIC_BASE_URL: https://assets.${ZAPPYO_DOMAIN}
-      GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
+      STORAGE_MEDIA_PUBLIC_BASE_URL: https://${ZAPPYO_HOST_PREFIX:-}assets.${ZAPPYO_DOMAIN}
+      GAME_DOMAIN: ${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
-      WEB_ORIGIN: https://${ZAPPYO_DOMAIN}
-      ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
+      WEB_ORIGIN: https://${ZAPPYO_SITE_HOST:-${ZAPPYO_DOMAIN}}
+      ADMIN_ORIGIN: https://${ZAPPYO_HOST_PREFIX:-}admin.${ZAPPYO_DOMAIN}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
     networks: [data]
     deploy:
@@ -353,6 +363,7 @@ services:
       garage:
         condition: service_healthy
     environment:
+      # The owner: pg_dump reads every table, and a restore makes them (BE-0044).
       PGHOST: postgres
       PGPORT: '5432'
       PGUSER: zappyo

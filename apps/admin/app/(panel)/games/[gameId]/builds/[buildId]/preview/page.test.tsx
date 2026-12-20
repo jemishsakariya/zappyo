@@ -12,7 +12,7 @@ vi.mock('@/lib/permissions.server', () => permissions);
 vi.mock('@/lib/env', () => ({
   getEnv: () => ({
     adminOrigin: 'https://admin.zappyo.games',
-    gameDomain: 'play.zappyo.games',
+    gameDomain: 'zappyo.games',
     gameDomainProtocol: 'https',
   }),
 }));
@@ -33,7 +33,7 @@ describe('the /games/[gameId]/builds/[buildId]/preview page', () => {
     expect(page.props).toEqual({
       buildId: 'build-1',
       hosting: {
-        gameDomain: 'play.zappyo.games',
+        gameDomain: 'zappyo.games',
         protocol: 'https',
         siteOrigin: 'https://admin.zappyo.games',
       },

@@ -44,8 +44,9 @@ records.
 | `STORAGE_BUCKET_MEDIA` | Bucket for images and other media | `zappyo-media` |
 | `STORAGE_MEDIA_PUBLIC_BASE_URL` | Public base URL that media keys are joined to | `http://localhost:8080` |
 | `STORAGE_UPLOAD_TEST_ORIGINS` | Local and CI only, read by `pnpm storage:bootstrap`: comma-separated browser origins added to the quarantine CORS rule, for the browser tests' own admin origin (3101) and website origin (3100, the developer submission form, Phase 6), and the end-to-end scenarios' website (3102, scenarios 16 and 17). Never set in production | `http://localhost:3101,http://localhost:3100,http://localhost:3102` |
-| `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally). Production: `play.zappyo.games` | `games.localhost:8080` |
+| `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally). Production: `zappyo.games` ([decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)) | `games.localhost:8080` |
 | `GAME_DOMAIN_PROTOCOL` | `https` in production, `http` locally | `http` |
+| `GAME_KEY_PREFIX` | Read by the API only: the first letter of every new game key and submission preview key, so a game host shows its stack. `g` in production, `s` on staging ([decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)) | `g` (the default) |
 
 All of them are listed in `.env.example`, validated at startup, and read only by the config module. The
 admin panel also reads `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT` and `STORAGE_MEDIA_PUBLIC_BASE_URL`,

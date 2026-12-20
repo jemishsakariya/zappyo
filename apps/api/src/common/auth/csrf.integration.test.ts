@@ -20,7 +20,7 @@ const database = useTestDatabase();
 const redis = useTestRedis();
 
 /** A game served from its own host under the game domain (decision 0016). */
-const GAME_HOST_ORIGIN = 'https://k7q2m9x4.play.zappyo.test';
+const GAME_HOST_ORIGIN = 'https://k7q2m9x4.zappyo.test';
 
 let session: CreatedAdminSession;
 

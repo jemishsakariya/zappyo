@@ -28,7 +28,7 @@ protections are in [../security.md](../security.md); this file covers what the f
 This is the most important rule. Full design: [game-player.md](./game-player.md).
 
 - A game is **never** served from the website's own origin. It runs on its own host under the game domain
-  (`{gameKey}.play.zappyo.games`), one host per game ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
+  (`{gameKey}.zappyo.games`), one host per game ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md), [decision 0039](../decisions/0039-game-hosts-one-label-under-zappyo-games.md)).
 - The iframe always has a `sandbox` attribute. `allow-top-navigation`, `allow-modals`, `allow-downloads`
   and `allow-popups-to-escape-sandbox` are never given.
 - `allow-same-origin` is given only because the game's origin is never the website's origin, so the game
@@ -44,6 +44,12 @@ This is the most important rule. Full design: [game-player.md](./game-player.md)
     (runtime config, admin-chosen from that allowlist) include them. Nothing else, ever.
   - `allow`: `fullscreen` when the game allows it, `gamepad`, `autoplay`, the features of each permission
     the game has (motion sensors, microphone, camera, clipboard write), and `cross-origin-isolated`.
+- The game page of a game with cross-origin isolation on is itself isolated: `proxy.ts` sends it
+  `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, no other page
+  gets them, the page has no ads, and arriving on it or leaving it is a full page load
+  ([FE-0035](./decisions/FE-0035-cross-origin-isolated-game-pages.md)). The request header
+  `x-zappyo-page-isolation` that tells the page render is set only by the proxy; a visitor's own copy is
+  removed.
 - The builder refuses a game URL on the framing page's own host (`same-host-as-site`), and an external URL
   that is not `https` on the default port or that carries a user name or password.
 - The website builds the game URL only from the game key, build id and entry point returned by the API.
@@ -156,7 +162,11 @@ Rules:
   `adCspSources` in `@zappyo/ad-providers` (`PROVIDER_CSP_SOURCES`, `CONSENT_TOOL_CSP_SOURCES`) to
   `script-src`, `frame-src`, `img-src` and `connect-src`; a disabled provider adds nothing. Only
   `adsense_display` has hosts today (`internal_promo` and `test` load nothing from outside; `h5_games_ads`
-  runs inside the game document). The AdSense list is our reading of the hosts its code uses and is checked
+  runs inside the game document). The consent tool `COOKIEBOT` (P8-FE-13,
+  [FE-0036](./decisions/FE-0036-cookiebot-consent-adapter.md)) adds `https://consent.cookiebot.com` and
+  `https://consentcdn.cookiebot.com` to `script-src` and `connect-src`, the CDN to `frame-src`, and
+  `https://imgsct.cookiebot.com` and the CDN to `img-src`, only while it is chosen; `NONE` and `STUB` add
+  nothing. Its `<script>` carries the nonce, and Cookiebot puts that nonce on the scripts and styles it adds. The AdSense list is our reading of the hosts its code uses and is checked
   against the policy's reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
   nonce with `'strict-dynamic'` instead, which this policy does not use. The one setting source
   (`createCspSettingsSource`, `fetchCspSettings`) reads trusted domains and ad sources together.
@@ -288,6 +298,10 @@ Rules:
   adds `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` only when a protected form
   shows its widget, gives up after 15 seconds, and then says so with Try again. It is a security measure,
   not advertising, so it does not wait for consent.
+- On a cross-origin isolated game page (FE-0035) the browser blocks any script or frame from another site
+  that does not allow it (`Cross-Origin-Resource-Policy`, or a frame's own COEP). The consent tool, Google
+  Analytics and the bot check in the report dialog may not load there; this is not verified, as tests never
+  reach Google or Cloudflare.
 
 ## 10. Data on the device
 

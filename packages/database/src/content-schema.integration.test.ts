@@ -309,12 +309,22 @@ describe('rows without a foreign key', () => {
     expect(await database.navigationItem.count({ where: { target: otherCategory.id } })).toBe(1);
   });
 
-  it('go with a deleted page: its SEO row, menu links and revisions', async () => {
+  /** A page with an SEO row, a report row, a menu link and a revision. */
+  async function pageWithRows() {
     const page = await database.contentPage.create({
       data: { slug: `page-${unique()}`, title: 'About us', contentHtml: '<p>About</p>' },
     });
     const menu = await createMenu();
     await database.seoMetadata.create({ data: { entityType: 'CONTENT_PAGE', entityId: page.id } });
+    await database.seoReportItem.create({
+      data: {
+        entityType: 'CONTENT_PAGE',
+        entityId: page.id,
+        field: 'metaTitle',
+        reportType: 'MISSING_METADATA',
+        problem: 'MISSING',
+      },
+    });
     await database.navigationItem.create({
       data: { menuId: menu.id, label: 'About', linkType: 'PAGE', target: page.id },
     });
@@ -327,12 +337,59 @@ describe('rows without a foreign key', () => {
         contentHtml: page.contentHtml,
       },
     });
+    return page;
+  }
+
+  it('leave a page in the bin its SEO row and revisions, and take its menu links and report rows (P8-BE-15)', async () => {
+    const page = await pageWithRows();
 
     await database.contentPage.update({ where: { id: page.id }, data: { deletedAt: new Date() } });
+
+    expect(await seoRowCount('CONTENT_PAGE', page.id)).toBe(1);
+    expect(await database.contentRevision.count({ where: { entityId: page.id } })).toBe(1);
+    expect(await database.navigationItem.count({ where: { target: page.id } })).toBe(0);
+    expect(await database.seoReportItem.count({ where: { entityId: page.id } })).toBe(0);
+  });
+
+  it('go with a page deleted for good: its SEO row, menu links and revisions', async () => {
+    const page = await pageWithRows();
+
+    await database.contentPage.delete({ where: { id: page.id } });
 
     expect(await seoRowCount('CONTENT_PAGE', page.id)).toBe(0);
     expect(await database.navigationItem.count({ where: { target: page.id } })).toBe(0);
     expect(await database.contentRevision.count({ where: { entityId: page.id } })).toBe(0);
+  });
+
+  it('leave a post in the bin its SEO row and revisions, and take its report rows (P8-BE-15)', async () => {
+    const post = await database.blogPost.create({
+      data: { slug: `post-${unique()}`, title: 'News', contentHtml: '<p>News</p>' },
+    });
+    await database.seoMetadata.create({ data: { entityType: 'BLOG_POST', entityId: post.id } });
+    await database.seoReportItem.create({
+      data: {
+        entityType: 'BLOG_POST',
+        entityId: post.id,
+        field: 'metaTitle',
+        reportType: 'MISSING_METADATA',
+        problem: 'MISSING',
+      },
+    });
+    await database.contentRevision.create({
+      data: {
+        entityType: 'BLOG_POST',
+        entityId: post.id,
+        revisionNumber: 1,
+        title: post.title,
+        contentHtml: post.contentHtml,
+      },
+    });
+
+    await database.blogPost.update({ where: { id: post.id }, data: { deletedAt: new Date() } });
+
+    expect(await database.seoMetadata.count({ where: { entityId: post.id } })).toBe(1);
+    expect(await database.contentRevision.count({ where: { entityId: post.id } })).toBe(1);
+    expect(await database.seoReportItem.count({ where: { entityId: post.id } })).toBe(0);
   });
 });
 

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — the open steps wait for the owner's Construct build and a Unity WebGL build with the decompression fallback; Unity with Brotli files (an open-source build) and with Gzip and no compression (re-packed from it) are verified (2026-12-15) |
+| **Status** | Done, with exceptions accepted by the owner (2026-12-19, [decision 0038](../decisions/0038-owner-launch-answers.md) point 14): Construct and Unity's decompression fallback are not verified, because no build exists; every other engine is verified with a real build (our own games and open-source samples) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -219,7 +219,7 @@ important phase: it delivers the core promise of the platform.
     and WebKit and Phone Chromium and WebKit. Every listed scenario now passes in CI on the desktop
     projects, and the player ones on the phone projects too.
 
-- [ ] **P2-PL-06 — Engine verification record**
+- [x] **P2-PL-06 — Engine verification record**
   - **Do:** For each engine in the spec, run a real representative build through upload, processing,
     preview and play. Record the result in a table in
     [../backend/game-pipeline.md](../backend/game-pipeline.md): engine, build used, date, result, notes.
@@ -249,8 +249,24 @@ important phase: it delivers the core promise of the platform.
   - **Status (2026-12-15, later):** at the owner's request the Gzip and uncompressed rows are filled with
     variants re-packed from the Unity sample (marked "re-packed", not Unity exports). Only the Unity
     decompression-fallback row and Construct stay `Blocked — no build available`.
+  - **Done (2026-12-19):** the owner chose to launch with the tested open-source samples; Construct and
+    Unity's decompression fallback stay "not verified" and the owner sends builds later if needed
+    ([decision 0038](../decisions/0038-owner-launch-answers.md) point 14). So no build is expected any more,
+    and the record is complete: section 15 of [../backend/game-pipeline.md](../backend/game-pipeline.md)
+    has every engine either verified with a real run (HTML5 Canvas and Phaser with our own games; Godot,
+    PlayCanvas and Three.js with open-source samples; Unity WebGL with Brotli with an open-source Unity 6
+    build, and with Gzip and no compression re-packed from it; the external game's page loading in CI) or
+    marked "Not verified — no build" with the owner's answer (Construct, Unity's decompression fallback):
+    the "Blocked — no build available" this step allows, worded "Not verified" now that no build is
+    awaited. Neither of those two is called verified anywhere.
+  - **Tests (passed, 2026-12-19):** the recorded runs pass again in CI run 50470290464 (commit 2d75caa,
+    2026-12-19, all 12 jobs green): in "Browser tests (scenarios, all browsers)" all of
+    `tests/e2e/real-builds/` passed on the five projects, 88 passed and 12 skipped (the WebGL samples in
+    headless Firefox, which has no WebGL; there the tests check the player's message), scenario 3 (the Unity
+    uploads in `engine-samples-preview.spec.ts`) among them, and scenario 15 passed on all five; the worker's
+    `process-build.integration.test.ts` passed (108 of 108) in "Integration tests".
 
-- [ ] **P2-PL-07 — Phase review and kyp update**
+- [x] **P2-PL-07 — Phase review and kyp update**
   - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
     plans against what was built.
   - **Where:** `kyp/`.
@@ -266,6 +282,20 @@ important phase: it delivers the core promise of the platform.
     `game_builds.preview_issued`). The roadmap and the "Current state" line are updated. **Stays open** until
     the Unity WebGL and Construct builds are verified (P2-PL-05 scenario 3, P2-PL-06, P2-BE-26, P2-FE-15,
     P2-AD-24); then the last status lines are updated and this step is ticked.
+  - **Done, part 2 (2026-12-19):** the owner's answer ([decision 0038](../decisions/0038-owner-launch-answers.md)
+    point 14: launch with the open-source samples) ends the wait, so the phase is closed. P2-PL-06, P2-BE-26
+    and P2-FE-15 are ticked with the two engine cases recorded as not verified; the four plans' status,
+    definition of done and blocked items, the roadmap ([README.md](./README.md)), the "Current state" line
+    ([../README.md](../README.md)), the area READMEs and plan indexes, the engine tables
+    ([../backend/game-pipeline.md](../backend/game-pipeline.md) section 15 and its status table,
+    [../frontend/game-player.md](../frontend/game-player.md) section 14) and the testing docs
+    ([../testing.md](../testing.md), [../backend/testing.md](../backend/testing.md),
+    [../frontend/testing.md](../frontend/testing.md), [../adminpanel/testing.md](../adminpanel/testing.md))
+    now say so, and [decision 0023](../decisions/0023-open-source-engine-samples-as-test-builds.md) has a
+    dated note. The Phase 3 plans were reviewed in
+    part 1 (Phase 3 is done since 2026-12-16). Not done: the manual checks in the testing summary (a Unity
+    build of hundreds of MB on a slow connection, a real phone): no such build exists, and checks on real
+    devices wait until after launch (decision 0038 points 14 and 15); every automated test passes.
 
 ## Testing summary
 
@@ -278,13 +308,13 @@ important phase: it delivers the core promise of the platform.
 
 ## Exit criteria — Phase 2 is done when
 
-- [ ] All steps in this plan and the three area plans are ticked.
+- [x] All steps in this plan and the three area plans are ticked. (2026-12-19: P2-PL-06, P2-PL-07, P2-BE-26 and P2-FE-15 last, after the owner's answer in [decision 0038](../decisions/0038-owner-launch-answers.md) point 14; Construct and Unity's decompression fallback are not verified, as that answer accepts.)
 - [x] An admin can take a real Unity WebGL ZIP from upload to published and playing, without touching code. (2026-12-15, with the open-source Unity 6 Brotli build: `real-builds/game-page.spec.ts` uploads it on the Builds tab, the worker processes it, it is made live, every publish requirement is filled after processing so the worker's Unity settings are kept, Publish is pressed on the Publication tab, and it plays on the game page until Unity has started. Passes on Desktop Chromium and WebKit and Phone Chromium and WebKit; skipped in Firefox, which has no WebGL here. Passed in CI too: CI run 49490592686, commit 6db8063. The owner's Unity builds will be checked the same way when they come.)
 - [x] Uploading a new version does not interrupt the live one; rollback is instant. (Scenarios 9 and 10, 2026-12-12.)
 - [x] A traversal archive, a ZIP bomb, a symlink archive and the EICAR file are all rejected, with a clear message. (Scenario 22 on the five browser projects, 2026-12-12.)
 - [x] Draft and preview builds cannot be opened without a valid token. (Scenario 21, 2026-12-12.)
 - [x] The header test passes for every Unity file type. (P2-PL-04 with the header samples, 2026-12-06; checked again with a real Unity 6 Brotli build in P2-BE-26, 2026-12-15, and with the owner's Unity builds when they come.)
-- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15: Canvas and Phaser verified 2026-12-12; Godot, PlayCanvas and Three.js with open-source samples and the external game's page loading, 2026-12-14; Unity WebGL with Brotli files with an open-source Unity 6 build, 2026-12-15; Unity's other modes and Construct blocked on the owner's builds.)
+- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15: Canvas and Phaser verified 2026-12-12; Godot, PlayCanvas and Three.js with open-source samples and the external game's page loading, 2026-12-14; Unity WebGL with Brotli files with an open-source Unity 6 build, 2026-12-15; Unity's other modes and Construct blocked on the owner's builds. 2026-12-19: Gzip and uncompressed Unity are verified with variants re-packed from that build; Construct and the decompression fallback are "Not verified — no build", the owner's choice, decision 0038 point 14.)
 
 ## Docs to update when this plan is finished
 
@@ -297,7 +327,7 @@ important phase: it delivers the core promise of the platform.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-PL-02, P2-PL-06 (Unity fallback; Construct) | A Unity WebGL build with the decompression fallback and a Construct build from the owner (Unity Gzip and uncompressed are verified with variants re-packed from the open-source sample, 2026-12-15). Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14), and Unity WebGL with Brotli files with an open-source Unity 6 build (2026-12-15); Construct has no open-source export, and no open-source Unity build exists in the other modes. | 2026-12-04 |
+| — | Nothing. Until 2026-12-19, P2-PL-02 and P2-PL-06 waited for a Construct build and a Unity WebGL build with the decompression fallback; the owner chose to launch with the open-source samples ([decision 0038](../decisions/0038-owner-launch-answers.md) point 14), so those two stay not verified. If the owner sends either build later, it is tested the same way and its row in [../backend/game-pipeline.md](../backend/game-pipeline.md) section 15 is filled (P8-FE-06). | — |
 
 ## Change log
 
@@ -325,3 +355,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-15 | P2-PL-02: the Unity sample's download now has time limits and retries (`tests/fixtures/src/unity-sample.ts`), after CI run 49488108065 could not reach deml.io for two minutes and failed the worker's three Unity tests. |
 | 2026-12-15 | CI run 49490592686 (commit 6db8063) passed every job, with the panel-published Unity test and the worker's Unity tests. |
 | 2026-12-15 | P2-PL-02: a Unity sample file whose SHA-256 does not match is downloaded again, up to three times, before the test fails (`tests/fixtures/src/unity-sample.ts`). CI run 49542422787 got other content with status 200 for `index.html` once, while the site served the pinned file to everyone else. |
+| 2026-12-19 | Phase 2 closed after the owner's answer of 2026-12-19 ([decision 0038](../decisions/0038-owner-launch-answers.md) point 14: launch with the tested open-source samples). P2-PL-06 and P2-PL-07 ticked, with the area plans' P2-BE-26 and P2-FE-15; evidence: CI run 50470290464 (commit 2d75caa), all 12 jobs green. Construct and Unity's decompression fallback are recorded as not verified (no build); the manual checks with a very large Unity build and real devices are not done. Status `Done`, with those exceptions; the blocked items are cleared. |

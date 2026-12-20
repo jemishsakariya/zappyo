@@ -273,12 +273,33 @@ by an admin ("required browser permissions" in the game configuration).
 | `microphone` | Off | Game permission `MICROPHONE` |
 | `camera` | Off | Game permission `CAMERA` |
 | `clipboard-write` | Off | Game permission `CLIPBOARD_WRITE` |
-| `cross-origin-isolated` | Off | Game runtime config for multithreaded WebAssembly; needs the matching headers from the game domain |
+| `cross-origin-isolated` | Off | Game runtime config for multithreaded WebAssembly; needs the matching headers from the game domain and an isolated game page (below) |
 | `geolocation`, `payment`, `usb`, `bluetooth`, `midi` and everything else | Off, always | Not available |
 
 The game domain also sends its own `Permissions-Policy` and `Content-Security-Policy` headers. The iframe
 attributes and the response headers both have to allow a feature for it to work, so both are built from the
 same lists in `@zappyo/validation`: `GAME_BASE_FEATURES` and `GAME_PERMISSION_FEATURES`.
+
+**The cross-origin isolated game page (P8-FE-12, [FE-0035](./decisions/FE-0035-cross-origin-isolated-game-pages.md)).**
+A frame is cross-origin isolated only when the page around it is too. So the game page of a hosted game
+with "Cross-origin isolation" on is itself isolated, and no other page is:
+
+- `proxy.ts` sends that page `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp` (the value every browser engine supports). It reads each
+  game's switch from `GET /v1/games/{slug}` through a per-game cache of 30 seconds
+  (`apps/web/lib/cross-origin-isolation.ts`) and tells the page render by the request header
+  `x-zappyo-page-isolation: on` (a visitor's own copy of that header is removed).
+- On that page there are no ad slots and no ad breaks (no pre-game advert; mid-game ad requests are refused
+  at once). Frames and scripts from other sites that do not allow it are blocked by the browser there.
+- Arriving and leaving are full page loads (`CrossOriginIsolatedPage`): the page reloads itself when
+  Next.js's client navigation brought it into another page's document, and a click on one of our links
+  while on it loads the next page in a new document.
+- The game's own HTML document is served with `Cross-Origin-Resource-Policy: cross-origin` so the isolated
+  page may frame it; media files carry `same-site`.
+- Verified in Desktop Chromium, Firefox and WebKit and Phone Chromium and WebKit with our threaded test game
+  (`sample-threaded-worker.zip`, `tests/e2e/real-builds/cross-origin-isolation.spec.ts`): it reports
+  `crossOriginIsolated` true and the answer its worker wrote to shared memory. A real threaded Unity or Godot
+  export has not been tried. The admin preview is not isolated (the admin panel sends no COOP or COEP).
 
 ## 7. Checks before loading
 
@@ -660,14 +681,14 @@ automated browser test. Update this table when a test is added. Until then the h
 | Phaser | `hosted-html5` | Yes (2026-12-12) | `tests/e2e/real-builds/game-page.spec.ts` (P2-FE-15): `example-phaser-sdk.zip` uploaded, processed, published and played the same way |
 | Unity WebGL, Brotli | `unity-webgl` | Yes (2026-12-15) | `tests/e2e/real-builds/` (open-source sample, decision 0023): a Unity 6 WebGL 2 build with Brotli files (`JohannesDeml/UnityWebGL-LoadingTest`, MIT), previewed in the admin panel and played on the game page: its page marks loading finished once `createUnityInstance` has started, and its three Brotli files come from the game host with `Content-Encoding: br`. Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL, where the test checks the player's "does not support WebGL 2" message; passed in CI on 2026-12-15 |
 | Unity WebGL, Gzip and uncompressed | `unity-webgl` | Yes, re-packed (2026-12-15) | `tests/e2e/real-builds/` (decision 0023): the Brotli sample's files re-packed as `.gz` and with no compression (not Unity exports), previewed in the admin panel and played on the game page until `createUnityInstance` has started, each file served with the right `Content-Encoding` (or none), in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Firefox gets the "WebGL 2" message |
-| Unity WebGL, decompression fallback (`.unityweb`) | `unity-webgl` | Not yet | Waits for the owner's build (P2-FE-15, P8-FE-06; decision 0031 section 4: the site launches without it); no open-source build exists and one cannot be re-packed (its loader carries Unity's decompressor), so it waits for the owner's build. The Unity bridge (`packages/game-sdk/examples/unity/`) also waits: it needs a build made with it |
+| Unity WebGL, decompression fallback (`.unityweb`) | `unity-webgl` | Not verified (no build) | The owner chose to launch with the tested open-source samples (2026-12-19, [decision 0038](../decisions/0038-owner-launch-answers.md) point 14; decision 0031 section 4: the site launches without it). No open-source build exists and one cannot be re-packed (its loader carries Unity's decompressor); a build the owner sends later is tested like the Brotli one (P8-FE-06). The Unity bridge (`packages/game-sdk/examples/unity/`) is not verified either: it needs a build made with it |
 | External iframe | `external-iframe` | Loads (2026-12-14) | Scenario 15 (`tests/e2e/scenarios/15-…`, CI only, decision 0022): a published MarketJS demo game's page loads in our frame on the game page, with the trusted-domain CSP, in the five browser projects. The game's own script does not start its canvas inside our frame (its site's choice), so the game itself is not shown playing |
-| Construct | `hosted-html5` | Not yet | Waits for the owner's build (P8-FE-06; decision 0031 section 4: the site launches without it); no open-source Construct export exists (decision 0023) |
+| Construct | `hosted-html5` | Not verified (no build) | The owner chose to launch with the tested open-source samples (2026-12-19, decision 0038 point 14; decision 0031 section 4: the site launches without it); no open-source Construct export exists (decision 0023). A build the owner sends later is tested like the others (P8-FE-06) |
 | Godot | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): the official Godot "Pong" demo, exported by the Godot 4.8 editor, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 | PlayCanvas | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-playcanvas-orbs.zip`, our game on the PlayCanvas engine, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 | Three.js | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-threejs-cubes.zip`, our game on Three.js, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 
-The site launches without the two "Not yet" rows (decision 0031 section 4). `/submit-game` says so where
+The site launches without the two "Not verified" rows (decision 0031 section 4, decision 0038 point 14). `/submit-game` says so where
 it lists the technologies: Construct "not yet verified with a real build", Unity WebGL with "the
 decompression fallback is not yet verified" (`NOT_YET_VERIFIED` in
 `apps/web/features/submissions/lib/submission-labels.ts`, P8-FE-06).

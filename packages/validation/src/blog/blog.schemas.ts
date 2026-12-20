@@ -74,6 +74,8 @@ export const AdminBlogPostSummarySchema = z.object({
   scheduledPublishAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** When it was moved to the bin; `null` for a post that is not in the bin (P8-BE-15). */
+  deletedAt: z.iso.datetime().nullable(),
   /** The admin who saved the latest revision. */
   updatedBy: ContentAdminSchema.nullable(),
 });
@@ -98,6 +100,8 @@ export const ListBlogPostsQuerySchema = PaginationQuerySchema.extend({
   blogCategoryId: IdSchema.optional(),
   blogTagId: IdSchema.optional(),
   authorId: IdSchema.optional(),
+  /** `exclude` (default): posts not in the bin. `only`: the bin, newest moved first by `-updatedAt`. */
+  deleted: z.enum(['exclude', 'only']).default('exclude'),
   sort: z.enum(sortValues(BLOG_POST_SORT_FIELDS)).default('-updatedAt'),
 });
 

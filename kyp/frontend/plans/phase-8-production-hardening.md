@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 to 7 done. A production-like environment from the Phase 8 overview plan (real domains or staging domains, CDN in front). |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -224,7 +224,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     another spec had removed and now picks a link that answers), then `security-headers`, `accessibility`
     and `third-parties-and-images` (67 passed, 3 skipped with their reason).
 
-- [ ] **P8-FE-06 — Final engine verification**
+- [x] **P8-FE-06 — Final engine verification**
   - **Do:** Run a real build of every engine the site claims to support through upload, publish and play:
     Unity WebGL, HTML5 Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, and an external iframe
     game. Update the "engines verified" table. Engines without a tested real build are listed as "not yet
@@ -251,6 +251,13 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     run again: nothing they cover changed.
   - **Tests (passed, 2026-12-17):** `apps/web/features/submissions/lib/submission-labels.test.ts` (2) and the
     submissions feature's tests (69).
+  - **Done (2026-12-19), with the owner's exceptions:** the owner launches with the tested open-source samples
+    ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14). Construct, Unity's
+    decompression fallback and a build made with our Unity bridge stay "Not verified: no build" in
+    [../game-player.md](../game-player.md) section 14 and on `/submit-game`; the table is complete and honest.
+  - **Tests (passed, 2026-12-19):** CI run 50470290464 (commit 2d75caa): `tests/e2e/real-builds/` 88 passed,
+    12 skipped (WebGL in headless Firefox), every engine with a build among them, and scenario 15 (the
+    external game) in the five projects.
 
 ### Security
 
@@ -449,6 +456,146 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Tests (passed, 2026-12-17):** `pnpm kyp:check-links` (212 files, every link leads somewhere); the path
     and name checks above by script and grep. No unit or browser test was run: no code changed.
 
+### Follow-ups (2026-12-19)
+
+- [x] **P8-FE-11 — The accent on the website**
+  - **Do:** The root layout sets `data-accent` on `<html>` from the public settings' `accent` (P8-BE-16);
+    purple, the default, sets nothing. The tokens exist (`tokens.css`).
+  - **Where:** `apps/web/app/layout.tsx` and the settings reader.
+  - **Depends on:** P8-BE-16.
+  - **Done when:** an accent chosen in the admin panel shows on the website.
+  - **Tests:** a unit test of the attribute for each accent and for purple; a Playwright test that sets
+    `green` through the API, sees `data-accent="green"` and the green `--acc` on a page, and sets purple back.
+  - **Built (2026-12-19):** `apps/web/features/theme/lib/site-accent.ts`: `loadSiteAccent()` reads `accent`
+    from the cached public settings (purple when the API cannot answer, like `loadDefaultTheme`) and
+    `accentAttributeOf()` gives the `data-accent` value (none for purple). The root layout
+    (`app/layout.tsx`) sets `data-accent` on `<html>` next to `data-theme`. The inline theme script and
+    `global-error.tsx` (its own `<html>`, always dark) are unchanged: the accent is the same for every
+    visitor, so nothing has to be applied before paint, and the error page stays purple. The Playwright
+    test sets the setting as the other site-wide tests do: written to the stored `general` group as an
+    admin save writes it, the API's cached public settings dropped and the website's `settings` tag
+    refreshed (`tests/support/accent-state.ts`); the admin save through the API is P8-AD-14's test. The
+    comment above the accents in `packages/ui/src/tokens/tokens.css` now says where they are set.
+  - **Tests (passed, 2026-12-19):** unit `features/theme/lib/site-accent.test.ts` (8: no attribute for
+    purple, the name for coral, blue, violet and green, every accent covered; the accent from the settings,
+    purple when the API fails) with the files whose settings samples gained `accent` and the settings
+    service test (5 files, 33 passed); then the whole `apps/web` unit suite (165 files, 984 passed).
+    Playwright `tests/site-wide/accent.spec.ts` in "Site-wide Chromium" (`--no-deps`): with `green` stored,
+    `<html>` has `data-accent="green"` and its `--acc` paints the dark theme's green token, then with purple
+    stored the attribute is gone and `--acc` is purple; the `general` group is put back (1 passed; the first
+    run failed because the build writes the tokens in `lab()`, so the colours are now compared painted on a
+    canvas). `tests/theme.spec.ts` and `tests/visual-review.spec.ts` in Desktop Chromium (11 passed, with
+    `--update-snapshots none`: purple adds no attribute, so no approved picture changed). The other
+    screenshot files (`home`, `shell`, `gallery`, `category`, `game-page-content`) were not run.
+    `packages/ui` `src/tokens` unit tests (78 passed, after the comment change). `apps/web` typecheck;
+    eslint and prettier on the changed files; `pnpm kyp:check-links`.
+
+- [x] **P8-FE-12 — Cross-origin isolated games, verified**
+  - **Do:** Prove the per-game cross-origin isolation option with a threaded game of our own (a worker that
+    shares memory through `SharedArrayBuffer` and `Atomics`, as [../../testing.md](../../testing.md)
+    section 5 allows), and build what the website needs for it: the game page of an isolated game is
+    itself cross-origin isolated (its own `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`),
+    with ads off and no other cross-origin frames there, and arriving on it is a full page load. The game
+    page of any other game does not change. A decision record for the headers and the trade-offs.
+  - **Where:** `apps/web` (game page, headers), `packages/test-fixtures`, [../game-player.md](../game-player.md),
+    [../../backend/game-pipeline.md](../../backend/game-pipeline.md), [../../security.md](../../security.md).
+  - **Depends on:** —
+  - **Done when:** the threaded game runs on the website with isolation on, and the docs no longer call it
+    unverified.
+  - **Tests:** Playwright in each browser the website suite runs: with isolation on, the game reports
+    `crossOriginIsolated` true and a result its worker wrote to shared memory; with it off, the game reports
+    false and the page is unchanged; a game page reached by a client-side link is isolated too. Unit tests
+    for the header rule. The existing game-page, CSP and ads tests still pass.
+  - **Measured before (2026-12-19):** with the option on, the game page sent no COOP or COEP, and the
+    threaded test game reported `crossOriginIsolated` false and no shared memory in Desktop Chromium,
+    Firefox and WebKit (the new spec's "on" and "link" tests failed in all three on the old code).
+  - **Built (2026-12-19):** our threaded test game `tests/fixtures/samples/threaded-worker/` (a page and a
+    same-origin worker sharing a `SharedArrayBuffer` through `Atomics`; it shows and reports by a request to
+    its own host whether it is isolated and the worker's answer, 42), registered as
+    `sample-threaded-worker.zip` (`threadedSampleFiles()`). The page mode
+    ([FE-0035](../decisions/FE-0035-cross-origin-isolated-game-pages.md)): `proxy.ts` sends
+    `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to
+    `/games/{slug}` of a hosted game with the option on, and to no other page, from a 30-second per-game
+    cache (`lib/cross-origin-isolation.ts`, `services/game-isolation.service.ts`), and tells the render by
+    `x-zappyo-page-isolation`; that page has no ad slots and no ad breaks; `CrossOriginIsolatedPage`
+    (`features/game/lib/isolated-page-navigation.ts`) makes arriving and leaving full page loads. The proxy
+    serves an isolated game's HTML document with CORP `cross-origin` (other files `same-origin`) and media
+    files with CORP `same-site`. Docs: [../game-player.md](../game-player.md) section 6,
+    [../security.md](../security.md), [../../security.md](../../security.md) section 5,
+    [../../backend/game-pipeline.md](../../backend/game-pipeline.md) sections 10 and 15 (no longer
+    "Not verified yet"), BE-0007's dated note, `infrastructure/proxy/README.md`, the fixture tables.
+  - **Tests (passed, 2026-12-19):** `tests/e2e/real-builds/cross-origin-isolation.spec.ts` (3 tests: on,
+    off, reached by a link and left by one) in Desktop Chromium, Desktop Firefox and Desktop WebKit (9
+    passed) and in Phone Chromium and Phone WebKit (6 passed). Unit: `lib/cross-origin-isolation.test.ts`
+    (17), `services/game-isolation.service.test.ts` (4), `features/game/lib/isolated-page-navigation.test.ts`
+    (16), `features/game/components/cross-origin-isolated-page.test.tsx` (1), 11 new in `proxy.test.ts`
+    (27 in the file); the whole web unit suite 168 files, 1025 tests. Fixtures: `fixtures.test.ts` 2 new
+    (3 files, 78 tests). Proxy integration (`infrastructure/proxy`, `proxy.integration.test.ts` with the
+    new CORP checks): 2 files, 66 tests. Website Playwright on Desktop Chromium: `game-page.spec.ts` and
+    `security-headers.spec.ts` 14 passed (one new: ordinary pages send no COOP or COEP);
+    `site-wide/ads.spec.ts` in Site-wide Chromium 16 passed (one new: an isolated game page shows no ad and
+    no pre-game advert); `tests/e2e/real-builds/game-page.spec.ts` on Desktop Chromium 11 passed.
+  - **Not verified:** a real threaded Unity or Godot export (none of our samples is threaded); the consent
+    tool, Google Analytics and the bot check on an isolated page (tests never reach Google or Cloudflare);
+    the admin preview is not isolated by design (FE-0035).
+  - **Fixed after review (2026-12-19):** the production media host (`assets.`) already added
+    `Cross-Origin-Resource-Policy: same-site` for the whole server, and production nginx keeps a server's
+    headers in its locations (`add_header_inherit merge`), so with the new line in the media locations every
+    media file would have carried the header twice, which browsers ignore: an isolated game page would then
+    have lost its images. The server-level line is gone; the media locations send it once. Test (passed,
+    2026-12-19): `scripts/src/proxy/production-headers.test.ts` (5 tests) joins the production config with
+    its snippets and shared files the way nginx does and fails on any header a block would send twice; it
+    failed on the old config.
+
+### Follow-ups (owner answers, 2026-12-19)
+
+Work the owner's answers of 2026-12-19 call for.
+
+- [x] **P8-FE-13 — The website loads and listens to Cookiebot**
+  - **Do:** When Cookiebot is the chosen tool and its id is a UUID, the root layout loads its script
+    (`https://consent.cookiebot.com/uc.js` with `data-cbid`, the request's nonce, and the attributes chosen
+    in a decision record). A Cookiebot adapter reads `window.Cookiebot` (`hasResponse`,
+    `consent.statistics`, `consent.marketing`) after its documented events (`CookiebotOnLoad`,
+    `CookiebotOnConsentReady`, `CookiebotOnAccept`, `CookiebotOnDecline`) and maps it onto the existing
+    Consent Mode signals: statistics to `analytics_storage`, marketing to `ad_storage`, `ad_user_data` and
+    `ad_personalization`. Consent Mode stays denied until it answers; "Cookie settings" calls
+    `Cookiebot.renew()`. Withdrawing consent stops Google Analytics and Sentry as the stub flow does. The
+    policy names Cookiebot's hosts only while it is the chosen tool. Works with ads switched off.
+  - **Where:** `apps/web/features/consent`, `apps/web/app/layout.tsx`, `packages/ad-providers/src/csp-sources.ts`,
+    `apps/web/tests/support/policy-state.ts`; [../ads-and-consent.md](../ads-and-consent.md) section 6,
+    [../security.md](../security.md) section 3.
+  - **Depends on:** P8-BE-18.
+  - **Done when:** a visitor's answer in Cookiebot decides analytics on the website, and the tests below
+    pass without ever reaching Cookiebot, Google or Cloudflare.
+  - **Tests:** unit tests of the mapping (no Cookiebot yet and no answer are pending, an object that is not
+    Cookiebot's is a failed tool, each combination of statistics and marketing), of the adapter (events
+    re-read, stop listening, `renew` for Cookie settings, the same reading object while nothing changed), of
+    the script tag (id, `data-cbid`, attributes, nonce; none without a valid id), of the provider with
+    Cookiebot, and of the policy rule (Cookiebot's hosts only with Cookiebot). Playwright (Site-wide
+    Chromium) with a fake `uc.js` served by route interception that fires Cookiebot's events: with ads off
+    and a measurement id, accepting loads Google Analytics (faked) and declining does not; withdrawing
+    through Cookie settings stops page views; the policy names Cookiebot's hosts; no policy violation. The
+    existing consent, analytics and security-header specs still pass.
+  - **Built (2026-12-19):** [FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md).
+    `features/consent/lib/cookiebot.ts` (`cookiebotReading`, `cookiebotSignals`,
+    `createCookiebotConsentAdapter`, `COOKIEBOT_EVENTS`) and `components/cookiebot-script.tsx`
+    (`data-blockingmode="none"`, `data-consentmode="disabled"`, the nonce, `async`); the root layout renders it
+    after `ConsentModeScript` only with `COOKIEBOT`. `ConsentProvider` picks the page's adapter (stub or
+    Cookiebot) and reads it with `useSyncExternalStore`; the stub and Cookiebot adapters keep the same reading
+    object while the answer is unchanged (`keepSameReading`). `CONSENT_TOOL_CSP_SOURCES.COOKIEBOT` in
+    `@zappyo/ad-providers`; `policy-state.ts` waits for consent hosts too; the Google tag fake moved to
+    `tests/support/google-tag-fake.ts` for both specs.
+  - **Tests (passed, 2026-12-19):** `apps/web` `features/consent` and `lib/security-headers.test.ts` 7 files,
+    67 (whole unit suite 170 files, 1,051); Playwright `tests/site-wide/cookiebot.spec.ts` 2 ("Site-wide
+    Chromium", a fake `uc.js`; every Cookiebot, Google and Cloudflare host is routed, none reached), with
+    `analytics-settings.spec.ts` and `ads.spec.ts` 22 in all; `security-headers`, `analytics` and
+    `third-parties-and-images` (Desktop Chromium) 18, one of them the expected failure. Two mutations were
+    caught: listening to `CookiebotOnLoad` only failed the accept test, and no Cookiebot hosts in the policy
+    failed the first. Typecheck and lint clean. **Not verified:** the real Cookiebot (its banner's styles,
+    its frame and its requests under the enforced policy) is checked on staging with the owner's Domain
+    Group ID; Sentry's stop on withdrawal is covered by the existing unit tests, not by this spec; only the
+    `.com` hosts are allowed, not Cookiebot's EU CDN.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -483,8 +630,7 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-FE-06 | A Construct build and a Unity WebGL build with the decompression fallback from the owner (open question 3 in [../../README.md](../../README.md)); Godot, PlayCanvas and Three.js are verified with open-source samples since 2026-12-14 (decision 0023) | 2026-12-04 |
-| P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names `zappyo.games` and `play.zappyo.games` are decided | 2026-12-04 |
+| P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names are decided: every host one label under `zappyo.games`, games `{gameKey}.zappyo.games` (decision 0039, 2026-12-19) | 2026-12-04 |
 | P8-FE-08 | The owner's Sentry project and DSN (a forced error on staging seen in the tool) and its upload token (source maps from CI) | 2026-12-17 |
 | P8-FE-01 | The production build behind the CDN (P8-PL-05, waiting for the owner's hosting choice): the Lighthouse numbers on it, and the phone homepage's blocking time (just over 200 ms here) | 2026-12-17 |
 | P8-FE-04 | A person for the manual review: keyboard-only pass, a desktop and a phone screen reader, 200% zoom, the player's screens (checklist in [../testing.md](../testing.md) section 5) | 2026-12-17 |
@@ -506,3 +652,11 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-17 | P8-FE-07 enforced (not ticked, Blocked row: the production-like environment and real reports): the policy is enforced with HTTPS-only `upgrade-insecure-requests`; every Playwright test fails on a violation (`tests/support/csp-test.ts`); `pnpm web:bundle-scan` in CI ([FE-0034](../decisions/FE-0034-enforced-content-security-policy.md)). Enforcing showed that a link keeps the first page's policy, so the bot-check and upload origins are now on every page (`formCspSources`; changes decision 0028 section 8 and FE-0030). P8-FE-09 checked locally (stays Blocked): launch checklist in [../seo.md](../seo.md) section 14. Overview P8-PL-11: the Lighthouse gates part is done here. |
 | 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |
 | 2026-12-17 | P8-FE-10 docs pass done (not ticked, Blocked row: the second person's review): every `kyp/frontend` doc read against the code and corrected; see the step's "Built" note. |
+| 2026-12-18 | The six Phone Chromium gallery pictures (`gallery`, `game-surfaces`, `sections`, dark and light) replaced by the ones CI drew: the seed footer's new Contact us link (P8-PL-14) adds a row to the Company column on phones, 44 px. The desktop pictures did not change. |
+| 2026-12-19 | Added the follow-ups that need nothing from the owner: P8-FE-11 (the accent on the website) and P8-FE-12 (cross-origin isolated games, verified with a threaded test game). |
+| 2026-12-19 | P8-FE-11 ticked: the root layout sets `data-accent` on `<html>` from the public settings' accent; purple sets nothing. |
+| 2026-12-19 | P8-FE-12 done and ticked: the game page of a game with cross-origin isolation on is isolated (COOP `same-origin`, COEP `require-corp`), with no ads, and arriving and leaving are full page loads ([FE-0035](../decisions/FE-0035-cross-origin-isolated-game-pages.md)); verified with our threaded test game (`sample-threaded-worker.zip`) in the five browser projects. |
+| 2026-12-19 | P8-FE-12 fix: the production media host sent `Cross-Origin-Resource-Policy` twice on media files (server and location, merged); the server-level line is removed, and `scripts/src/proxy/production-headers.test.ts` now fails on any header the production config would send twice. |
+| 2026-12-19 | `features/ads/components/ad-slot.test.tsx` failed once in CI (run 50467622800): the test said "off screen" before the emptied slot had made its observer (an effect that can run just after the slot shows `emptied`), so nothing collapsed. The test now waits for that observer first. No product change. |
+| 2026-12-19 | P8-FE-13 ticked: the website loads Cookiebot (`uc.js`, the Domain Group ID, the nonce, no automatic blocking, its Consent Mode off) and maps its answer onto Consent Mode; its hosts are in the policy only while chosen ([FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md)). |
+| 2026-12-19 | P8-FE-06 ticked: the owner launches with the open-source engine samples (decision 0038 point 14); Construct, Unity's decompression fallback and the Unity bridge stay "Not verified: no build". Its Blocked row is removed. |

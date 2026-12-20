@@ -192,6 +192,7 @@ iterations, not as fewer requests.
 | `analytics-events.js` | A visitor's browser sending 1 to 5 events (`POST /v1/analytics/events`), from one of 50,000 addresses in `X-Forwarded-For` and a new tab id, with a browser user agent and `Origin` | under 1 % errors; p95 under 100 ms |
 | `origin-check.js` | The proxy asking `GET /internal/game-origin-check` for a file of a popular uploaded game | under 1 % errors (every answer `204`); p95 under 50 ms |
 | `admin.js` | One admin read: the game table (orders, search, status), the dashboard, the analytics overview and games report for 30 days and the overview for a year, as the load-test admin (`--admin-session`). At most 8 a second: `global-admin` allows 600 a minute per session | under 1 % errors; p95 under 500 ms (table), 1 s (dashboard), 2 s (reports) |
+| `launch-target.js` | The owner's launch target ([decision 0038](../decisions/0038-owner-launch-answers.md) point 6), three scenarios at once: `visits` (50,000 visits a day at three times the average rate, 3 pages each: 6 page renders a second), `players` (500 players at the same time; each opens a game — the page render, the origin check of its first file when there are uploaded builds, an analytics batch — plays 30 to 90 seconds and starts again) and `burst` (1,000 connections sending page reads one after another for `BURST_DURATION`, default 1 minute, starting after 1 minute). `SCALE` multiplies the sizes for a short check on a small machine | under 1 % errors; p95 under 300 ms for `visits` and `players`, under 2 s for `burst` |
 
 Run locally against an API on the large catalogue (section 2), with its own Redis database and
 `API_TRUSTED_PROXIES=127.0.0.1` so the API believes the visitors' addresses, for example:
@@ -245,10 +246,19 @@ launch-sized catalogue asks for. **The next scaling steps, in order:** keep the 
 in Redis or answer it as an estimate (section 4.3); cache the game page answer in Redis under its
 `game:{slug}` tag; run two API processes (the pool budget allows it: 10 connections each, BE-0038).
 
+### 6.2 The launch target, checked at 5 % (2026-12-19)
+
+`launch-target.js` with `-e SCALE=0.05` (25 players, 50 burst connections, 1 page render a second, 5
+minutes) against one API on the development database (4,682 games), Redis database 7: **all thresholds
+passed**, 10,389 requests, 0 % errors; p95 `visits` 212 ms, `players` 206 ms, `burst` 309 ms. This checks
+the script, not the server: the full target runs on staging (P8-PL-10). The first run failed with 2.35 %
+errors because the development database has no tags (`/v1/tags/undefined`); `public-reads.js` now sends a
+list read in place of a tag page when the catalogue has no tags.
+
 **Not done locally:** the parallel upload-and-process test (several large builds processed while the
 public load runs) needs the worker, ClamAV and gigabytes of builds, more disk than this machine had free; it
-runs on staging with P8-PL-10. The staging run and the agreed traffic level are Blocked (the plans' Blocked
-items).
+runs on staging with P8-PL-10. The staging run is Blocked until there is a server (the plans' Blocked items); the traffic level is the
+owner's launch target above.
 
 ## 7. Failure drills (local)
 

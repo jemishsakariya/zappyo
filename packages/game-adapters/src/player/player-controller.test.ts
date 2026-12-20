@@ -38,7 +38,7 @@ function loadWithoutSdk(page: { load: () => void }): void {
   vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
 }
 
-const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+const ORIGIN = 'https://g7k2m9xq4.zappyo.games';
 
 /** A controller on a fake page, with a browser the test can change and a log of what it reported. */
 function setUp(options: Partial<PlayerControllerOptions> = {}) {
@@ -551,7 +551,7 @@ describe('createPlayerController', () => {
   });
 
   describe('the admin preview', () => {
-    const PREVIEW_ORIGIN = 'https://preview-g7k2m9xq4.play.zappyo.games';
+    const PREVIEW_ORIGIN = 'https://preview-g7k2m9xq4.zappyo.games';
     const previewOf = (token: string): string =>
       `${PREVIEW_ORIGIN}/${token}/${SAMPLE_GAME.buildId}/index.html`;
     const FIRST = previewOf('first-token-abcdefgh');

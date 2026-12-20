@@ -38,7 +38,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+const ORIGIN = 'https://g7k2m9xq4.zappyo.games';
 const ALLOWED: InGameAdDecision = { allowed: true, provider: 'test' };
 const MOMENT_OFF: InGameAdDecision = { allowed: false, reason: 'moment-off' };
 const MID_GAME_INTERSTITIAL: InGameAdRequest = { format: 'INTERSTITIAL', moment: 'mid-game' };

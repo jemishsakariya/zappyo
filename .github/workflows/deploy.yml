@@ -151,8 +151,13 @@ jobs:
       # headers of every host type. They change nothing on staging.
       - name: Outside checks against staging
         run: pnpm --filter @zappyo/outside-access check:outside
+        # Staging's hosts are one label under the registered domain (decision 0039): staging.zappyo.games,
+        # staging-admin.zappyo.games, ... and games at s{key}.zappyo.games.
         env:
-          OUTSIDE_ACCESS_DOMAIN: ${{ vars.STAGING_DOMAIN || 'staging.zappyo.games' }}
+          OUTSIDE_ACCESS_DOMAIN: ${{ vars.ZAPPYO_DOMAIN || 'zappyo.games' }}
+          OUTSIDE_ACCESS_SITE_HOST: ${{ vars.STAGING_DOMAIN || 'staging.zappyo.games' }}
+          OUTSIDE_ACCESS_HOST_PREFIX: staging-
+          OUTSIDE_ACCESS_GAME_KEY_PREFIX: s
       # The read-only smoke set (P8-PL-11, tests/e2e/smoke.config.ts): the homepage, a category, a game page
       # with its player, search, the sitemap and the API through the proxy. It needs no test switch and
       # writes nothing; the full scenarios run on the release images every night (nightly.yml).

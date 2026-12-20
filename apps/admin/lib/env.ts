@@ -59,10 +59,10 @@ export interface AdminEnv {
   readonly mediaOrigin: string;
   /** The media base address, without a trailing slash: rich-text images must be under `{mediaBaseUrl}/media/`. */
   readonly mediaBaseUrl: string;
-  /** `GAME_DOMAIN`, e.g. `play.zappyo.games` (with a port locally: `games.localhost:8080`). */
+  /** `GAME_DOMAIN`, e.g. `zappyo.games` (with a port locally: `games.localhost:8080`). */
   readonly gameDomain: string;
   readonly gameDomainProtocol: 'http' | 'https';
-  /** The CSP `frame-src` source that matches every game host, e.g. `https://*.play.zappyo.games`. */
+  /** The CSP `frame-src` source that matches every game host, e.g. `https://*.zappyo.games`. */
   readonly gameFrameSource: string;
   /** The error tracker (`SENTRY_*`, P8-PL-08); `dsn: null` sends nothing, from the server or the browser. */
   readonly monitoring: MonitoringConfig;

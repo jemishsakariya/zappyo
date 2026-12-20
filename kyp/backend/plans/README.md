@@ -13,7 +13,7 @@ plan template are in [../../plans/README.md](../../plans/README.md). Read that f
 | Phase | Plan | What the backend builds | Status |
 |---|---|---|---|
 | 1 | [phase-1-foundation.md](./phase-1-foundation.md) | API and worker skeleton, config, logging, errors, database, admin auth, two-factor, permissions, audit log base, settings engine, storage package | Done |
-| 2 | [phase-2-game-management.md](./phase-2-game-management.md) | Categories, tags, media, games, upload sessions, the build pipeline, preview, activate and rollback, publication workflow | Blocked (the owner's Construct build; a Unity WebGL build with the decompression fallback) |
+| 2 | [phase-2-game-management.md](./phase-2-game-management.md) | Categories, tags, media, games, upload sessions, the build pipeline, preview, activate and rollback, publication workflow | Done, with exceptions accepted by the owner (2026-12-19, decision 0038 point 14: Construct and Unity's decompression fallback are not verified, no build) |
 | 3 | [phase-3-public-experience.md](./phase-3-public-experience.md) | Public read endpoints, search, collections, homepage sections, cache refresh, player accounts, favorites, ratings, recently played | Done (2026-12-16) |
 | 4 | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | SEO settings, redirects, sitemap data, CMS pages, blog, FAQs, navigation, revisions, scheduled publishing | Done (2026-12-16) |
 | 5 | [phase-5-advertising.md](./phase-5-advertising.md) | Ad providers, placements, units, campaigns, public ad config, `ads.txt`, consent settings; reporting is blocked on provider approval | Blocked (P5-BE-11 waits for provider approval and reporting access; every other step is done) |
