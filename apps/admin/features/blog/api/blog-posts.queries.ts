@@ -30,6 +30,7 @@ import {
   listBlogPostRevisions,
   listBlogPosts,
   publishBlogPost,
+  restoreBlogPost,
   restoreBlogPostRevision,
   scheduleBlogPost,
   unpublishBlogPost,
@@ -187,7 +188,7 @@ export function useRestoreBlogPostRevision(): UseMutationResult<
   });
 }
 
-/** Deletes a post; the lists load again and its cached copy goes. */
+/** Moves a post to the bin; the lists (the bin too) load again and its cached copy goes. */
 export function useDeleteBlogPost(): UseMutationResult<void, Error, string> {
   const queryClient = useQueryClient();
   return useMutation({
@@ -196,5 +197,14 @@ export function useDeleteBlogPost(): UseMutationResult<void, Error, string> {
       queryClient.removeQueries({ queryKey: blogPostKeys.detail(postId) });
       await queryClient.invalidateQueries({ queryKey: blogPostKeys.lists() });
     },
+  });
+}
+
+/** Brings a post back from the bin as a draft: it goes into the cache, and the lists load again. */
+export function useRestoreBlogPost(): UseMutationResult<AdminBlogPost, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postId) => restoreBlogPost(postId),
+    onSuccess: (restored) => remember(queryClient, restored),
   });
 }

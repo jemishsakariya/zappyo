@@ -40,6 +40,23 @@ Two gaps were recorded in [backend/security.md](../backend/security.md) section 
 5. The development `docker-compose.yml` keeps plain tags: it only runs on developer machines and in the
    tests, where the newest patch of a tag is wanted.
 
+**Note (2026-12-18).** The first CI run with the pinned images showed the limit of a digest alone: Trivy
+found a HIGH busybox advisory (CVE-2026-124747, fixed in Alpine's `1.38.0-r12`) in the newest
+`node:24-alpine`, and no rebuilt Node image existed yet for Dependabot to propose. So the runtime stage of
+each release image now starts with `apk upgrade --no-cache`, which installs the fixes Alpine has published
+for its release branch since the base image was built. The base image stays pinned; only Alpine's own
+security and bug-fix updates can differ between two builds of one commit, and Trivy scans each build. Image
+builds therefore need Alpine's package mirror (`cdn.alpinelinux.org`). A unit test
+(`scripts/src/docker/pinned-images.test.ts`) requires the upgrade in all six runtime stages.
+
+**Note (2026-12-18, the first Dependabot run).** Among its first pull requests, Dependabot proposed
+`node:25-alpine` for the release images: a Node version that is not long-term support, and not the Node 24
+that [../tech-stack.md](../tech-stack.md) names. A new major version of an image (Node, PostgreSQL, Valkey,
+Garage, ClamAV, nginx, Mailpit) changes the tech stack and, for PostgreSQL, the data, so it is planned with a
+decision record, not merged from a weekly pull request. The docker and docker-compose entries therefore
+ignore major versions; they still propose new digests, minor and patch versions. Packages and actions still
+get major updates, each in its own pull request. `scripts/src/repository/dependabot.test.ts` checks the rule.
+
 ## Options considered
 
 | Option | For | Against |

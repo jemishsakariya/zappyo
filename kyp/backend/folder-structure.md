@@ -269,7 +269,8 @@ packages/database/
 │   │   ├── 20261217120000_make_audit_logs_append_only/  `audit_logs` refuses updates (BE-0031)
 │   │   ├── 20261217120100_add_storage_usage_snapshots/  The daily storage snapshot (P7-BE-08)
 │   │   ├── 20261217130000_add_analytics/  Phase 7: the `analytics` schema, day partitions, summaries (BE-0032)
-│   │   └── 20261217140000_add_performance_indexes/  The three indexes of P8-BE-06 (BE-0042)
+│   │   ├── 20261217140000_add_performance_indexes/  The three indexes of P8-BE-06 (BE-0042)
+│   │   └── 20261218100000_keep_binned_page_and_post_rows/  Pages and posts keep their rows in the bin (BE-0043)
 │   └── seed/
 │       ├── seed.ts                `pnpm db:seed`: seedReferenceData() and, with SEED_ADMIN_EMAIL, the first admin
 │       └── lib/env.ts             Reads DATABASE_URL, ADMIN_ORIGIN, SEED_ADMIN_EMAIL
@@ -281,9 +282,13 @@ packages/database/
 │   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
 │   ├── sql.ts                     Prisma's `sql` template helper, for raw queries built from parts
 │   ├── migration-safety.ts        Finds the risky statements of a migration; migration-review.ts lists the reviewed ones (P8-BE-11)
+│   ├── app-role/                  setUpAppDatabaseRole(): creates or resets the production app role `zappyo_app`
+│   │                              (app-role.ts); scramSha256Verifier() sends its password as a verifier (BE-0044)
 │   ├── seed/                      Exported as @zappyo/database/seed: seedReferenceData() (run-seed.ts) runs
 │   │                              seedPermissionsAndRoles(), seedSettings(), seedHomepageSections(), seedPolicyPages(),
 │   │                              seedNavigationMenus() and seedAdvertising(); seedFirstAdmin() (first-admin.ts).
+│   │                              policy-texts/: one file per policy page, the HTML builders and the owner
+│   │                              placeholders (P8-BE-19).
 │   │                              The permission list itself is in @zappyo/validation. No demo data here: the demo
 │   │                              catalogue is `pnpm db:seed:demo` in `scripts/src/demo/` (decision 0024)
 │   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases,

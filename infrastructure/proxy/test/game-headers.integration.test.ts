@@ -8,7 +8,7 @@
  *   the `proxy` service on port 8080.
  * - Against staging or production: publish `game-header-samples.zip` (`pnpm fixtures` writes it) as a game,
  *   then set `GAME_HEADERS_TEST_BASE_URL` to its build folder, for example
- *   `https://{gameKey}.play.zappyo.games/{buildId}/`. Nothing is uploaded then; only the requests run, so
+ *   `https://{gameKey}.zappyo.games/{buildId}/`. Nothing is uploaded then; only the requests run, so
  *   the check covers the CDN as well. `GAME_HEADERS_TEST_CONNECT_TO=<address>:<port>` connects there
  *   instead of the host's own address (the production-stack check, `pnpm prod:check`), still sending the
  *   host name and checking its certificate.

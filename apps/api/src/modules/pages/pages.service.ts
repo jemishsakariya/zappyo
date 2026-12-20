@@ -14,11 +14,15 @@
  *   publishes it through `publishScheduled`, which checks again that the page is still scheduled and due, so
  *   a page unpublished or published by hand meanwhile is left alone, and a second run publishes nothing.
  * - Every change checks the `updatedAt` the form loaded and is audit-logged in its own transaction.
- * - Delete is a soft delete, so the slug becomes free again; the database deletes the revisions with it.
+ * - Delete moves the page to the bin (a soft delete), so the slug becomes free again; the database takes it out
+ *   of the menus and keeps its revisions and SEO fields (BE-0043). A restore (P8-BE-15) brings it back as a
+ *   draft with no schedule, as it was off the website while in the bin; a slug a live page uses now, or one
+ *   the website took for itself, is refused with `409 SLUG_TAKEN` and nothing changes.
  */
 import { isUniqueConstraintError, runInTransaction, type DatabaseClient } from '@zappyo/database';
 import { createSlug } from '@zappyo/utilities';
 import {
+  cacheTags,
   isReservedSlug,
   PAGE_SORT_FIELDS,
   parseSort,
@@ -103,6 +107,8 @@ export interface PagesService {
     context: RequestContext,
   ): Promise<AdminPage>;
   remove(actor: AdminSessionContext, pageId: string, context: RequestContext): Promise<void>;
+  /** Takes a page out of the bin as a draft (P8-BE-15). */
+  restore(actor: AdminSessionContext, pageId: string, context: RequestContext): Promise<AdminPage>;
   /** A short-lived token that lets the website show this page as it is now (P4-BE-07). */
   issuePreviewToken(
     actor: AdminSessionContext,
@@ -122,6 +128,10 @@ export interface PagesServiceDependencies {
 }
 
 const NOT_FOUND_MESSAGE = 'This page does not exist.';
+const SLUG_TAKEN_ON_RESTORE_MESSAGE =
+  'Another page now uses this slug. Change that page’s slug first, then restore this one.';
+const RESERVED_ON_RESTORE_MESSAGE =
+  'The website now uses this address itself, so the page cannot come back with this slug.';
 const STALE_MESSAGE = 'Someone else changed this page. Reload and try again.';
 const LEGAL_REVIEW_MESSAGE =
   'This page is a starter text that still needs a legal review. Confirm to publish it anyway.';
@@ -292,7 +302,12 @@ export function createPagesService({
     async list(query) {
       return paginate(query, async (window) => {
         const { items, total } = await repository.list(
-          { q: query.q, status: query.status, sort: parseSort(query.sort, PAGE_SORT_FIELDS) },
+          {
+            q: query.q,
+            status: query.status,
+            deleted: query.deleted,
+            sort: parseSort(query.sort, PAGE_SORT_FIELDS),
+          },
           window,
         );
         return { items: items.map(toAdminPageSummary), total };
@@ -506,6 +521,44 @@ export function createPagesService({
         return page;
       });
       await refresh(page, null, context);
+    },
+
+    async restore(actor, pageId, context) {
+      const { binned, restored } = await runInTransaction(database, async (transaction) => {
+        const binned = await repository.findInBin(transaction, pageId);
+        if (binned === null) {
+          await loadPage(transaction, pageId);
+          throw new ConflictError('INVALID_STATE_TRANSITION', 'This page is not in the bin.');
+        }
+        if (isReservedSlug(binned.slug)) {
+          throw new ConflictError('SLUG_TAKEN', RESERVED_ON_RESTORE_MESSAGE);
+        }
+        if (await repository.isSlugTaken(transaction, binned.slug)) {
+          throw new ConflictError('SLUG_TAKEN', SLUG_TAKEN_ON_RESTORE_MESSAGE);
+        }
+        await withSlugCheck(async () => repository.restore(transaction, pageId, clock.now()));
+        await releasePath(transaction, publicPaths.cmsPage(binned.slug));
+        const restored = await loadPage(transaction, pageId);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'pages.restored',
+            entityType: 'content_page',
+            entityId: pageId,
+            summary: `Restored page ${restored.title} from the bin`,
+            details: { before: auditSnapshot(binned), after: auditSnapshot(restored) },
+            context,
+          },
+          transaction,
+        );
+        return { binned, restored };
+      });
+      // The caches the delete refreshed, and `seo`: the restore may have taken back an automatic redirect.
+      await cacheInvalidator.invalidate(
+        [...new Set([...tagsForPageChange(binned, null), cacheTags.seo()])],
+        context,
+      );
+      return toAdminPage(restored);
     },
 
     async issuePreviewToken(actor, pageId, context) {

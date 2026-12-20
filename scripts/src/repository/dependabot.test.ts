@@ -52,6 +52,18 @@ describe('the Dependabot configuration', () => {
     expect(valuesOf(/^\s+directory: (\S+)$/gm)).toContain('/infrastructure/docker');
   });
 
+  it('proposes no major version of a base or service image, which would change the tech stack', () => {
+    const blocks = CONFIG.split(/^\s*- package-ecosystem: /m).slice(1);
+    const images = blocks.filter((block) => /^docker(-compose)?\n/.test(block));
+
+    expect(images).toHaveLength(2);
+    for (const block of images) {
+      expect(block).toMatch(
+        /ignore:\n\s+- dependency-name: '\*'\n\s+update-types: \[version-update:semver-major\]/,
+      );
+    }
+  });
+
   it('never merges an update by itself', () => {
     expect(CONFIG).not.toMatch(/auto-?merge/i);
   });

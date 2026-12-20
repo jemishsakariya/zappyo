@@ -164,6 +164,24 @@ test('HTML responses carry the security headers with the expected directives', a
   }
 });
 
+test('ordinary pages are not cross-origin isolated: no opener or embedder policy (FE-0035)', async ({
+  request,
+}) => {
+  // Only the page of a hosted game with cross-origin isolation on sends these (P8-FE-12): any other page
+  // keeps its ads, its bot check and the consent tool, which those headers can block.
+  for (const path of [
+    '/',
+    '/games',
+    '/submit-game',
+    '/games/any-game',
+    '/a-page-that-does-not-exist',
+  ]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['cross-origin-opener-policy'], path).toBeUndefined();
+    expect(headers['cross-origin-embedder-policy'], path).toBeUndefined();
+  }
+});
+
 test('every response gets a new nonce, and the inline scripts carry it', async ({
   page,
   request,

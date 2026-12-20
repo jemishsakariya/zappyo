@@ -133,7 +133,7 @@ describe('testEnvironment', () => {
       E2E_GAME_HOST_ADDRESS: '127.0.0.1:443',
       E2E_WORKER_CONTAINER: 'zappyo-e2e-worker-1',
       WEB_ORIGIN: 'https://zappyo.localhost',
-      GAME_DOMAIN: 'play.zappyo.localhost',
+      GAME_DOMAIN: 'zappyo.localhost',
       GAME_DOMAIN_PROTOCOL: 'https',
       MAILPIT_URL: 'http://127.0.0.1:41006',
       STORAGE_ENDPOINT: 'http://127.0.0.1:41005',

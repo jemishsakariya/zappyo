@@ -566,6 +566,50 @@ test.describe('advertising', () => {
     }
   });
 
+  test('a cross-origin isolated game page shows no ad and no pre-game advert (P8-FE-12, FE-0035)', async ({
+    page,
+    baseURL,
+  }) => {
+    // A game of its own: the website keeps each game's isolation switch for a short while, so the shared
+    // test game, already seen with the switch off, would answer as before.
+    const isolatedGame = await createDraftGame();
+    try {
+      await withClient(async (client) => {
+        await client.query(
+          `update game_runtime_configs set is_cross_origin_isolated = true, updated_at = now()
+           where game_id = $1`,
+          [isolatedGame.gameId],
+        );
+      });
+      await publishGame(isolatedGame);
+      await refreshGame(page.request, isolatedGame.slug);
+      await turnOnTestMode(page, baseURL ?? '', { delayMs: 1500 });
+      await setAdsSettings({ preGameAdsEnabled: true });
+      await refreshAds(page.request);
+      await serveExample(page, isolatedGame, new URL(baseURL ?? '').origin, { isolated: true });
+
+      const response = await page.goto(`/games/${isolatedGame.slug}`);
+      expect(response?.headers()['cross-origin-opener-policy']).toBe('same-origin');
+      expect(response?.headers()['cross-origin-embedder-policy']).toBe('require-corp');
+      expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(true);
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await expect(page.locator('[data-ad-placement]')).toHaveCount(0);
+
+      await page.getByRole('button', { name: `Play ${isolatedGame.title}` }).click();
+      await expect(page.frameLocator('iframe').locator('html')).toHaveAttribute(
+        'data-game-state',
+        'ready',
+      );
+      await expect(page.getByRole('region', { name: 'Advertisement' })).toHaveCount(0);
+      await expect(page.getByText('Advertisement', { exact: true })).toHaveCount(0);
+    } finally {
+      await removeGame(isolatedGame);
+      await refreshGame(page.request, isolatedGame.slug);
+    }
+  });
+
   test('a game asks for an ad mid-game: paused, the advert over it, resumed, and answered (P5-FE-08)', async ({
     page,
     baseURL,

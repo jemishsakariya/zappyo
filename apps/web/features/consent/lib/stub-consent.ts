@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import type { ConsentToolAdapter } from './consent-adapter';
 import { CONSENT_MODE_DENIED, consentModeSignalsOf } from './consent-mode';
-import type { ConsentSignals, ConsentToolReading } from './consent-signals';
+import { keepSameReading, type ConsentSignals, type ConsentToolReading } from './consent-signals';
 
 /** The stub banner's cookie. */
 export const STUB_CONSENT_COOKIE = 'zappyo_consent_stub';
@@ -81,16 +81,23 @@ export type StubConsentAdapter = ConsentToolAdapter & {
   readonly choose: (choice: StubConsentChoice) => void;
 };
 
-/** Creates the `STUB` adapter over a cookie store. A store that throws reads as a failed tool. */
+/**
+ * Creates the `STUB` adapter over a cookie store. A store that throws reads as a failed tool. `read` gives
+ * the same object while the choice has not changed, so React can use it as a store snapshot.
+ */
 export function createStubConsentAdapter(store: StubConsentStore): StubConsentAdapter {
   const listeners = new Set<(reading: ConsentToolReading) => void>();
+  let last: ConsentToolReading = { status: 'pending' };
 
   function read(): ConsentToolReading {
+    let next: ConsentToolReading;
     try {
-      return stubConsentReading(readStubConsentCookie(store.readCookies()));
+      next = stubConsentReading(readStubConsentCookie(store.readCookies()));
     } catch {
-      return { status: 'failed' };
+      next = { status: 'failed' };
     }
+    last = keepSameReading(last, next);
+    return last;
   }
 
   return {

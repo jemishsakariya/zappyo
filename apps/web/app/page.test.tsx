@@ -22,6 +22,7 @@ const SETTINGS = {
   siteName: 'Zappyo',
   tagline: 'Free games in your browser',
   defaultTheme: 'dark' as const,
+  accent: 'purple' as const,
   branding: { logoUrl: null, iconUrl: null, faviconUrl: null },
   maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
   trustedExternalDomains: [],

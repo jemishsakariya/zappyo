@@ -1,11 +1,17 @@
-import { GeneralSettingsSchema, THEMES, type GeneralSettings } from '@zappyo/validation';
+import {
+  ACCENTS,
+  GeneralSettingsSchema,
+  THEMES,
+  type Accent,
+  type GeneralSettings,
+} from '@zappyo/validation';
 import { z } from 'zod';
 
 import type { RadioOption } from '@/components/form';
 
 /*
- * The General settings screen (P7-AD-07, settings group `general`): the site name, the tagline and the theme
- * a first-time visitor sees.
+ * The General settings screen (P7-AD-07, settings group `general`): the site name, the tagline, the theme
+ * a first-time visitor sees and the website's accent colour (P8-AD-14).
  */
 
 export const GeneralSettingsGroupSchema = z.object({
@@ -28,6 +34,7 @@ export const GeneralFormSchema = z.object({
     .trim()
     .max(TAGLINE_MAX, `Use at most ${String(TAGLINE_MAX)} characters.`),
   defaultTheme: z.enum(THEMES),
+  accent: z.enum(ACCENTS),
 });
 export type GeneralValues = z.input<typeof GeneralFormSchema>;
 
@@ -37,6 +44,23 @@ export const THEME_OPTIONS: readonly RadioOption[] = THEMES.map((theme) => ({
   value: theme,
   label: THEME_LABELS[theme],
 }));
+
+const ACCENT_LABELS: Record<Accent, string> = {
+  purple: 'Purple',
+  coral: 'Coral',
+  blue: 'Blue',
+  violet: 'Violet',
+  green: 'Green',
+};
+
+/** The five accents in the order of the design system (section 3.3), purple first: it is the default. */
+export const ACCENT_OPTIONS: readonly (RadioOption & { value: Accent })[] = ACCENTS.map(
+  (accent) => ({
+    value: accent,
+    label: ACCENT_LABELS[accent],
+    hint: accent === 'purple' ? 'From the logo. The default.' : undefined,
+  }),
+);
 
 export function generalValuesOf(settings: GeneralSettings): GeneralValues {
   return { ...settings };

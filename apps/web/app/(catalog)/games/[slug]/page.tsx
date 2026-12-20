@@ -7,6 +7,7 @@ import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
 import { AdSlot } from '@/features/ads';
 import { AnalyticsPageMarker } from '@/features/analytics';
 import {
+  CrossOriginIsolatedPage,
   GameActions,
   GameInfoPanel,
   POPULAR_STRIP_SIZE,
@@ -31,6 +32,7 @@ import {
 import { loadAdsConfig } from '@/lib/ads-config';
 import { getConfig } from '@/lib/config';
 import { loadFeatureFlags } from '@/lib/feature-flags';
+import { isIsolatedPageRequest } from '@/lib/request-page-isolation';
 import { logServerWarning } from '@/lib/server-log';
 import { routes } from '@/lib/routes';
 import { getGame, listGames, listRelatedGames } from '@/services/games.service';
@@ -81,21 +83,27 @@ export async function generateMetadata({ params }: GamePageProps): Promise<Metad
  * columns wrap to one when there is no room. The two ad slots and the player's ad breaks follow the game's
  * own ads switch and age rule (P5-FE-04, P5-FE-06). "Report a problem" opens the report dialog (P6-FE-08).
  * Drafts, hidden games and unknown slugs answer 404.
+ *
+ * The page of a game with cross-origin isolation on is itself isolated (`proxy.ts`, FE-0035): nothing from
+ * another site may load there, so it has no ad slots and no ad breaks, and it stays in a document of its
+ * own (`CrossOriginIsolatedPage`).
  */
 export default async function GamePage({ params }: GamePageProps): Promise<JSX.Element> {
   const { slug } = await params;
-  const [game, related, popular, { origin, nonce }, adsConfig, features] = await Promise.all([
-    getGame(slug),
-    orNone(listRelatedGames(slug, RELATED_GAMES), [], 'related games'),
-    orNone(
-      listGames({ sort: 'trending', pageSize: POPULAR_STRIP_SIZE + 1 }).then((page) => page.data),
-      [],
-      'popular games',
-    ),
-    structuredDataContext(),
-    loadAdsConfig(),
-    loadFeatureFlags(),
-  ]);
+  const [game, related, popular, { origin, nonce }, adsConfig, features, isolated] =
+    await Promise.all([
+      getGame(slug),
+      orNone(listRelatedGames(slug, RELATED_GAMES), [], 'related games'),
+      orNone(
+        listGames({ sort: 'trending', pageSize: POPULAR_STRIP_SIZE + 1 }).then((page) => page.data),
+        [],
+        'popular games',
+      ),
+      structuredDataContext(),
+      loadAdsConfig(),
+      loadFeatureFlags(),
+      isIsolatedPageRequest(),
+    ]);
   if (game === null) {
     return redirectOrNotFound(routes.game(slug));
   }
@@ -131,12 +139,18 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
             showFavorite={features.favorites}
           />
         }
-        ads={{
-          config: adsConfig,
-          game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
-        }}
+        {...(isolated
+          ? {}
+          : {
+              ads: {
+                config: adsConfig,
+                game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
+              },
+            })}
       />
-      <AdSlot config={adsConfig} placement="game_below_player" pageType="game" game={adGame} />
+      {isolated ? null : (
+        <AdSlot config={adsConfig} placement="game_below_player" pageType="game" game={adGame} />
+      )}
       <GameInfoPanel game={game} now={new Date()} reportAction={reportAction} />
     </div>
   );
@@ -144,6 +158,7 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
   return (
     <article className="flex flex-col gap-6">
       <AnalyticsPageMarker pageType="GAME" gameId={game.id} />
+      {isolated ? <CrossOriginIsolatedPage /> : null}
       <JsonLd
         nodes={[
           videoGameJsonLd(game, pageUrl),
@@ -166,7 +181,9 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
           playerColumn(null)
         )}
         <aside aria-label="More games" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          <AdSlot config={adsConfig} placement="game_sidebar" pageType="game" game={adGame} />
+          {isolated ? null : (
+            <AdSlot config={adsConfig} placement="game_sidebar" pageType="game" game={adGame} />
+          )}
           <RelatedPanel games={related} />
         </aside>
       </div>

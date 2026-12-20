@@ -47,7 +47,7 @@ zappyo/
 │   │                        at the root; pinned-images.sh prints the outside images pinned by digest, for CI
 │   │                        to pull (decision 0037)
 │   ├── migrate/             The migrate image's program (workspace @zappyo/migrate): storage setup, migrations,
-│   │                        reference data, first admin (BE-0036); src/garage/ is the Garage admin code that
+│   │                        the app database role (BE-0044), reference data, first admin (BE-0036); src/garage/ is the Garage admin code that
 │   │                        `pnpm storage:bootstrap` uses too
 │   ├── proxy/               Nginx reverse proxy (workspace @zappyo/proxy): nginx.conf and templates/ (local:
 │   │                        game hosts, previews, media; the *.inc.template rules are shared with production),

@@ -61,9 +61,9 @@ describe('parseStorageConfig', () => {
     expect(() => parseStorageConfig({ ...LOCAL, STORAGE_ENDPOINT: 'ftp://storage' })).toThrow(
       'STORAGE_ENDPOINT',
     );
-    expect(() =>
-      parseStorageConfig({ ...LOCAL, GAME_DOMAIN: 'https://play.zappyo.games' }),
-    ).toThrow('GAME_DOMAIN');
+    expect(() => parseStorageConfig({ ...LOCAL, GAME_DOMAIN: 'https://zappyo.games' })).toThrow(
+      'GAME_DOMAIN',
+    );
   });
 
   it('lists every variable it reads', () => {

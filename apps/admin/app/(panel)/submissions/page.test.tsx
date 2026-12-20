@@ -15,7 +15,7 @@ vi.mock('@/lib/permissions.server', () => permissions);
 vi.mock('@/lib/env', () => ({
   getEnv: () => ({
     adminOrigin: 'https://admin.zappyo.games',
-    gameDomain: 'play.zappyo.games',
+    gameDomain: 'zappyo.games',
     gameDomainProtocol: 'https',
   }),
 }));
@@ -62,7 +62,7 @@ describe('the submission routes', () => {
     expect(preview?.props).toEqual({
       submissionId: 'submission-1',
       hosting: {
-        gameDomain: 'play.zappyo.games',
+        gameDomain: 'zappyo.games',
         protocol: 'https',
         siteOrigin: 'https://admin.zappyo.games',
       },

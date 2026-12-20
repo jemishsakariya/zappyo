@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -66,5 +67,22 @@ describe('the outside images of the release images and the production stack', ()
   it('finds the pinned Garage image that the backup check uses as its stand-in store', () => {
     expect(pinnedImageOf('dxflrs/garage')).toMatch(/^dxflrs\/garage:v[\d.]+@sha256:[0-9a-f]{64}$/);
     expect(() => pinnedImageOf('nothing/here')).toThrow('No outside image named nothing/here');
+  });
+});
+
+describe('the runtime stage of each release image', () => {
+  const dockerfiles = readdirSync(path.join(ROOT, 'infrastructure/docker')).filter((name) =>
+    name.endsWith('.Dockerfile'),
+  );
+
+  it('upgrades its Alpine packages, so a fixed package does not wait for a new base image', () => {
+    const missing = dockerfiles.filter((name) => {
+      const text = readFileSync(path.join(ROOT, 'infrastructure/docker', name), 'utf8');
+      const runtime = text.slice(text.indexOf(' AS runtime'));
+      return !/\nRUN apk upgrade --no-cache\b/.test(runtime);
+    });
+
+    expect(dockerfiles).toHaveLength(6);
+    expect(missing).toEqual([]);
   });
 });

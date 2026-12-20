@@ -6,7 +6,12 @@ import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
 import { AdServicesProvider } from '@/features/ads';
 import { AnalyticsRoot } from '@/features/analytics';
-import { ConsentModeScript, ConsentProvider, CookieSettingsButton } from '@/features/consent';
+import {
+  ConsentModeScript,
+  ConsentProvider,
+  CookiebotScript,
+  CookieSettingsButton,
+} from '@/features/consent';
 import { BrowserErrorMonitoring } from '@/features/monitoring';
 import { loadBrand, loadSiteNavigation, SidebarScript, SiteShell } from '@/features/navigation';
 import {
@@ -16,7 +21,7 @@ import {
   organizationJsonLd,
   webSiteJsonLd,
 } from '@/features/seo';
-import { loadDefaultTheme, ThemeScript } from '@/features/theme';
+import { accentAttributeOf, loadDefaultTheme, loadSiteAccent, ThemeScript } from '@/features/theme';
 import { accountsOpen } from '@/lib/accounts';
 import { loadAdsConfig } from '@/lib/ads-config';
 import { loadAnalyticsSettings } from '@/lib/analytics-settings';
@@ -48,6 +53,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   await connection();
   const [
     defaultTheme,
+    accent,
     brand,
     navigation,
     registrationEnabled,
@@ -58,6 +64,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
     analytics,
   ] = await Promise.all([
     loadDefaultTheme(),
+    loadSiteAccent(),
     loadBrand(),
     loadSiteNavigation(),
     accountsOpen(),
@@ -69,17 +76,23 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   ]);
 
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
-  // is why React must not warn that `data-theme` changed before hydration.
+  // is why React must not warn that `data-theme` changed before hydration. The accent is the admins'
+  // choice for everyone (P8-FE-11): purple, the default, sets no attribute.
   return (
     <html
       lang="en"
       data-theme={defaultTheme}
+      data-accent={accentAttributeOf(accent)}
       className={`${bricolage.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
         {/* Consent Mode's defaults (everything denied) come before any other script. */}
         <ConsentModeScript nonce={nonce} />
+        {/* Cookiebot, only while it is the chosen tool (P8-FE-13); it answers after the page loads. */}
+        {adsConfig.consent.tool === 'COOKIEBOT' ? (
+          <CookiebotScript toolId={adsConfig.consent.toolId} nonce={nonce} />
+        ) : null}
         <ThemeScript nonce={nonce} />
         <SidebarScript nonce={nonce} />
       </head>

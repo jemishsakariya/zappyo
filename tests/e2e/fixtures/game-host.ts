@@ -29,7 +29,7 @@ import { API_TEST_URL } from './admin-accounts';
 
 export type { ProxyContainer };
 
-/** The game hosts' domain with its port, if any (`games.localhost:8080`, `play.zappyo.localhost`). */
+/** The game hosts' domain with its port, if any (`games.localhost:8080`, `zappyo.localhost`). */
 function gameDomain(): string {
   return requiredEnv('GAME_DOMAIN');
 }

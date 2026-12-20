@@ -21,7 +21,7 @@ import {
 } from './hosted-html5.adapter.js';
 
 const SPEC: FrameSpec = buildFrameSpec(SAMPLE_GAME, PRODUCTION);
-const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+const ORIGIN = 'https://g7k2m9xq4.zappyo.games';
 
 const DESKTOP: BrowserEnvironment = {
   deviceType: 'DESKTOP',

@@ -52,6 +52,7 @@ function PickerBody({
     ...(query === '' ? {} : { q: query }),
     page: 1,
     pageSize: SHOWN_POST_MATCHES,
+    deleted: 'exclude',
     sort: 'title',
   });
   const chosenIds = new Set(chosen.map((post) => post.id));
