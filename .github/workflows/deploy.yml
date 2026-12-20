@@ -55,7 +55,7 @@ jobs:
     outputs:
       commit: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
       # Docker Hub limits anonymous pulls, so each base image (pinned by digest in the Dockerfiles) is pulled up
@@ -133,7 +133,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.publish.outputs.commit }}
       - uses: ./.github/actions/deploy
@@ -182,7 +182,7 @@ jobs:
       commit: ${{ steps.find.outputs.commit }}
       environment: ${{ steps.find.outputs.environment }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: find
@@ -235,7 +235,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release.outputs.commit }}
       - uses: ./.github/actions/deploy
