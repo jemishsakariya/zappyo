@@ -12,7 +12,7 @@ const config = parseStorageConfig({
   STORAGE_SECRET_ACCESS_KEY: 'a-very-secret-value',
   STORAGE_FORCE_PATH_STYLE: 'true',
   STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.test',
-  GAME_DOMAIN: 'play.zappyo.test',
+  GAME_DOMAIN: 'zappyo.test',
   GAME_DOMAIN_PROTOCOL: 'https',
 });
 

@@ -103,4 +103,18 @@ describe('secretValuesOf', () => {
       'db-password-123',
     ]);
   });
+
+  it('collects the database and Redis passwords of a server environment file', () => {
+    const values = secretValuesOf({
+      POSTGRES_PASSWORD: 'owner-password-0123456789',
+      POSTGRES_APP_PASSWORD: 'app-password-0123456789',
+      REDIS_PASSWORD: 'redis-password-0123456789',
+    });
+
+    expect(values).toEqual([
+      'owner-password-0123456789',
+      'app-password-0123456789',
+      'redis-password-0123456789',
+    ]);
+  });
 });

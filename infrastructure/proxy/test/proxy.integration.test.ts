@@ -321,6 +321,8 @@ describe('game pages (the game-origin check)', () => {
     expect(page.status).toBe(200);
     expect(page.headers['cross-origin-opener-policy']).toBe('same-origin');
     expect(page.headers['cross-origin-embedder-policy']).toBe('require-corp');
+    // The document may be framed by the website's isolated game page, which needs this (FE-0035).
+    expect(page.headers['cross-origin-resource-policy']).toBe('cross-origin');
     const script = await get(gameHost(ISOLATED_GAME), `/${BUILD}/Build/game.js`);
     expect(script.headers['cross-origin-resource-policy']).toBe('same-origin');
     expect(script.headers['cross-origin-embedder-policy']).toBe('require-corp');
@@ -328,6 +330,9 @@ describe('game pages (the game-origin check)', () => {
     const plain = await get(gameHost(GAME), `/${BUILD}/js/game.js`);
     expect(plain.headers['cross-origin-resource-policy']).toBeUndefined();
     expect(plain.headers['cross-origin-embedder-policy']).toBeUndefined();
+    const plainPage = await get(gameHost(GAME), `/${BUILD}/index.html`);
+    expect(plainPage.headers['cross-origin-resource-policy']).toBeUndefined();
+    expect(plainPage.headers['cross-origin-embedder-policy']).toBeUndefined();
   });
 });
 
@@ -470,6 +475,8 @@ describe('media', () => {
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toBe('image/png');
     expect(response.headers['x-content-type-options']).toBe('nosniff');
+    // The website's pages are the same site, its cross-origin isolated game page too (FE-0035).
+    expect(response.headers['cross-origin-resource-policy']).toBe('same-site');
     expect(response.body.toString()).toBe('png bytes');
   });
 

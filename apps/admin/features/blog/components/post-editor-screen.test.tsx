@@ -58,6 +58,7 @@ const api = vi.hoisted(() => ({
   unpublishBlogPost: vi.fn<(id: string, body: ContentActionBody) => Promise<AdminBlogPost>>(),
   createBlogPostPreviewToken: vi.fn<(id: string) => Promise<ContentPreviewToken>>(),
   deleteBlogPost: vi.fn<(id: string) => Promise<void>>(),
+  restoreBlogPost: vi.fn<(id: string) => Promise<AdminBlogPost>>(),
 }));
 vi.mock('../api/blog-posts.api', () => api);
 
@@ -257,7 +258,7 @@ describe('editing a post', () => {
     ).toBeDefined();
     expect(screen.getByLabelText('Title (required)')).toHaveProperty('readOnly', true);
     expect(screen.queryByRole('group', { name: 'Status actions' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move to bin' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Revisions' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Add related posts/ })).toBeNull();
     expect(seoApi.getSeoMetadata).toHaveBeenCalledWith(
@@ -269,6 +270,32 @@ describe('editing a post', () => {
     expect(taxonomy.listBlogAuthors).not.toHaveBeenCalled();
     expect(taxonomy.listBlogCategories).not.toHaveBeenCalled();
     expect(taxonomy.listBlogTags).not.toHaveBeenCalled();
+  });
+
+  it('moves the post to the bin after asking, then opens the list with Undo in the toast', async () => {
+    api.deleteBlogPost.mockResolvedValue(undefined);
+    api.restoreBlogPost.mockResolvedValue(draft());
+    const user = renderEdit();
+    await user.click(await screen.findByRole('button', { name: 'Move to bin' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: "Move 'Ten winter games' to the bin?",
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Move post to bin' }));
+    await waitFor(() => {
+      expect(memoryRouter.push).toHaveBeenCalledWith('/blog/posts');
+    });
+    expect(api.deleteBlogPost).toHaveBeenCalledWith(WINTER_POST_ID);
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    expect(moved?.message).toBe(
+      "'Ten winter games' moved to the bin. The website updates within a few seconds.",
+    );
+    if (moved?.kind === 'success') {
+      moved.action?.onAction();
+    }
+    await waitFor(() => {
+      expect(successToasts()).toContain("'Ten winter games' restored as a draft");
+    });
+    expect(api.restoreBlogPost).toHaveBeenCalledWith(WINTER_POST_ID);
   });
 
   it('loads the post with its reading time and table of contents, and saves against the version shown', async () => {

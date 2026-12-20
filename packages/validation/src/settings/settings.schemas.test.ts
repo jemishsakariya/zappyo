@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_RUNTIME_CONFIG } from '../games/runtime-config.schemas.js';
 import {
+  ACCENTS,
   AnalyticsSettingsSchema,
   BrandingSettingsSchema,
   defaultRuntimeConfigOf,
@@ -35,7 +36,7 @@ describe('settings groups', () => {
   it('general: trims, requires a site name, refuses unknown fields and themes', () => {
     expect(
       GeneralSettingsSchema.parse({ siteName: '  Zappyo ', tagline: '', defaultTheme: 'light' }),
-    ).toEqual({ siteName: 'Zappyo', tagline: '', defaultTheme: 'light' });
+    ).toEqual({ siteName: 'Zappyo', tagline: '', defaultTheme: 'light', accent: 'purple' });
     expect(
       GeneralSettingsSchema.safeParse({ siteName: ' ', tagline: '', defaultTheme: 'dark' }).success,
     ).toBe(false);
@@ -46,6 +47,26 @@ describe('settings groups', () => {
     expect(
       GeneralSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.general, extra: 1 }).success,
     ).toBe(false);
+  });
+
+  it('general: accepts the five accents and refuses any other (P8-BE-16)', () => {
+    expect(ACCENTS).toEqual(['purple', 'coral', 'blue', 'violet', 'green']);
+    for (const accent of ACCENTS) {
+      expect(GeneralSettingsSchema.parse({ ...SETTINGS_DEFAULTS.general, accent }).accent).toBe(
+        accent,
+      );
+    }
+    for (const accent of ['pink', 'Green', '', null, 3]) {
+      expect(
+        GeneralSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.general, accent }).success,
+      ).toBe(false);
+    }
+  });
+
+  it('general: purple by default, and a group stored before the accent existed reads as purple', () => {
+    expect(SETTINGS_DEFAULTS.general.accent).toBe('purple');
+    const storedBeforeAccent = { siteName: 'Zappyo', tagline: 'Play.', defaultTheme: 'dark' };
+    expect(GeneralSettingsSchema.parse(storedBeforeAccent).accent).toBe('purple');
   });
 
   it('branding: holds media keys or nothing, never a URL or a path trick', () => {
@@ -191,6 +212,12 @@ describe('PublicSettingsSchema', () => {
 
   it('reads an answer saved before Phase 6 as submissions closed', () => {
     expect(PublicSettingsSchema.parse(ANSWER).submissionsOpen).toBe(false);
+  });
+
+  it('carries the accent, and reads an answer saved before it existed as purple', () => {
+    expect(PublicSettingsSchema.parse({ ...ANSWER, accent: 'green' }).accent).toBe('green');
+    expect(PublicSettingsSchema.parse(ANSWER).accent).toBe('purple');
+    expect(PublicSettingsSchema.safeParse({ ...ANSWER, accent: 'pink' }).success).toBe(false);
   });
 });
 

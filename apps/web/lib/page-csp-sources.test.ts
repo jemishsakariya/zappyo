@@ -11,7 +11,7 @@ function policyWithFormSources(): Map<string, string[]> {
     nonce: 'abc123==',
     development: false,
     imageSources: ['https://media.zappyo.games'],
-    frameSources: ['https://*.play.zappyo.games'],
+    frameSources: ['https://*.zappyo.games'],
     pageSources: formCspSources({ storageUploadOrigin: UPLOAD_ORIGIN }),
     reportOnly: false,
     servedOverHttps: true,
@@ -36,7 +36,7 @@ describe('formCspSources', () => {
   it('adds exactly those sources to the policy, after our own (P8-FE-07: on every page)', () => {
     const policy = policyWithFormSources();
     expect(policy.get('script-src')).toEqual(["'self'", "'nonce-abc123=='", BOT_CHECK_ORIGIN]);
-    expect(policy.get('frame-src')).toEqual(['https://*.play.zappyo.games', BOT_CHECK_ORIGIN]);
+    expect(policy.get('frame-src')).toEqual(['https://*.zappyo.games', BOT_CHECK_ORIGIN]);
     expect(policy.get('connect-src')).toEqual(["'self'", UPLOAD_ORIGIN]);
   });
 });

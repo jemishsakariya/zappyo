@@ -30,7 +30,7 @@ import { createGamesService } from './games.service.js';
 import { createDraftGames, type DraftGames } from './games.drafts.js';
 
 export type { DraftGames, SubmissionDraft } from './games.drafts.js';
-export { generateGameKey } from './games.rules.js';
+export { DEFAULT_GAME_KEY_PREFIX, generateGameKey } from './games.rules.js';
 
 export interface GamesModuleDependencies {
   database: DatabaseClient;
@@ -62,6 +62,8 @@ export interface GamesModuleDependencies {
   adminOrigin: string;
   /** Tests only: how the external URL check connects. */
   externalFetch?: ExternalCheckOptions['fetch'];
+  /** The first letter of new game keys (`GAME_KEY_PREFIX`, decision 0039). */
+  gameKeyPrefix?: string;
 }
 
 /**
@@ -124,6 +126,9 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     audit: dependencies.audit,
     isKeyTaken: async (transaction, key) => repository.isGameKeyTaken(transaction, key),
     readRuntimeDefaults: dependencies.readRuntimeDefaults,
+    ...(dependencies.gameKeyPrefix === undefined
+      ? {}
+      : { gameKeyPrefix: dependencies.gameKeyPrefix }),
   });
   return { publicGames, draftGames };
 }

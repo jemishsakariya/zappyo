@@ -27,7 +27,7 @@ import { ConflictError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import { releasePath } from '../seo/index.js';
 import type { GamesRepository, RuntimeConfigFields } from './games.repository.js';
-import { draftSlugCandidates, generateGameKey } from './games.rules.js';
+import { DEFAULT_GAME_KEY_PREFIX, draftSlugCandidates, generateGameKey } from './games.rules.js';
 
 const SLUG_ATTEMPTS = 20;
 const GAME_KEY_ATTEMPTS = 10;
@@ -65,6 +65,7 @@ export function createDraftGames({
   audit,
   isKeyTaken,
   readRuntimeDefaults,
+  gameKeyPrefix = DEFAULT_GAME_KEY_PREFIX,
 }: {
   repository: GamesRepository;
   audit: AuditLog;
@@ -72,6 +73,8 @@ export function createDraftGames({
   readRuntimeDefaults: () => Promise<RuntimeConfig>;
   /** True when a game key or a submission preview key is already this value. */
   isKeyTaken: (transaction: Transaction, key: string) => Promise<boolean>;
+  /** The first letter of new game keys (`GAME_KEY_PREFIX`; `g` when left out, decision 0039). */
+  gameKeyPrefix?: string;
 }): DraftGames {
   async function freeSlug(transaction: Transaction, title: string): Promise<string> {
     const base = createSlug(title) === '' ? 'game' : createSlug(title);
@@ -85,7 +88,7 @@ export function createDraftGames({
 
   async function freeGameKey(transaction: Transaction): Promise<string> {
     for (let attempt = 0; attempt < GAME_KEY_ATTEMPTS; attempt += 1) {
-      const key = generateGameKey();
+      const key = generateGameKey(gameKeyPrefix);
       if (!(await isKeyTaken(transaction, key))) {
         return key;
       }

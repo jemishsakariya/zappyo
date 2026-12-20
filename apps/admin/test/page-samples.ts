@@ -23,6 +23,7 @@ export function samplePageSummary(overrides: Partial<AdminPageSummary> = {}): Ad
     scheduledPublishAt: null,
     createdAt: '2026-12-01T09:00:00.000Z',
     updatedAt: '2026-12-02T10:00:00.000Z',
+    deletedAt: null,
     updatedBy: EDITOR,
     ...overrides,
   };

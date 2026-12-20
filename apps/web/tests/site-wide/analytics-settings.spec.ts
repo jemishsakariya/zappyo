@@ -5,8 +5,6 @@
  * control on the game page. The settings are written as an admin save writes them, so these tests run in
  * "Site-wide Chromium", and the stored groups are always put back.
  */
-import { type Page } from '@playwright/test';
-
 import {
   refreshAds,
   restoreAds,
@@ -25,10 +23,9 @@ import {
 } from '../support/analytics-state';
 import { expect, test } from '../support/csp-test';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';
+import { fakeGoogleTag, googlePageViews } from '../support/google-tag-fake';
 
 const MEASUREMENT_ID = 'G-TEST1234';
-/** Every request for the Google tag, answered by an empty script. */
-const GOOGLE_TAG = 'https://www.googletagmanager.com/**';
 /** A batch the test sends itself, after the page's own leaving: once it arrives, anything sent before has too. */
 const MARKER_PATH = '/analytics-test-marker';
 
@@ -41,34 +38,6 @@ function testGame(): TestGame {
     throw new Error('The test game was not made.');
   }
   return game;
-}
-
-/** Answers the Google tag with an empty script and records each request. */
-async function fakeGoogleTag(page: Page): Promise<string[]> {
-  const asked: string[] = [];
-  await page.route(GOOGLE_TAG, (route) => {
-    asked.push(route.request().url());
-    return route.fulfill({ body: '', contentType: 'text/javascript' });
-  });
-  return asked;
-}
-
-/** The `page_view` commands the page gave Google's tag. */
-async function googlePageViews(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const layer: unknown = Reflect.get(window, 'dataLayer');
-    if (!Array.isArray(layer)) {
-      return [];
-    }
-    // Each entry is the `arguments` of one `gtag(…)` call.
-    return layer.flatMap((entry: unknown) => {
-      if (typeof entry !== 'object' || entry === null) {
-        return [];
-      }
-      const isPageView = Reflect.get(entry, 0) === 'event' && Reflect.get(entry, 1) === 'page_view';
-      return isPageView ? [JSON.stringify(Reflect.get(entry, 2))] : [];
-    });
-  });
 }
 
 test.describe('analytics settings', () => {

@@ -3,19 +3,49 @@ import { describe, expect, it } from 'vitest';
 import { parseOutsideTarget, parsePlayers } from './target.js';
 
 describe('parseOutsideTarget', () => {
-  it('works out every host from the domain', () => {
-    const target = parseOutsideTarget({ OUTSIDE_ACCESS_DOMAIN: 'staging.zappyo.games' });
+  it('works out every production host from the domain, each one label under it', () => {
+    const target = parseOutsideTarget({ OUTSIDE_ACCESS_DOMAIN: 'zappyo.games' });
 
     expect(target.hosts).toEqual({
-      web: 'staging.zappyo.games',
-      admin: 'admin.staging.zappyo.games',
-      assets: 'assets.staging.zappyo.games',
-      uploads: 'uploads.staging.zappyo.games',
-      gameDomain: 'play.staging.zappyo.games',
+      web: 'zappyo.games',
+      www: 'www.zappyo.games',
+      admin: 'admin.zappyo.games',
+      assets: 'assets.zappyo.games',
+      uploads: 'uploads.zappyo.games',
+      gameDomain: 'zappyo.games',
     });
+    expect(target.sampleGameKey).toBe('gcheck01');
     expect(target.connectTo).toBeUndefined();
     expect(target.quarantineBucket).toBe('zappyo-quarantine');
     expect(target.players).toBeUndefined();
+  });
+
+  it('works out the staging hosts from the site host, the host prefix and the key letter', () => {
+    const target = parseOutsideTarget({
+      OUTSIDE_ACCESS_DOMAIN: 'zappyo.games',
+      OUTSIDE_ACCESS_SITE_HOST: 'staging.zappyo.games',
+      OUTSIDE_ACCESS_HOST_PREFIX: 'staging-',
+      OUTSIDE_ACCESS_GAME_KEY_PREFIX: 's',
+    });
+
+    expect(target.hosts).toEqual({
+      web: 'staging.zappyo.games',
+      www: 'staging-www.zappyo.games',
+      admin: 'staging-admin.zappyo.games',
+      assets: 'staging-assets.zappyo.games',
+      uploads: 'staging-uploads.zappyo.games',
+      gameDomain: 'zappyo.games',
+    });
+    expect(target.sampleGameKey).toBe('scheck01');
+  });
+
+  it('refuses a key letter that is not one lowercase letter', () => {
+    expect(() =>
+      parseOutsideTarget({
+        OUTSIDE_ACCESS_DOMAIN: 'zappyo.games',
+        OUTSIDE_ACCESS_GAME_KEY_PREFIX: 'S1',
+      }),
+    ).toThrow(/OUTSIDE_ACCESS_GAME_KEY_PREFIX/);
   });
 
   it('reads the address to connect to, treating empty values as unset', () => {

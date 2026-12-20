@@ -85,7 +85,7 @@ describe('externalIframeAdapter', () => {
       },
     );
     const hello = gameMessage('sdk_hello', { sdkVersion: '1.0.0' });
-    page.post(hello, 'https://g7k2m9xq4.play.zappyo.games');
+    page.post(hello, 'https://g7k2m9xq4.zappyo.games');
     page.post(hello, 'https://games.example.com');
     expect(dropped).toEqual(['wrong-origin']);
     expect(received).toEqual(['sdk_hello']);

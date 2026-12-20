@@ -28,6 +28,7 @@ export function toAdminPageSummary(row: PageSummaryRow): AdminPageSummary {
     scheduledPublishAt: row.scheduledPublishAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    deletedAt: row.deletedAt?.toISOString() ?? null,
     updatedBy: row.updatedBy,
   };
 }

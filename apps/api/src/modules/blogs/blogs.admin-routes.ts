@@ -1,6 +1,7 @@
 /**
  * Blog post routes, `/v1/admin/blog/posts…` (kyp/backend/api-design.md, blogs; P4-BE-08). HTTP only: the rules
- * are in the service. Every route needs `blog.manage`.
+ * are in the service. Every route needs `blog.manage`, the permission that deletes a post, so the bin (the list
+ * with `deleted=only`) and restore need it too (P8-BE-15).
  */
 import {
   AdminBlogPostSchema,
@@ -35,7 +36,7 @@ export function registerBlogPostsAdminRoutes(
   app.get('/v1/admin/blog/posts', {
     config: { permission: PERMISSION },
     schema: {
-      summary: 'List and search blog posts',
+      summary: 'List and search blog posts (`deleted=only`: the bin)',
       tags: TAGS,
       querystring: ListBlogPostsQuerySchema,
       response: { 200: listOf(AdminBlogPostSummarySchema) },
@@ -200,7 +201,7 @@ export function registerBlogPostsAdminRoutes(
   app.delete('/v1/admin/blog/posts/:postId', {
     config: { permission: PERMISSION },
     schema: {
-      summary: 'Delete a post',
+      summary: 'Move a post to the bin',
       tags: TAGS,
       params: BlogPostParamsSchema,
     },
@@ -212,6 +213,23 @@ export function registerBlogPostsAdminRoutes(
       );
       return reply.code(204).send();
     },
+  });
+
+  app.post('/v1/admin/blog/posts/:postId/restore', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Bring a post back from the bin as a draft',
+      tags: TAGS,
+      params: BlogPostParamsSchema,
+      response: { 200: dataOf(AdminBlogPostSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.restore(
+        requireAdminSession(request),
+        request.params.postId,
+        requestContextOf(request),
+      ),
+    }),
   });
 
   app.post('/v1/admin/blog/posts/:postId/preview-token', {

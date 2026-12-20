@@ -21,7 +21,7 @@ Read first: [BE-0007](../../kyp/backend/decisions/BE-0007-proxy-served-game-file
 | `nginx.conf` | The main configuration: logs, no compression, and the one include below |
 | `templates/zappyo.conf.template` | The three servers above. The image fills in `${...}` from the environment at start |
 | `templates/*.inc.template` | Pieces several servers and locations share: the game maps and cache (`game-maps`), the inside of a game host and of a preview host (`game-host`, `preview-host`), the media locations (`media-locations`), game file headers, per-game page headers, the API check request, the error answers. The production configuration includes the same files |
-| `production/` | The production and staging proxy (P8-PL-04, [kyp/deployment.md](../../kyp/deployment.md) section 4): `nginx.conf`, `zappyo.conf.template` (every host, TLS), `snippets/` (refused paths, HSTS, the headers passed to the apps), `cloudflare-ips.conf` (refreshed with `pnpm proxy:cloudflare-ips`). Mounted by `docker-compose.prod.yml`; checked by `pnpm prod:check` |
+| `production/` | The production and staging proxy (P8-PL-04, [kyp/deployment.md](../../kyp/deployment.md) section 4): `nginx.conf`, `zappyo.conf.template` (every host, TLS; every host one label under `ZAPPYO_DOMAIN`, games `{GAME_KEY_PREFIX}…` hosts, staging named by `ZAPPYO_SITE_HOST` and `ZAPPYO_HOST_PREFIX`, [decision 0039](../../kyp/decisions/0039-game-hosts-one-label-under-zappyo-games.md); `scripts/src/proxy/production-hosts.test.ts` checks which block answers each name), `snippets/` (refused paths, HSTS, the headers passed to the apps), `cloudflare-ips.conf` (refreshed with `pnpm proxy:cloudflare-ips`). Mounted by `docker-compose.prod.yml`; checked by `pnpm prod:check` |
 | `test/` | Integration tests (`pnpm --filter @zappyo/proxy test:integration`). The header test also runs against the production stack or staging (`GAME_HEADERS_TEST_BASE_URL`, and `GAME_HEADERS_TEST_CONNECT_TO` to connect to another address) |
 
 Settings, all set in `docker-compose.yml`:
@@ -44,8 +44,15 @@ Settings, all set in `docker-compose.yml`:
 - Stored headers pass through untouched (`Content-Type`, `Content-Encoding`, `Cache-Control`); nothing is
   compressed again. `x-amz-*` headers from storage never reach the browser.
 - Every game file gets `X-Content-Type-Options: nosniff` and `X-Robots-Tag: noindex`. A file stored with
-  the metadata flag `isolation: on` also gets `Cross-Origin-Resource-Policy: same-origin` and
-  `Cross-Origin-Embedder-Policy: require-corp`.
+  the metadata flag `isolation: on` also gets `Cross-Origin-Embedder-Policy: require-corp` and
+  `Cross-Origin-Resource-Policy`: `same-origin`, or `cross-origin` on the build's HTML document, which the
+  website's isolated game page frames from another site
+  ([FE-0035](../../kyp/frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)).
+- Media files (`/media/`) get `Cross-Origin-Resource-Policy: same-site`, so the website's isolated game
+  page may show them (FE-0035). In production a location keeps its server's headers
+  (`add_header_inherit merge`), so a header is added either in the server block or in its locations, never
+  both: two copies of a header can be ignored by browsers. `scripts/src/proxy/production-headers.test.ts`
+  checks this.
 - **Game pages** (`.html`, `.htm`, `.xhtml` on a game host) are served only after the game-origin check
   says yes; the answer is cached for 5 seconds per game and build. They get `Referrer-Policy: no-referrer`
   and the headers the check returns.

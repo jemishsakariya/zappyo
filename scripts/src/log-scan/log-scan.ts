@@ -186,6 +186,10 @@ export const SECRET_VARIABLES = [
   'GARAGE_RPC_SECRET',
   'SENTRY_DSN',
   'CLOUDFLARE_PURGE_TOKEN',
+  // The server's environment file holds the database and Redis passwords on their own, not in URLs.
+  'POSTGRES_PASSWORD',
+  'POSTGRES_APP_PASSWORD',
+  'REDIS_PASSWORD',
 ] as const;
 
 /** The password inside a connection URL such as `postgresql://user:password@host/db`. */

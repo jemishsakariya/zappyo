@@ -86,3 +86,42 @@ export function blogPostColumns(): DataTableColumn<AdminBlogPostSummary>[] {
     },
   ];
 }
+
+/** The bin's columns (P8-AD-11): a post in the bin cannot be opened, so its title is plain text. */
+export function blogPostBinColumns(): DataTableColumn<AdminBlogPostSummary>[] {
+  return [
+    {
+      id: 'title',
+      header: 'Title',
+      card: 'title',
+      sortField: 'title',
+      cell: (post) => (
+        <div className="flex flex-col items-start">
+          <span className="font-semibold text-ink">{post.title}</span>
+          <span className="text-meta text-mute">/blog/{post.slug}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status when moved',
+      card: 'status',
+      widthClass: 'w-40',
+      cell: (post) => <StatusBadge kind="content" status={post.status} />,
+    },
+    {
+      id: 'deletedAt',
+      header: 'Moved to the bin',
+      // Moving to the bin sets `updatedAt` too, so the API sorts the bin by it.
+      sortField: 'updatedAt',
+      firstSort: 'desc',
+      widthClass: 'w-40',
+      cell: (post) =>
+        post.deletedAt === null ? (
+          'Not in the bin'
+        ) : (
+          <time dateTime={post.deletedAt}>{formatDate(post.deletedAt, { locale: 'en-GB' })}</time>
+        ),
+    },
+  ];
+}

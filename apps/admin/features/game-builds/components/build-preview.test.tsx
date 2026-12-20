@@ -33,7 +33,7 @@ const GAME = sampleAdminGame();
 const BUILD = sampleAdminBuild();
 const RUNTIME: RuntimeConfig = { ...DEFAULT_RUNTIME_CONFIG, updatedAt: null };
 const HOSTING: FrameHosting = {
-  gameDomain: 'play.zappyo.games',
+  gameDomain: 'zappyo.games',
   protocol: 'https',
   siteOrigin: 'https://admin.zappyo.games',
 };
@@ -41,7 +41,7 @@ const NOW = Date.parse('2026-12-12T10:00:00.000Z');
 
 function tokenOf(token: string, expiresAt: string): PreviewToken {
   return {
-    url: `https://preview-${GAME.gameKey}.play.zappyo.games/${token}/${BUILD.id}/index.html`,
+    url: `https://preview-${GAME.gameKey}.zappyo.games/${token}/${BUILD.id}/index.html`,
     expiresAt,
   };
 }

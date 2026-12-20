@@ -20,7 +20,7 @@ export interface EdgeCacheOptions {
   zoneId: string;
   /** `CLOUDFLARE_PURGE_TOKEN`: an API token with only "Zone → Cache Purge" on that zone. */
   token: string;
-  /** The game hosts' parent domain (`GAME_DOMAIN`), for example `play.zappyo.games`. */
+  /** The game hosts' parent domain (`GAME_DOMAIN`), for example `zappyo.games`. */
   gameDomain: string;
   timeoutMs?: number;
 }
@@ -56,7 +56,7 @@ const PurgeAnswerSchema = z.object({
     .optional(),
 });
 
-/** `play.zappyo.games:8443` → `play.zappyo.games`: a purge names hosts, never ports. */
+/** `zappyo.games:8443` → `zappyo.games`: a purge names hosts, never ports. */
 function hostWithoutPort(domain: string): string {
   return domain.replace(/:\d+$/, '');
 }

@@ -47,12 +47,27 @@ export const MediaKeySchema = z
 export const THEMES = ['light', 'dark'] as const;
 export const ThemeSchema = z.enum(THEMES);
 
+/**
+ * The website's accent colours (kyp/frontend/ui-ux-design-system.md section 3.3, FE-0009). Purple, from the
+ * logo, is the default; the website sets `data-accent` on `<html>` for the other four.
+ */
+export const ACCENTS = ['purple', 'coral', 'blue', 'violet', 'green'] as const;
+export const AccentSchema = z.enum(ACCENTS);
+export type Accent = z.infer<typeof AccentSchema>;
+/** The accent of the brand, used while none is chosen. */
+export const DEFAULT_ACCENT: Accent = 'purple';
+
 export const GeneralSettingsSchema = z.strictObject({
   siteName: z.string().trim().min(1, 'Enter the site name.').max(60),
   /** One short line, used in the footer and as the default description. */
   tagline: z.string().trim().max(160),
   /** The theme a first-time visitor sees (dark at launch). */
   defaultTheme: ThemeSchema,
+  /**
+   * The website's accent colour (P8-BE-16). A group stored before it existed, or a save from a screen built
+   * before it, reads as purple.
+   */
+  accent: AccentSchema.default(DEFAULT_ACCENT),
 });
 
 export const BrandingSettingsSchema = z.strictObject({
@@ -465,6 +480,7 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     siteName: 'Zappyo',
     tagline: 'Free online games you can play in your browser.',
     defaultTheme: 'dark',
+    accent: DEFAULT_ACCENT,
   },
   branding: { logoKey: null, iconKey: null, faviconKey: null },
   maintenance: {
@@ -640,6 +656,11 @@ export const PublicSettingsSchema = z.object({
   siteName: z.string(),
   tagline: z.string(),
   defaultTheme: ThemeSchema,
+  /**
+   * The accent colour (settings group `general`, P8-BE-16): the website sets it as `data-accent` on `<html>`.
+   * An answer saved before this field existed reads as purple, the default.
+   */
+  accent: AccentSchema.default(DEFAULT_ACCENT),
   branding: z.object({
     logoUrl: z.url().nullable(),
     iconUrl: z.url().nullable(),

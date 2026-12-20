@@ -30,6 +30,7 @@ import {
   listPageRevisions,
   listPages,
   publishPage,
+  restorePage,
   restorePageRevision,
   schedulePage,
   unpublishPage,
@@ -194,7 +195,7 @@ export function useRestorePageRevision(): UseMutationResult<
   });
 }
 
-/** Deletes a page; the lists load again and its cached copy goes. */
+/** Moves a page to the bin; the lists (the bin too) load again and its cached copy goes. */
 export function useDeletePage(): UseMutationResult<void, Error, string> {
   const queryClient = useQueryClient();
   return useMutation({
@@ -203,5 +204,14 @@ export function useDeletePage(): UseMutationResult<void, Error, string> {
       queryClient.removeQueries({ queryKey: pageKeys.detail(pageId) });
       await queryClient.invalidateQueries({ queryKey: pageKeys.lists() });
     },
+  });
+}
+
+/** Brings a page back from the bin as a draft: it goes into the cache, and the lists load again. */
+export function useRestorePage(): UseMutationResult<AdminPage, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pageId) => restorePage(pageId),
+    onSuccess: (restored) => remember(queryClient, restored),
   });
 }

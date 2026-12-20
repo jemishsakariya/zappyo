@@ -82,7 +82,7 @@ function edgeCacheFor(apiUrl: string, timeoutMs?: number) {
     apiUrl,
     zoneId: ZONE_ID,
     token: TOKEN,
-    gameDomain: 'play.zappyo.test:8443',
+    gameDomain: 'zappyo.test:8443',
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
 }
@@ -101,13 +101,13 @@ describe('edge cache (Cloudflare purge)', () => {
       new AbortController().signal,
     );
 
-    expect(answer).toEqual({ host: 'gabc123.play.zappyo.test' });
+    expect(answer).toEqual({ host: 'gabc123.zappyo.test' });
     expect(cloudflare.received).toEqual([
       {
         method: 'POST',
         url: `/client/v4/zones/${ZONE_ID}/purge_cache`,
         authorization: `Bearer ${TOKEN}`,
-        body: { hosts: ['gabc123.play.zappyo.test'] },
+        body: { hosts: ['gabc123.zappyo.test'] },
       },
     ]);
   });

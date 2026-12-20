@@ -12,18 +12,18 @@ import { Button } from '@zappyo/ui';
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
-import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
 import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
 import { SeoFieldsCard } from '@/features/seo';
 import { useCan } from '@/hooks/use-can';
-import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
+import { moveToBinConfirm } from '@/lib/content-bin';
 import { routes } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
-import { pageKeys, useDeletePage, usePage } from '../api/pages.queries';
+import { pageKeys, usePage } from '../api/pages.queries';
+import { useMovePageToBin } from '../hooks/use-move-page-to-bin';
 
 import { PageForm } from './page-form';
 import { PageStatusCard } from './page-status-card';
@@ -41,25 +41,25 @@ export function NewPageScreen(): JSX.Element {
   );
 }
 
-/** Delete, asked first; afterwards the list of pages. */
-function DeletePageButton({ page }: { page: AdminPage }): JSX.Element {
+/** Move to bin, asked first; afterwards the list of pages, with Undo in the toast (P8-AD-11). */
+function MoveToBinButton({ page }: { page: AdminPage }): JSX.Element {
   const router = useRouter();
-  const remove = useDeletePage();
+  const moveToBin = useMovePageToBin();
+  const confirm = moveToBinConfirm('page', page.title);
   return (
     <ConfirmDialog
-      title={`Delete "${page.title}"?`}
-      description={`/${page.slug} shows “Page not found”, and the page’s revisions and menu links go with it. This cannot be undone.`}
-      confirmLabel="Delete page"
+      title={confirm.title}
+      description={confirm.description}
+      confirmLabel={confirm.confirmLabel}
       tone="danger"
       trigger={
         <Button variant="danger">
           <Trash2 aria-hidden="true" />
-          Delete
+          Move to bin
         </Button>
       }
       onConfirm={async () => {
-        await remove.mutateAsync(page.id);
-        toast.success(`${page.title} deleted. ${WEBSITE_UPDATE_NOTE}`);
+        await moveToBin(page);
         router.push(routes.pages());
       }}
     />
@@ -122,7 +122,7 @@ function PageEditor({ loaded }: { loaded: AdminPage }): JSX.Element {
                 </Link>
               </Button>
             ) : null}
-            {mayManage ? <DeletePageButton page={page} /> : null}
+            {mayManage ? <MoveToBinButton page={page} /> : null}
           </>
         }
       />

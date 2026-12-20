@@ -331,6 +331,21 @@ describe('the player settings', () => {
     });
   });
 
+  it('says that cross-origin isolation turns off ads and other embeds around the game (P8-AD-15)', async () => {
+    renderTab(HOSTED);
+    const player = await screen.findByRole('form', { name: 'Player settings' });
+    const isolation = within(player).getByRole('checkbox', { name: 'Cross-origin isolation' });
+    const hintId = isolation.getAttribute('aria-describedby') ?? '';
+    const hint = hintId
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(hint).toContain('Only for games that need shared memory');
+    expect(hint).toContain(
+      "While it is on, the game's page on the website shows no ads and no other embeds around the game.",
+    );
+  });
+
   it('refuses a wrong aspect ratio, a host with https:// and a loading time out of range', async () => {
     const user = renderTab(HOSTED);
     const player = await screen.findByRole('form', { name: 'Player settings' });

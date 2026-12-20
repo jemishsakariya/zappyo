@@ -5,7 +5,8 @@ How Zappyo runs in production and how changes reach it.
 > **Status:** target design. Infrastructure files are created in Phase 1 (local development) and Phase 8
 > (production). The main domain is `zappyo.games`. The hosting provider and server size are **not decided**:
 > the owner will choose after the platform is built (2026-12-04), so nothing in this file may depend on one
-> provider. Games are served under `play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
+> provider. Every host is one label under `zappyo.games`, games included (`{gameKey}.zappyo.games`), so
+> Cloudflare's free certificate covers them all ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)).
 
 ## 1. Launch setup
 
@@ -57,9 +58,11 @@ docker compose -p zappyo-staging -f docker-compose.prod.yml --env-file /etc/zapp
 ```
 
 The project name keeps their containers, volumes and networks apart. In the staging file, besides its own
-value for **every** secret: `ZAPPYO_DOMAIN=staging.zappyo.games` (hosts `staging.zappyo.games`,
-`admin.staging…`, `assets.staging…`, `uploads.staging…`, `*.play.staging…`), its own certificate folder
-(`ZAPPYO_TLS_DIR`), its own ports (`ZAPPYO_HTTP_PORT=8080`, `ZAPPYO_HTTPS_PORT=8443`; a Cloudflare Origin
+value for **every** secret: the same `ZAPPYO_DOMAIN=zappyo.games`, with `ZAPPYO_SITE_HOST=staging.zappyo.games`,
+`ZAPPYO_HOST_PREFIX=staging-` and `GAME_KEY_PREFIX=s` (hosts `staging.zappyo.games`, `staging-www.`,
+`staging-admin.`, `staging-assets.`, `staging-uploads.zappyo.games`, games `s….zappyo.games` and
+`preview-s….zappyo.games`: every one a single label under the domain, decision 0039), its own copy of the
+certificate (`ZAPPYO_TLS_DIR`), its own ports (`ZAPPYO_HTTP_PORT=8080`, `ZAPPYO_HTTPS_PORT=8443`; a Cloudflare Origin
 Rule sends the staging hosts to 8443), its own edge network (`ZAPPYO_EDGE_SUBNET=172.31.0.0/24`,
 `ZAPPYO_PROXY_ADDRESS=172.31.0.10`), smaller memory limits and `WEB_ALLOW_INDEXING=false`.
 
@@ -77,7 +80,7 @@ starts the same file on the machine it runs on, with production settings except 
 | `admin` | Built from `infrastructure/docker/admin.Dockerfile` | Next.js standalone output |
 | `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
 | `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction: each build being processed uses up to its extracted size in `WORKER_TEMP_DIR` (default: the system temp folder) |
-| `migrate` | Built from `infrastructure/docker/migrate.Dockerfile` | One-off: prepares storage, applies migrations, loads the reference data, then exits ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)) |
+| `migrate` | Built from `infrastructure/docker/migrate.Dockerfile` | One-off: prepares storage, applies migrations, creates or resets the app role `zappyo_app`, loads the reference data, then exits ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md), [BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)) |
 | `backup` | Built from `infrastructure/docker/backup.Dockerfile` (on `postgres:18-alpine`, with age and rclone) | One-off, Compose profile `backup`, never started by `up`: the daily backup (host systemd timer) and the dump before each deploy (section 11, [decision 0033](./decisions/0033-backups-from-one-container.md)). Networks `data` and `offsite` (its only way out) |
 | `postgres` | Official PostgreSQL 18 (`postgres:18-alpine`) | Data on a named volume |
 | `redis` | Valkey 9.2 | `REDIS_PASSWORD`, `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (queues must never lose a job) |
@@ -127,7 +130,11 @@ repository root (`docker build -f infrastructure/docker/<app>.Dockerfile .`):
 | Images | `${ZAPPYO_IMAGE_REPOSITORY}/<app>:${ZAPPYO_IMAGE_TAG}`; the image a deploy runs is the tag in the environment file |
 
 Each service receives only the variables it reads. `GARAGE_ADMIN_TOKEN` goes to Garage and `migrate`, never
-to an app; each app has its own storage key (`STORAGE_API_*`, `STORAGE_WORKER_*`).
+to an app; each app has its own storage key (`STORAGE_API_*`, `STORAGE_WORKER_*`). The API and the worker
+connect to PostgreSQL as `zappyo_app` (`POSTGRES_APP_PASSWORD`), which reads and writes rows but cannot
+change the schema; the owner `zappyo` (`POSTGRES_PASSWORD`) is used only by PostgreSQL itself, `migrate` and
+`backup` ([BE-0044](./backend/decisions/BE-0044-the-api-and-worker-connect-as-an-app-role.md)). A unit test
+(`scripts/src/prod-check/database-users.test.ts`) keeps the Compose file so.
 
 **Image scan (P8-BE-05).** The CI job "Image scan (Trivy)" builds the five images and fails on any HIGH or
 CRITICAL finding not listed in `.trivyignore` with its reason. To scan locally:
@@ -140,6 +147,11 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyigno
 
 On 2026-12-17 the only findings were in the npm that ships with the Node image (its `tar`); the runtime
 images no longer carry npm, and `.trivyignore` lists nothing.
+
+On 2026-12-18 the scan found busybox CVE-2026-124747 (HIGH) in the newest pinned `node:24-alpine`, already
+fixed in Alpine but not yet in a Node image. Each runtime stage now runs `apk upgrade --no-cache` first, so
+Alpine's published fixes do not wait for a new base image ([decision 0037](./decisions/0037-dependency-update-pull-requests.md),
+note). Building an image therefore needs Alpine's package mirror, `cdn.alpinelinux.org`.
 
 ## 4. The reverse proxy
 
@@ -194,14 +206,15 @@ production configuration from it.
 
 | Host | Goes to | Notes |
 |---|---|---|
-| `zappyo.games` | `web:3000`; `/api/*` → `api:4000` without the `/api` prefix | `www.` redirects here (308) |
+| `zappyo.games` (`ZAPPYO_SITE_HOST`) | `web:3000`; `/api/*` → `api:4000` without the `/api` prefix | `www.` redirects here (308) |
 | `admin.zappyo.games` | `admin:3001`; `/api/*` → `api:4000` | |
 | `assets.zappyo.games` | Garage's web endpoint, media bucket, `/media/<key>` only | Never an `original.*` file; `Content-Security-Policy: default-src 'none'; …; sandbox` so a file opened alone runs nothing |
 | `uploads.zappyo.games` | Garage's S3 API, quarantine bucket, `PUT` and `OPTIONS`, and `GET`/`HEAD` only with a signature ([decision 0036](./decisions/0036-release-stack-gallery-and-signed-downloads.md)) | Garage checks the signature (the Host header is passed unchanged) and its CORS rule; parts up to 65 MB; nothing is read without a signed link, nothing can be listed, nothing is cached |
-| `{key}.play.zappyo.games`, `preview-{key}.play.zappyo.games` | Garage's web endpoint, games bucket | The local rules, from the shared include templates (`infrastructure/proxy/templates/game-host.inc.template`, `preview-host.inc.template`, `game-maps.inc.template`, `media-locations.inc.template`) |
+| `{key}.zappyo.games`, `preview-{key}.zappyo.games` (the key starts with `GAME_KEY_PREFIX`: `g`, staging `s`) | Garage's web endpoint, games bucket | The local rules, from the shared include templates (`infrastructure/proxy/templates/game-host.inc.template`, `preview-host.inc.template`, `game-maps.inc.template`, `media-locations.inc.template`). The named hosts above are exact server names, which nginx always picks before the game pattern; a name two labels deep (`x.play.zappyo.games`) matches nothing and its handshake is refused |
 
 - **TLS.** Port 8443 (published as 443) serves every host with the Cloudflare origin certificate in
   `ZAPPYO_TLS_DIR` (`origin.pem`, and `origin.key` owned by root with mode 600), TLS 1.2 and 1.3, HTTP/2.
+  One certificate for `zappyo.games` and `*.zappyo.games` covers every host, staging's too (decision 0039).
   Any other name gets no certificate (`ssl_reject_handshake`), and a request whose Host header names another
   host than the one it connected for is refused (`421`). Port 8080 (published as 80) only redirects known
   hosts to HTTPS and closes the connection for the rest.
@@ -231,26 +244,35 @@ network, and that the API serves no `/docs` in production; plain HTTP; the heade
 (`game-headers.integration.test.ts` with `GAME_HEADERS_TEST_BASE_URL` and `GAME_HEADERS_TEST_CONNECT_TO`);
 the outside-access checks (`tests/outside-access`: refused paths on every host, Swagger UI, quarantine, a
 build that is not live, the security headers of each host type, an admin route with a player session,
-CSRF, another player's account); and that the visitor's address is believed from Cloudflare's ranges only.
-On staging, run the same checks against the real hosts:
+CSRF, another player's account, the session cookie's `__Host-` form, and the game isolation checks of
+decision 0039: the certificate on game and preview hosts, deeper names refused, no website, admin or API
+path on a game host, one game's files not served on another's host, no CORS and no login from a game
+origin); and that the visitor's address is believed from Cloudflare's ranges only. Its test certificate
+names only `zappyo.test` and `*.zappyo.test`, like Cloudflare's free certificate, so every request it makes
+proves the one-level wildcard covers that host. On staging, run the same checks against the real hosts
+(the deploy workflow does, without players):
 
 ```bash
-OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games OUTSIDE_ACCESS_PLAYERS='a@…:…,b@…:…' \
-  pnpm --filter @zappyo/outside-access check:outside
+OUTSIDE_ACCESS_DOMAIN=zappyo.games OUTSIDE_ACCESS_SITE_HOST=staging.zappyo.games \
+  OUTSIDE_ACCESS_HOST_PREFIX=staging- OUTSIDE_ACCESS_GAME_KEY_PREFIX=s \
+  OUTSIDE_ACCESS_PLAYERS='a@…:…,b@…:…' pnpm --filter @zappyo/outside-access check:outside
 ```
 
 ## 5. Cloudflare
 
 | Setting | Value |
 |---|---|
-| DNS | All hosts proxied through Cloudflare, including the wildcard `*.play.zappyo.games` for game and preview hosts |
-| TLS | Full (strict), with an origin certificate on the server. The edge certificate must cover `*.play.zappyo.games`, a wildcard one level deeper than Cloudflare's free certificate covers: it needs Cloudflare's paid Advanced Certificate Manager or an equivalent. Check the price when the hosting is chosen |
-| Game domain caching | Cache everything; long edge and browser lifetimes; build URLs are immutable |
+| Plan | Free ([decision 0038](./decisions/0038-owner-launch-answers.md) point 3) |
+| DNS | Every host proxied (orange cloud): `zappyo.games`, `www`, `admin`, `assets`, `uploads`, `staging`, `staging-www`, `staging-admin`, `staging-assets`, `staging-uploads`, and one wildcard record `*.zappyo.games` for the game and preview hosts. Proxied wildcard records work on every plan |
+| Edge certificate | Cloudflare's free **Universal SSL** certificate, which covers `zappyo.games` and `*.zappyo.games`: every host, because every host is one label deep ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)). No Advanced Certificate Manager |
+| TLS to the server | Full (strict), with one Cloudflare Origin CA certificate for `zappyo.games` and `*.zappyo.games` on the server (production and staging each keep a copy). Always Use HTTPS on; minimum TLS 1.2 |
+| Staging routing | One Origin Rule: when `starts_with(http.host, "s") or starts_with(http.host, "preview-s")`, destination port 8443. **No production host name may start with `s`** (a unit test checks the proxy template) |
+| Game hosts caching | Cache everything; long edge and browser lifetimes; build URLs are immutable. Rules match game hosts by their first letter: `starts_with(http.host, "g")` |
 | Assets host caching | Cache everything, long lifetime |
 | Main site | Respect the cache headers the site sends; never cache `/api/*` or anything with a session cookie |
 | Admin host | No caching. Optionally behind Cloudflare Access |
 | Preview hosts | Bypass cache |
-| Compression | Left on for HTML, CSS and JS; **off for the game domain's pre-compressed files** |
+| Compression | Left on for HTML, CSS and JS; **off for the game hosts' pre-compressed files** |
 | Firewall | Bot protection on; rate limiting on forms and login; Turnstile for public forms |
 | Emergency purge | The worker's `disable-game-origin` job purges the disabled game's host from the edge (purge by hostname, every plan; `apps/worker/src/common/edge-cache.ts`, P8-PL-05). It needs `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN`, an API token limited to "Zone → Cache Purge" on the zone; both empty, the job logs that no CDN is configured and the HTML expires after 60 seconds. A refused purge (bad token) fails the job at once with Cloudflare's error code; a timeout or `5xx` is retried |
 
@@ -273,6 +295,9 @@ with the checks to run once they are set. Nothing is set yet: it waits for the o
   (P8-BE-04). On the server the re-encryption script is in the API image:
   `docker compose -f docker-compose.prod.yml --env-file <env file> run --rm --no-deps api node dist/reencrypt-secrets.js`.
   `HASH_KEY` is never rotated, and production refuses one equal to an `ENCRYPTION_KEY`.
+- Two database passwords: `POSTGRES_PASSWORD` (the owner) and `POSTGRES_APP_PASSWORD` (the app role of the
+  API and the worker), both random, never equal; the migrate step sets the app role's password on every
+  deploy. Development keeps the one owner user (`.env`).
 - Database connections: each API and worker process keeps a pool of `DATABASE_POOL_MAX` (default 10). One API
   and one worker use 20 of PostgreSQL's default 100 (`max_connections`); keep the total under 80 when adding
   replicas ([backend security](./backend/security.md) section 15, P8-BE-07).
@@ -415,13 +440,20 @@ these paths can be reached from the internet: the proxy refuses `/internal/*` an
   any other container mounts it. Run it by hand: `pnpm --filter @zappyo/worker run-job check-operations-health`.
 - **CSP reports:** the website's policy reports to `/api/v1/security/csp-reports`; the API keeps the
   directive, the blocked host and the page path, logs them and counts them in Sentry as `csp-violation`.
-- **Uptime:** an outside uptime checker (decision 0031 section 1) covers the case where the whole server is
-  down and Sentry hears nothing. Metrics and dashboards are not built for launch
+- **Uptime:** an outside uptime checker (decision 0031 section 1) would cover the case where the whole server
+  is down and Sentry hears nothing. **Not used at launch:** the owner checks the site by hand
+  ([decision 0038](./decisions/0038-owner-launch-answers.md) point 5). Metrics and dashboards are not built for launch
   ([decision 0011](./decisions/0011-monitoring-and-ad-reports-come-later.md), decision 0031).
 
 ## 11. Backups
 
 **The games live only in Garage.** Losing that disk without a backup loses the catalogue.
+
+> **Not used at launch (2026-12-19, [decision 0038](./decisions/0038-owner-launch-answers.md) point 4).** The
+> owner chose no backups: the timer is not installed, `ZAPPYO_DEPLOY_PRE_DEPLOY` is not set and the
+> `BACKUP_*` values stay empty. The risk is accepted: losing the server or its disk loses the database and
+> every game. The backup image and scripts below stay built and tested, so turning them on later is the steps
+> in runbooks.md "Restore a backup" and this section.
 
 | What | How | How often | Kept for |
 |---|---|---|---|
@@ -448,7 +480,7 @@ no capabilities, on the `data` network and on `offsite`, its only way out.
 | Off-server store | Any S3-compatible store that keeps object metadata (`BACKUP_S3_*`); the layout is under `<bucket>/<prefix>/`: `database/daily/zappyo-<UTC time>.dump.age`, `database/monthly/zappyo-<YYYY-MM>.dump.age`, `database/before-deploy/…`, `storage/…`. Production and staging use different prefixes or buckets |
 | Retention | Every daily run deletes daily and before-deploy dumps older than 30 days, keeps the 12 newest monthly dumps (the month's first daily dump, copied on the store) and removes deleted-file folders older than 30 days. Names it does not recognise are left alone |
 | Success marker | Only after a good daily run: `/var/lib/zappyo-backup/last-success` on the `backup-state` volume, read-only in the worker; `operations.backup-stale` fires after 26 hours (section 10). A failed run exits non-zero and leaves it alone |
-| Restore | Into an empty database only; the steps are runbooks.md "Restore a backup" |
+| Restore | Into an empty database only, without the dump's grants (`pg_restore --no-privileges`: the app role does not exist yet on a new server; the `migrate` step after it grants them again, BE-0044); the steps are runbooks.md "Restore a backup" |
 
 Times measured by `pnpm backup:check` on 2026-12-17 (a small stack: one game, 24 files, 285 KB encrypted
 dump): daily backup 1.8 s; restore of the database 1.2 s, the `migrate` step 5.3 s, the buckets 0.9 s,
@@ -462,6 +494,9 @@ bucket takes as long as its size needs; the timer allows 6 hours.
 |---|---|
 | Maximum data we accept losing | 24 hours |
 | Maximum time to be back online | 4 hours |
+
+> **Without backups (decision 0038 point 4) these targets cannot be met:** a lost server can be rebuilt from
+> Git and the images, but its data cannot be restored. They apply again once backups are turned on.
 
 Recovery outline (the full runbook: [runbooks.md](./runbooks.md), "Restore a backup"; tested end to end on
 one machine by `pnpm backup:check`, section 11; the timed rehearsal from nothing on a real server waits for
@@ -489,7 +524,7 @@ S3 is a configuration change plus one copy, because the database stores keys and
 [backend/performance.md](./backend/performance.md) section 6. Locally (one API process, a 5,000-game
 catalogue, a shared 4-CPU machine) the API served 75 uncached page renders a second (164 requests a second,
 p95 106 ms) and fell behind at 100; the first limit is PostgreSQL on the reads Redis does not keep, and the
-next steps are listed there. The run on staging, with the agreed traffic level, is still to come.
+next steps are listed there. The run on staging, at the owner's launch target (500 players, 50,000 visits a day, 1,000 connections at once: decision 0038 point 6, `tests/load/launch-target.js`), is still to come.
 
 ## 14. Launch checklist
 
@@ -498,8 +533,9 @@ Completed in Phase 8.
 - [ ] Domains registered; DNS and TLS working for every host, including the game wildcard.
 - [ ] All secrets set; no default passwords anywhere.
 - [ ] Firewall allows only Cloudflare on 80/443; SSH is key-only.
-- [ ] Backups running and a restore tested.
-- [ ] Health checks, uptime monitoring and alerts live.
+- [ ] ~~Backups running and a restore tested.~~ Not at launch: the owner chose no backups (decision 0038
+  point 4).
+- [ ] Health checks and alerts live (no outside uptime checker: decision 0038 point 5).
 - [ ] Error tracking live.
 - [ ] Security headers verified on every host type.
 - [ ] Unity header test passes against production.
@@ -507,10 +543,12 @@ Completed in Phase 8.
   (decision 0031 section 3).
 - [ ] Core Web Vitals targets met on key pages.
 - [ ] `robots.txt`, sitemap and Search Console verification in place; admin and game hosts are noindex.
-- [ ] Policy pages written by the team, reviewed by a lawyer (decided 2026-12-05; scope in
+- [ ] Policy pages written by the team (texts done, P8-BE-19; the owner fills in the `[OWNER: …]`
+  placeholders), reviewed by a lawyer (decided 2026-12-05; scope in
   [security.md](./security.md#6-privacy-and-compliance-notes) section 6) and published.
-- [ ] Application sent to add `play.zappyo.games` to the Public Suffix List ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
-- [ ] Consent tool live; `ads.txt` published; ad providers in the correct mode.
+- [ ] Consent tool (Cookiebot, decision 0038 point 7) live. Ads, `ads.txt` and the ad providers come after
+  launch (decision 0038 point 17).
 - [ ] Rollback rehearsed once.
 - [ ] Every runbook in [runbooks.md](./runbooks.md) followed once on staging by someone who did not write it,
-  and the disaster-recovery rehearsal timed against section 12's targets (P8-PL-12, P8-BE-13).
+  and the disaster-recovery rehearsal timed against section 12's targets (P8-PL-12, P8-BE-13). After launch,
+  by the owner's choice (decision 0038 point 15); the rehearsal waits for backups.

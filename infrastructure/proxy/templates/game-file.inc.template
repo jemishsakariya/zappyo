@@ -15,5 +15,5 @@ proxy_intercept_errors on;
 # Headers for every file on a game host (kyp/security.md section 5).
 add_header X-Content-Type-Options "nosniff" always;
 add_header X-Robots-Tag "noindex" always;
-add_header Cross-Origin-Resource-Policy $stored_corp always;
+add_header Cross-Origin-Resource-Policy $isolation_corp always;
 add_header Cross-Origin-Embedder-Policy $isolation_coep always;

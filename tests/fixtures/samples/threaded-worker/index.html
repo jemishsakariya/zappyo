@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-cross-origin-isolated="pending" data-shared-memory="pending">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shared Counter (threads)</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0f1a2b;
+        color: #f4f6fb;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        padding: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shared Counter</h1>
+      <p id="isolation">Cross-origin isolated: checking…</p>
+      <p id="shared-memory">Shared memory: checking…</p>
+    </main>
+    <!-- The page starts worker.js, a file of this build; both share one SharedArrayBuffer. -->
+    <script src="game.js"></script>
+  </body>
+</html>

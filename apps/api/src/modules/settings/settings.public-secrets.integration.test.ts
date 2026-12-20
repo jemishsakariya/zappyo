@@ -22,6 +22,7 @@ const PUBLIC_TOP_LEVEL_KEYS = [
   'siteName',
   'tagline',
   'defaultTheme',
+  'accent',
   'branding',
   'maintenance',
   'trustedExternalDomains',

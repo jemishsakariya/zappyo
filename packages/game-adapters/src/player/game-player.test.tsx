@@ -88,7 +88,7 @@ function setUp(props: Partial<GamePlayerProps> = {}) {
   };
 }
 
-const GAME_ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+const GAME_ORIGIN = 'https://g7k2m9xq4.zappyo.games';
 
 /** A message from the game's frame, as the browser delivers it to the page. */
 function postFromGame(frame: HTMLIFrameElement, data: unknown): void {
@@ -584,7 +584,7 @@ describe('GamePlayer', () => {
 
   describe('the admin preview', () => {
     const previewOf = (token: string): string =>
-      `https://preview-g7k2m9xq4.play.zappyo.games/${token}/${SAMPLE_GAME.buildId}/index.html`;
+      `https://preview-g7k2m9xq4.zappyo.games/${token}/${SAMPLE_GAME.buildId}/index.html`;
 
     it('loads the preview address, and a new one from the next frame on', async () => {
       const first = previewOf('first-token-abcdefgh');

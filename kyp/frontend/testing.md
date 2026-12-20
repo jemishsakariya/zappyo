@@ -105,7 +105,9 @@ collecting off, set a Google Analytics id with the STUB consent banner (the Goog
 every public game: the test seeds daily statistics and play counts for six games of its own, sets the badge
 counts to 2 and 3, runs the real job once (`pnpm --filter @zappyo/worker run-job compute-trending`, BE-0034),
 checks `/popular-games`, `/trending-games` and the homepage's trending, most-played and category sections
-(also on a Pixel 7 context), and puts every game's scores, the homepage and the settings back.
+(also on a Pixel 7 context), and puts every game's scores, the homepage and the settings back. The accent
+test (`tests/site-wide/accent.spec.ts`, P8-FE-11) stores `green`, then `purple`, in the `general` group,
+checks `data-accent` on `<html>` and the colour `--acc` paints, and puts the group back.
 
 **Known limitations of the other browsers (P8-FE-05),** each skipped in its test with the reason: headless
 Firefox crashes (the page process) while axe reads the contact form and the report dialog with their field
@@ -171,7 +173,7 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 | 2 | Theme switch changes the theme, survives a reload, and causes no flash | 1 |
 | 3 | 404 page for an unknown URL with a real 404 status | 1 |
 | 4 | A real HTML5 game: Play → loading → playing; Restart; Fullscreen and exit (Play, playing and Restart on the game page: `tests/game-page.spec.ts`, P2-FE-13; the real upload and serving, and Fullscreen: `tests/e2e/real-builds/game-page.spec.ts`, P2-FE-15) | 2 |
-| 5 | A real Phaser game and a real Unity WebGL game reach `playing` (both in `tests/e2e/real-builds/game-page.spec.ts`; Unity with an open-source Brotli build and its Gzip and uncompressed variants re-packed from it, decision 0023; the decompression-fallback mode waits for the owner's build) | 2 |
+| 5 | A real Phaser game and a real Unity WebGL game reach `playing` (both in `tests/e2e/real-builds/game-page.spec.ts`; Unity with an open-source Brotli build and its Gzip and uncompressed variants re-packed from it, decision 0023; the decompression-fallback mode is not verified: there is no build, and the owner chose to launch without it, [decision 0038](../decisions/0038-owner-launch-answers.md) point 14) | 2 |
 | 6 | An SDK game reports progress and `game_ready`; the progress bar moves (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
 | 7 | A game that never becomes ready shows the timeout state; Retry works (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
 | 8 | A desktop-only game on a phone shows the unsupported state and creates no iframe (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
@@ -197,6 +199,7 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 | 28 | `/submit-game`: validation errors, a successful submission with a resumable upload, the verify page | 6 |
 | 29 | Contact form and game report dialog submit successfully; rate limit message is shown | 6 |
 | 30 | Analytics: page views on first load, client navigation and back; `category_view`; the player funnel (play click, launch attempt, load success with its signal, `game_started`, `game_over`, session end on leaving); search and favorite events; nothing from a preview (`tests/analytics.spec.ts`); collecting off sends nothing, Google Analytics only with an id and consent, switched-off features have no control (`tests/site-wide/analytics-settings.spec.ts`). A failed load's event is unit-tested (`player-analytics.test.ts`). End to end, a real play counted in the game's report and the dashboard, the trending order following activity, and the site name, maintenance mode and the `ratings` flag changed on the admin screens reaching the website: `tests/e2e/analytics-and-settings/` (P7-PL-03) | 7 |
+| 31 | A game with cross-origin isolation on: its page is isolated (COOP and COEP), the threaded test game shares memory with its worker, the page shows no ads, a link in or out is a full page load; with the option off, and on every other page, no COOP or COEP (`tests/e2e/real-builds/cross-origin-isolation.spec.ts` in the five browser projects; `ads.spec.ts`; `security-headers.spec.ts`; P8-FE-12, [FE-0035](./decisions/FE-0035-cross-origin-isolated-game-pages.md)) | 8 |
 
 Flows 4–9 are also the frontend half of the spec's required end-to-end scenarios.
 

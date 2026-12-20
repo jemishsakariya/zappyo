@@ -14,6 +14,10 @@ location /media/ {
   proxy_hide_header x-amz-meta-mtime;
   proxy_hide_header x-amz-meta-btime;
   add_header X-Content-Type-Options "nosniff" always;
+  # Pages of our own site may show media files, the cross-origin isolated game page too (its COEP
+  # require-corp needs this header, kyp/frontend/decisions/FE-0035): the website and the media host are
+  # the same site (localhost and localhost:8080 here, zappyo.games and assets.zappyo.games in production).
+  add_header Cross-Origin-Resource-Policy "same-site" always;
   proxy_intercept_errors on;
   error_page 403 404 =404 /__zappyo/not-found;
   # No URI here: the request line goes to Garage exactly as it came.

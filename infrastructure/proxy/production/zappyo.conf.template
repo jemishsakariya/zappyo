@@ -1,12 +1,23 @@
-# Zappyo's production hosts (P8-PL-04, kyp/deployment.md section 4). ${ZAPPYO_DOMAIN} is zappyo.games in
-# production and staging.zappyo.games on staging:
+# Zappyo's production hosts (P8-PL-04, kyp/deployment.md section 4, decision 0039). Every host is one label
+# under the registered domain ${ZAPPYO_DOMAIN} (zappyo.games), so Cloudflare's free Universal certificate for
+# zappyo.games and *.zappyo.games covers them all. Production and staging differ only in three settings:
 #
-#   ${ZAPPYO_DOMAIN}                         the website; /api/* goes to the API
-#   admin.${ZAPPYO_DOMAIN}                   the admin panel; /api/* goes to the API
-#   assets.${ZAPPYO_DOMAIN}                  media files, /media/<key>
-#   uploads.${ZAPPYO_DOMAIN}                 signed uploads from browsers to the quarantine bucket (AD-0005)
-#   {gameKey}.${PROXY_GAME_DOMAIN}           a game's files (PROXY_GAME_DOMAIN is play.${ZAPPYO_DOMAIN})
-#   preview-{key}.${PROXY_GAME_DOMAIN}       a private preview
+#                      production       staging
+#   ZAPPYO_SITE_HOST   zappyo.games     staging.zappyo.games
+#   ZAPPYO_HOST_PREFIX (empty)          staging-
+#   GAME_KEY_PREFIX    g                s
+#
+#   ${ZAPPYO_SITE_HOST}                                  the website; /api/* goes to the API
+#   ${ZAPPYO_HOST_PREFIX}www.${ZAPPYO_DOMAIN}            sends visitors to the website
+#   ${ZAPPYO_HOST_PREFIX}admin.${ZAPPYO_DOMAIN}          the admin panel; /api/* goes to the API
+#   ${ZAPPYO_HOST_PREFIX}assets.${ZAPPYO_DOMAIN}         media files, /media/<key>
+#   ${ZAPPYO_HOST_PREFIX}uploads.${ZAPPYO_DOMAIN}        signed uploads from browsers to the quarantine bucket (AD-0005)
+#   {gameKey}.${PROXY_GAME_DOMAIN}                       a game's files; the key starts with ${GAME_KEY_PREFIX}
+#   preview-{gameKey}.${PROXY_GAME_DOMAIN}               a private preview
+#
+# PROXY_GAME_DOMAIN is ${ZAPPYO_DOMAIN} itself. The named hosts are exact server names, which nginx always
+# picks before the game-host patterns. A name two labels deep, such as x.play.${ZAPPYO_DOMAIN}, matches
+# nothing and is refused like any unknown name.
 #
 # Port 8443 is TLS for all of them; port 8080 only sends known hosts to HTTPS. Any other host name is
 # refused: no TLS handshake on 8443, the connection closed on 8080. The internal port 8081 answers Docker's
@@ -58,12 +69,12 @@ map "$request_method:$args" $upload_host_allows {
 
 # Plain HTTP: known hosts go to HTTPS (Cloudflare normally does this before a request reaches us).
 map $host $zappyo_known_host {
-  "${ZAPPYO_DOMAIN}" 1;
-  "www.${ZAPPYO_DOMAIN}" 1;
-  "admin.${ZAPPYO_DOMAIN}" 1;
-  "assets.${ZAPPYO_DOMAIN}" 1;
-  "uploads.${ZAPPYO_DOMAIN}" 1;
-  "~^(preview-)?[a-z0-9]{4,32}\.play\.${ZAPPYO_DOMAIN}$" 1;
+  "${ZAPPYO_SITE_HOST}" 1;
+  "${ZAPPYO_HOST_PREFIX}www.${ZAPPYO_DOMAIN}" 1;
+  "${ZAPPYO_HOST_PREFIX}admin.${ZAPPYO_DOMAIN}" 1;
+  "${ZAPPYO_HOST_PREFIX}assets.${ZAPPYO_DOMAIN}" 1;
+  "${ZAPPYO_HOST_PREFIX}uploads.${ZAPPYO_DOMAIN}" 1;
+  "~^(preview-)?${GAME_KEY_PREFIX}[a-z0-9]{3,31}\.${PROXY_GAME_DOMAIN}$" 1;
   default 0;
 }
 
@@ -102,7 +113,7 @@ server {
 # The website.
 server {
   listen 8443 ssl;
-  server_name ${ZAPPYO_DOMAIN};
+  server_name ${ZAPPYO_SITE_HOST};
   include /etc/nginx/snippets/hsts.conf;
   include /etc/nginx/snippets/refused-paths.conf;
   include /etc/nginx/snippets/api-location.conf;
@@ -115,10 +126,10 @@ server {
 
 server {
   listen 8443 ssl;
-  server_name www.${ZAPPYO_DOMAIN};
+  server_name ${ZAPPYO_HOST_PREFIX}www.${ZAPPYO_DOMAIN};
   include /etc/nginx/snippets/hsts.conf;
   location / {
-    return 308 https://${ZAPPYO_DOMAIN}$request_uri;
+    return 308 https://${ZAPPYO_SITE_HOST}$request_uri;
   }
 }
 
@@ -126,7 +137,7 @@ server {
 # the proxy's one.
 server {
   listen 8443 ssl;
-  server_name admin.${ZAPPYO_DOMAIN};
+  server_name ${ZAPPYO_HOST_PREFIX}admin.${ZAPPYO_DOMAIN};
   include /etc/nginx/snippets/hsts.conf;
   include /etc/nginx/snippets/refused-paths.conf;
   include /etc/nginx/snippets/api-location.conf;
@@ -140,11 +151,12 @@ server {
 # Media files: the local default server's /media/ rules, and nothing else.
 server {
   listen 8443 ssl;
-  server_name assets.${ZAPPYO_DOMAIN};
+  server_name ${ZAPPYO_HOST_PREFIX}assets.${ZAPPYO_DOMAIN};
   include /etc/nginx/snippets/hsts.conf;
   # A file opened on its own can run nothing (an SVG or HTML file uploaded as media).
   add_header Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" always;
-  add_header Cross-Origin-Resource-Policy "same-site" always;
+  # Cross-Origin-Resource-Policy comes from the media locations: a location keeps this block's headers
+  # (add_header_inherit merge), so a second one here would be sent twice, and browsers ignore two.
 
   if ($request_method !~ ^(GET|HEAD)$) {
     return 405;
@@ -169,7 +181,7 @@ server {
 # stays out of the log (only the path is logged) and nothing here is cached.
 server {
   listen 8443 ssl;
-  server_name uploads.${ZAPPYO_DOMAIN};
+  server_name ${ZAPPYO_HOST_PREFIX}uploads.${ZAPPYO_DOMAIN};
   include /etc/nginx/snippets/hsts.conf;
   add_header X-Content-Type-Options "nosniff" always;
   # A downloaded file can run nothing, even if a browser shows it in place of saving it.
@@ -211,10 +223,11 @@ server {
   }
 }
 
-# Public game hosts.
+# Public game hosts: the key's first letter is this stack's (production g, staging s), and the rest of the
+# name is the game domain itself, so a deeper name such as x.play.${PROXY_GAME_DOMAIN} matches nothing.
 server {
   listen 8443 ssl;
-  server_name "~^(?<host_game_key>[a-z0-9]{4,32})\.(?<host_game_domain>play\..+)$";
+  server_name "~^(?<host_game_key>${GAME_KEY_PREFIX}[a-z0-9]{3,31})\.(?<host_game_domain>${PROXY_GAME_DOMAIN})$";
   include /etc/nginx/snippets/hsts.conf;
   include /etc/nginx/snippets/refused-paths.conf;
   include /etc/nginx/conf.d/game-host.inc;
@@ -223,7 +236,7 @@ server {
 # Preview hosts: every request needs the API to accept the token in its path.
 server {
   listen 8443 ssl;
-  server_name "~^preview-(?<host_game_key>[a-z0-9]{4,32})\.(?<host_game_domain>play\..+)$";
+  server_name "~^preview-(?<host_game_key>${GAME_KEY_PREFIX}[a-z0-9]{3,31})\.(?<host_game_domain>${PROXY_GAME_DOMAIN})$";
   include /etc/nginx/snippets/hsts.conf;
   include /etc/nginx/snippets/refused-paths.conf;
   include /etc/nginx/conf.d/preview-host.inc;

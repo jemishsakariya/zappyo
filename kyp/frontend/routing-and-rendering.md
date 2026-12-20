@@ -82,7 +82,7 @@ job (BE-0018); no admin change needs a manual cache clear or a rebuild. Browser 
 | FAQ, game | A group or question changed | `game:{slug}` while the game is public | `/games/{slug}` |
 | FAQ, category | A group or question changed | `category:{slug}` while the category is visible | `/category/{slug}` |
 | Navigation | A menu or item changed | `navigation` | Every page (header, sidebar, footer, social links, `Organization.sameAs`) |
-| Settings | Any group saved | `settings`; `player` also `games` and `home`; `general` and `seo` also `seo` | Every page (the layout: name, logo, theme, registration, submissions open or closed for the footer and the homepage's developer blocks), `/contact-us` (the inquiry types), `/manifest.webmanifest`, game pages and lists (the rating minimum); with `seo`, every page's title and description |
+| Settings | Any group saved | `settings`; `player` also `games` and `home`; `general` and `seo` also `seo` | Every page (the layout: name, logo, theme, accent, registration, submissions open or closed for the footer and the homepage's developer blocks), `/contact-us` (the inquiry types), `/manifest.webmanifest`, game pages and lists (the rating minimum); with `seo`, every page's title and description |
 | SEO settings, a fixed page's SEO values, a redirect | Saved or deleted | `seo` (the settings also `settings`) | Every page's metadata, every game, category, tag, collection, CMS page and blog post read, `robots.txt`, the sitemaps, the redirect lookup |
 | One item's SEO values | Saved | That item's tag while the public sees it; a changed index switch also its list and `seo` | That item's page |
 | Homepage sections | A section, its order or its games changed | `home` | `/` |

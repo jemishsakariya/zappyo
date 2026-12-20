@@ -35,6 +35,7 @@ const api = vi.hoisted(() => ({
   unpublishPage: vi.fn<(id: string, body: PageActionBody) => Promise<AdminPage>>(),
   createPagePreviewToken: vi.fn<(id: string) => Promise<ContentPreviewToken>>(),
   deletePage: vi.fn<(id: string) => Promise<void>>(),
+  restorePage: vi.fn<(id: string) => Promise<AdminPage>>(),
 }));
 vi.mock('../api/pages.api', () => api);
 
@@ -213,9 +214,36 @@ describe('editing a page', () => {
     ).toBeDefined();
     expect(screen.getByLabelText('Title (required)')).toHaveProperty('readOnly', true);
     expect(screen.queryByRole('group', { name: 'Status actions' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move to bin' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Revisions' })).toBeNull();
     expect(seoApi.getSeoMetadata).toHaveBeenCalledWith('page', 'about', expect.anything());
+  });
+
+  it('moves the page to the bin after asking, then opens the list with Undo in the toast', async () => {
+    api.deletePage.mockResolvedValue(undefined);
+    api.restorePage.mockResolvedValue(samplePage({ status: 'DRAFT' }));
+    const user = renderEdit();
+    await user.click(await screen.findByRole('button', { name: 'Move to bin' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: "Move 'About us' to the bin?",
+    });
+    expect(api.deletePage).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Move page to bin' }));
+    await waitFor(() => {
+      expect(memoryRouter.push).toHaveBeenCalledWith('/pages');
+    });
+    expect(api.deletePage).toHaveBeenCalledWith('about');
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    expect(moved?.message).toBe(
+      "'About us' moved to the bin. The website updates within a few seconds.",
+    );
+    if (moved?.kind === 'success') {
+      moved.action?.onAction();
+    }
+    await waitFor(() => {
+      expect(successToasts()).toContain("'About us' restored as a draft");
+    });
+    expect(api.restorePage).toHaveBeenCalledWith('about');
   });
 
   it('says so when the page does not exist', async () => {

@@ -15,8 +15,8 @@ const HOSTS: ReadonlyArray<{ kind: string; host: string }> = [
   { kind: 'admin panel', host: hosts.admin },
   { kind: 'assets host', host: hosts.assets },
   { kind: 'upload host', host: hosts.uploads },
-  { kind: 'game host', host: `zcheck01.${hosts.gameDomain}` },
-  { kind: 'preview host', host: `preview-zcheck01.${hosts.gameDomain}` },
+  { kind: 'game host', host: `${target.sampleGameKey}.${hosts.gameDomain}` },
+  { kind: 'preview host', host: `preview-${target.sampleGameKey}.${hosts.gameDomain}` },
 ];
 
 const PRIVATE_PATHS = [
