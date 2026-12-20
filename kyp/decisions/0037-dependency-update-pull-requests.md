@@ -57,6 +57,13 @@ decision record, not merged from a weekly pull request. The docker and docker-co
 ignore major versions; they still propose new digests, minor and patch versions. Packages and actions still
 get major updates, each in its own pull request. `scripts/src/repository/dependabot.test.ts` checks the rule.
 
+**Note (2026-12-20, the first merges).** The owner set the branch rule on `main` (ruleset `main: CI must pass`,
+nine required checks, repository admins may bypass) and asked the team to merge the six Dependabot pull
+requests reviewed on 2026-12-19. Point 2 still holds: each is merged at a person's request, only once its
+required checks are green on the current `main` (GitHub's "Update branch", in place of `@dependabot rebase`),
+as a squash merge whose title follows [../conventions.md](../conventions.md) section 12. Nothing is merged
+automatically.
+
 ## Options considered
 
 | Option | For | Against |

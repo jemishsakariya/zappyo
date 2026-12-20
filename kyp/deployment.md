@@ -202,7 +202,7 @@ to 5 for game hosts, preview hosts and media, reading files through Garage's web
 production configuration from it.
 
 **The production proxy (P8-PL-04, 2026-12-17)** is `infrastructure/proxy/production/`, mounted by
-`docker-compose.prod.yml` into the same `nginx:1.30-alpine` image as the local one:
+`docker-compose.prod.yml` into the same `nginx:1.31-alpine` image as the local one:
 
 | Host | Goes to | Notes |
 |---|---|---|
