@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In progress — every step is ticked (P2-AD-24 last, 2026-12-15); the definition of done below is checked in the phase review (P2-PL-07) |
+| **Status** | Done (2026-12-19): every step ticked (P2-AD-24 last, 2026-12-15) and the definition of done checked in the phase review (P2-PL-07). The phase as a whole is done with the owner's exceptions: Construct and Unity's decompression fallback are not verified ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -1749,12 +1749,21 @@ it — all without touching code. Categories, tags and the media library are man
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] Each supported engine is marked verified only after its real build passed.
-- [ ] kyp docs updated: [../screens.md](../screens.md), [../game-management-flow.md](../game-management-flow.md),
+- [x] All steps ticked. (P2-AD-24 last, 2026-12-15.)
+- [x] All tests listed above pass in CI. (CI run 50470290464, commit 2d75caa, 2026-12-19: "Browser tests
+  (admin, Chromium / Firefox / WebKit)" and "Browser tests (scenarios, all browsers)" green, with the unit
+  tests in "Format, lint, type-check, unit tests, build". The manual checks are not done: no large Unity
+  build exists, and real-device checks wait until after launch, [decision
+  0038](../../decisions/0038-owner-launch-answers.md) points 14 and 15; both themes are scanned by axe in
+  the browser tests.)
+- [x] Lint and type-check pass. (The same CI run.)
+- [x] Each supported engine is marked verified only after its real build passed. (2026-12-19: the panel
+  claims no engine; the engine tables in [../../backend/game-pipeline.md](../../backend/game-pipeline.md)
+  section 15 and [../../frontend/game-player.md](../../frontend/game-player.md) section 14 call Construct and
+  Unity's decompression fallback not verified, decision 0038 point 14.)
+- [x] kyp docs updated: [../screens.md](../screens.md), [../game-management-flow.md](../game-management-flow.md),
       [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md).
+      (Checked against the code in P2-PL-07 part 1, 2026-12-14; nothing in them depends on the two builds.)
 
 ## Docs to update when this plan is finished
 
@@ -1830,3 +1839,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-15 | P2-AD-24 ticked: part E passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Status: every step ticked; no blocked items. |
 | 2026-12-15 | P2-AD-24 extended: the preview test also runs the re-packed Gzip and uncompressed Unity variants. |
 | 2026-12-16 | Decision 0028 section 8: the upload client's core moved to `@zappyo/upload-client`; `services/upload-client.ts` is the admin adapter (note under P2-AD-02, AD-0009 update). The unit tests and the upload browser tests (image upload, build upload, media, build status, history and preview) pass unchanged. |
+| 2026-12-19 | Definition of done checked in the phase review (P2-PL-07), after the owner's answer that closes Phase 2 ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14). Evidence: CI run 50470290464 (commit 2d75caa), all 12 jobs green. Status `Done`. |

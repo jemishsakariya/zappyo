@@ -10,7 +10,7 @@ const VALID = {
   STORAGE_ENDPOINT: 'http://garage:3900',
   STORAGE_PUBLIC_ENDPOINT: 'https://upload.zappyo.games/',
   STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
-  GAME_DOMAIN: 'play.zappyo.games',
+  GAME_DOMAIN: 'zappyo.games',
   GAME_DOMAIN_PROTOCOL: 'https',
 };
 
@@ -26,9 +26,9 @@ describe('parseAdminEnv', () => {
       storageUploadOrigin: 'https://upload.zappyo.games',
       mediaOrigin: 'https://assets.zappyo.games',
       mediaBaseUrl: 'https://assets.zappyo.games',
-      gameDomain: 'play.zappyo.games',
+      gameDomain: 'zappyo.games',
       gameDomainProtocol: 'https',
-      gameFrameSource: 'https://*.play.zappyo.games',
+      gameFrameSource: 'https://*.zappyo.games',
       monitoring: { dsn: null, environment: 'production', release: null },
     });
     expect(
@@ -85,7 +85,7 @@ describe('parseAdminEnv', () => {
     ['STORAGE_MEDIA_PUBLIC_BASE_URL', { STORAGE_MEDIA_PUBLIC_BASE_URL: undefined }],
     ['GAME_DOMAIN', { GAME_DOMAIN: undefined }],
     ['GAME_DOMAIN', { GAME_DOMAIN: 'Play.Zappyo.Games' }],
-    ['GAME_DOMAIN', { GAME_DOMAIN: 'https://play.zappyo.games' }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: 'https://zappyo.games' }],
     ['GAME_DOMAIN_PROTOCOL', { GAME_DOMAIN_PROTOCOL: undefined }],
     ['GAME_DOMAIN_PROTOCOL', { GAME_DOMAIN_PROTOCOL: 'ftp' }],
   ])('refuses a missing or malformed %s and names it', (name, change) => {

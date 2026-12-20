@@ -140,7 +140,7 @@ export function firefoxPolicies(caFile: string): string {
 /** The /etc/hosts line for the stack's fixed hosts; game hosts are reached through the tests' own routing. */
 export function hostsFileLine(): string {
   const hosts = hostsOf(RELEASE_STACK_DOMAIN);
-  return `127.0.0.1 ${[hosts.web, `www.${hosts.web}`, hosts.admin, hosts.assets, hosts.uploads].join(' ')}`;
+  return `127.0.0.1 ${[hosts.web, hosts.www, hosts.admin, hosts.assets, hosts.uploads].join(' ')}`;
 }
 
 /** `docker compose` with the project, files and environment file of the release stack. */

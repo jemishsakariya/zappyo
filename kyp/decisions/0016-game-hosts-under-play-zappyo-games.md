@@ -2,11 +2,19 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Superseded in part by [0039](./0039-game-hosts-one-label-under-zappyo-games.md) (2026-12-19): the `play.` level, the Public Suffix List entry and the certificate consequence. Rules 4 and 5 stay in force |
 | **Date** | 2026-12-05 |
 | **Decided by** | Owner (use a subdomain of the main domain); the team chose the name `play.zappyo.games` and the protections below |
 | **Supersedes** | [0005](./0005-game-isolation-subdomain-per-game.md) |
 | **Affects** | Proxy, Cloudflare, DNS, `apps/api` cookies and CSRF, `packages/game-adapters`, the admin preview; [security.md](../security.md), [architecture.md](../architecture.md), [deployment.md](../deployment.md) |
+
+> **Update 2026-12-19 ([decision 0039](./0039-game-hosts-one-label-under-zappyo-games.md)).** On
+> Cloudflare's free plan the owner moved every host one label under `zappyo.games`: games are now
+> `{gameKey}.zappyo.games` and previews `preview-{gameKey}.zappyo.games`, because the free certificate does
+> not cover `*.play.zappyo.games`. Rules 1–3 below now read with `zappyo.games` in place of
+> `play.zappyo.games`; rule 6 (the Public Suffix List entry) is withdrawn, as no entry is possible for
+> one-label hosts. Rules 4 and 5 are unchanged and are now the whole defence. The text below is kept as it
+> was decided.
 
 ## Context
 

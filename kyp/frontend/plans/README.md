@@ -15,7 +15,7 @@ The detailed frontend steps for each of the 8 phases.
 | Phase | Name | Plan | Main frontend result | Status |
 |---|---|---|---|---|
 | 1 | Foundation | [phase-1-foundation.md](./phase-1-foundation.md) | App skeleton, tokens, base components, shell, theme, API client | Done |
-| 2 | Universal Game Management | [phase-2-game-management.md](./phase-2-game-management.md) | Player core, adapters, SDK v1, minimal game page with real builds | Blocked (the owner's Construct build; a Unity WebGL build with the decompression fallback) |
+| 2 | Universal Game Management | [phase-2-game-management.md](./phase-2-game-management.md) | Player core, adapters, SDK v1, minimal game page with real builds | Done, with exceptions accepted by the owner (2026-12-19, decision 0038 point 14: Construct, Unity's decompression fallback and the Unity bridge are not verified, no build) |
 | 3 | Public Gaming Experience | [phase-3-public-experience.md](./phase-3-public-experience.md) | Home, lists, full game page, search, favorites, recently played, accounts | Done (2026-12-16) |
 | 4 | SEO and CMS | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | Metadata, sitemaps, structured data, CMS pages, blog, FAQ, dynamic navigation | Blocked (P4-FE-03's validator check, the owner's) |
 | 5 | Advertising and Monetization | [phase-5-advertising.md](./phase-5-advertising.md) | Ad slots, provider adapters, consent, in-game ads | Blocked (live ads wait for Google's approval and the owner's consent tool; every other step is done) |

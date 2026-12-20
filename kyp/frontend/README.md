@@ -11,26 +11,30 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 > - **Phase 1 — done** (2026-12-05): the `apps/web` skeleton and tooling, the design tokens, fonts and base
 >   components in `packages/ui` with the gallery, the API client, cache tags, route helpers, the theme switch,
 >   the security headers, the site shell and the 404 and error pages.
-> - **Phase 2 — built, Blocked:** the `packages/game-adapters` player (state machine, adapters, checks, host
->   messenger, frame builder, React stage), the `packages/game-sdk` script with its examples, and the game
->   page. Only P2-FE-15 is open: the owner's Construct build and a Unity WebGL build with the decompression
->   fallback (Unity with Brotli, Gzip and no compression is verified, 2026-12-15).
+> - **Phase 2 — done, with the owner's exception** (2026-12-19): the `packages/game-adapters` player (state
+>   machine, adapters, checks, host messenger, frame builder, React stage), the `packages/game-sdk` script
+>   with its examples, and the game page. Every engine plays with a real build (Unity with Brotli, Gzip and
+>   no compression since 2026-12-15) except Construct, Unity's decompression fallback and the Unity bridge,
+>   which are not verified: no build exists, and the owner chose to launch with the open-source samples
+>   ([decision 0038](../decisions/0038-owner-launch-answers.md) point 14).
 > - **Phase 3 — done** (2026-12-16): the homepage from admin sections, the list, category, tag, collection
 >   and search pages, the full game page (votes, favorites, share), favorites and recently played on the
 >   device and synced to a player account, and the account pages.
 > - **Phase 4 — built, Blocked** on P4-FE-03's check in Google's validators (a person): metadata, sitemaps,
 >   `robots.txt`, structured data, redirects, CMS pages and previews, the blog, the FAQ, the admins' menus,
 >   breadcrumbs and the site crawl, and the maintenance page.
-> - **Phase 5 — built, Blocked** on Google's approval and the owner's consent tool: ad slots, the provider
->   adapters in `packages/ad-providers` (tested with the test provider and mocked Google scripts), Consent
->   Mode with a stub consent banner, in-game ads through the SDK, `ads.txt` and the emergency off switch.
+> - **Phase 5 — built, Blocked** on Google's approval: ad slots, the provider adapters in
+>   `packages/ad-providers` (tested with the test provider and mocked Google scripts), Consent Mode with a
+>   stub consent banner, in-game ads through the SDK, `ads.txt` and the emergency off switch. The consent
+>   tool, Cookiebot, is built in Phase 8 (P8-FE-13); it waits only for the owner's account.
 > - **Phase 6 — built, Blocked** on a real mailbox (the owner's Gmail details): `/submit-game` with uploads
 >   through `packages/upload-client`, the verify and status pages, `/contact-us`, the game report dialog
 >   and the bot check.
 > - **Phase 7 — built, Blocked** on ad revenue numbers and the per-region consent rule: our own analytics
 >   client, the optional Google Analytics after consent, and real trending and popular lists.
-> - **Phase 8 — in progress:** the JavaScript budget and Lighthouse gates in CI (P8-FE-02) and the image,
->   font and third-party audit (P8-FE-03) are done. Built and tested here, each waiting for something
+> - **Phase 8 — in progress:** the JavaScript budget and Lighthouse gates in CI (P8-FE-02), the image,
+>   font and third-party audit (P8-FE-03) the admins' accent colour on every page (P8-FE-11, 2026-12-19)
+>   and Cookiebot as the consent tool (P8-FE-13, 2026-12-19; its account is the owner's) are done. Built and tested here, each waiting for something
 >   outside the code: the Lighthouse numbers on the production build behind the CDN (P8-FE-01), the manual
 >   accessibility review (P8-FE-04), real devices (P8-FE-05), Construct and the Unity fallback (P8-FE-06),
 >   the enforced CSP on the production-like environment (P8-FE-07; it is enforced in the code and every

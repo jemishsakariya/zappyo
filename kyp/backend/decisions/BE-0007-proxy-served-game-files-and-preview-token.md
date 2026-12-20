@@ -96,6 +96,14 @@ games only.
   origin, through the real proxy and API. Its relative asset requests carry the token, the per-game policy
   blocks a host that is not allowed, and another site cannot frame it.
 - Cross-origin isolation must also be tested with a real threaded build before it is offered.
+  **Update 2026-12-19 (P8-FE-12):** tested with our own threaded test game (`sample-threaded-worker.zip`,
+  a page and a worker sharing memory), uploaded and published through the real pipeline and proxy, in
+  Desktop Chromium, Firefox and WebKit and Phone Chromium and WebKit
+  (`tests/e2e/real-builds/cross-origin-isolation.spec.ts`). It needed the website's game page to be
+  isolated too, and one change here: an isolated game's HTML document is served with
+  `Cross-Origin-Resource-Policy: cross-origin` instead of `same-origin`, so the isolated page may frame it
+  ([FE-0035](../../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)). A real threaded Unity
+  or Godot export has not been tried.
 
 ## When to revisit
 

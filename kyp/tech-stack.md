@@ -32,7 +32,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | dnd-kit core 6.3, sortable 10.0, utilities 3.2, not the 0.x `@dnd-kit/react` (AD-0008, P2-AD-01); Recharts 3.11 with its peer `react-is` 19, loaded lazily (P7-AD-01) | For game lists, drag-and-drop sorting and the dashboard |
 | Large uploads | S3 multipart uploads through API upload sessions; our own small upload client ([AD-0009](./adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)), shared by the admin panel and the public submission form as `@zappyo/upload-client` ([decision 0028](./decisions/0028-phase-6-submission-rules.md) section 8), instead of the Uppy of the original sheet | | Files upload in chunks straight to Garage, never through the API server |
 | Email | Nodemailer | Sends through any SMTP server (Gmail/Workspace, Zoho, Brevo, SES SMTP…) | Notifications for submissions and contact forms. Sent from the BullMQ worker so a slow mail server never delays an API request |
-| Ads | AdSense + H5 Games Ads + a Google-certified consent tool | Needs Google approval | Google requires a certified consent tool for visitors in the EU and UK |
+| Ads | AdSense + H5 Games Ads + a Google-certified consent tool: Cookiebot ([FE-0036](./frontend/decisions/FE-0036-cookiebot-consent-adapter.md)) | Ads need Google approval; Cookiebot needs the owner's account | Google requires a certified consent tool for visitors in the EU and UK; analytics and error tracking wait for it too |
 | Testing | Vitest + Playwright | | One test runner across the whole project |
 | Deployment | Docker, Nginx or Caddy, GitHub Actions | | Works on any host, with no lock-in |
 
@@ -41,7 +41,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Choice | What we do | Why |
 |---|---|---|
 | Game storage | Self-host Garage on our server, with Cloudflare caching in front | No per-download storage fees. We store only file paths in the database, never full URLs, so a later move to Amazon S3 is a config change plus one file copy |
-| Game isolation | The sheet: a separate game domain with a subdomain per game. **Changed by the owner on 2026-12-05:** a subdomain of the main domain, one host per game: `{gameKey}.play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)) | Each game gets its own browser storage and cannot read login cookies or other games' data |
+| Game isolation | The sheet: a separate game domain with a subdomain per game. **Changed by the owner on 2026-12-05:** a subdomain of the main domain, one host per game: `{gameKey}.play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)); since 2026-12-19 `{gameKey}.zappyo.games`, one label deep, on Cloudflare's free certificate ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md)) | Each game gets its own browser storage and cannot read login cookies or other games' data |
 | Hosting at launch | One VPS (DigitalOcean Bangalore or Hetzner) with Docker Compose and Cloudflare in front, plus enough disk or attached block storage for game files | Enough to launch. Move to a managed database and more servers once there is real traffic. Back up the Garage data, since the games live only there |
 
 ## Deliberately skipped at launch
@@ -75,7 +75,7 @@ Where the sheet offered a choice or left something open, this is what was decide
 | Rich text cleaning (sheet: "DOMPurify or sanitize-html") | **sanitize-html**, on the server | Team, at the owner's request, 2026-12-04 — [decision 0015](./decisions/0015-sanitize-html-for-rich-text.md) |
 | SMTP server for email (sheet: "any SMTP server") | **Gmail** | Owner, 2026-12-04. The Gmail address and an app password are supplied later as environment variables. Gmail limits how many emails one account may send per day; that is fine for launch and is rechecked when submission volume grows |
 | Main domain | **`zappyo.games`** | Owner, 2026-12-04 |
-| Game hosts (sheet: a separate game domain) | **Subdomains of the main domain: `{gameKey}.play.zappyo.games`** | Owner (subdomain) and team (name and protections), 2026-12-05 — [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md) |
+| Game hosts (sheet: a separate game domain) | **Subdomains of the main domain: `{gameKey}.zappyo.games`** (first `{gameKey}.play.zappyo.games`) | Owner (subdomain) and team (name and protections), 2026-12-05 — [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md); owner (one label deep, the free certificate, the ID), 2026-12-19 — [decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md) |
 
 ## Additions made during planning
 

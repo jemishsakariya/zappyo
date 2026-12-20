@@ -5,22 +5,22 @@ import {
   ListBlogPostsQuerySchema,
   type AdminBlogPostSummary,
 } from '@zappyo/validation';
-import { Newspaper, Plus } from 'lucide-react';
+import { Newspaper, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, type JSX } from 'react';
 
 import { Button } from '@zappyo/ui';
 
 import { DataTable, type DataTableFilter, type RowAction } from '@/components/data-table';
-import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
 import { STATUS_LOOKS } from '@/components/status-badge/status-map';
 import { useUrlTableState } from '@/hooks/use-url-table-state';
-import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
+import { moveToBinConfirm } from '@/lib/content-bin';
 import { routes } from '@/lib/routes';
 
-import { useBlogPosts, useDeleteBlogPost } from '../api/blog-posts.queries';
+import { useBlogPosts } from '../api/blog-posts.queries';
 import { useBlogAuthorChoices, useBlogCategoryChoices } from '../api/blog-taxonomy.queries';
+import { useMovePostToBin } from '../hooks/use-move-post-to-bin';
 
 import { blogPostColumns } from './blog-posts.columns';
 
@@ -76,32 +76,25 @@ function useChoiceFilters(): DataTableFilter[] {
 
 /**
  * `/blog/posts` (P4-AD-11; kyp/adminpanel/screens.md): the blog posts with their author, category,
- * status and publish date, searched, filtered and paged on the server.
+ * status and publish date, searched, filtered and paged on the server. **Move to bin** asks first and offers
+ * Undo in its toast; the header links to the **Bin** (P8-AD-11).
  */
 export function BlogPostsScreen(): JSX.Element {
   const state = useUrlTableState(ListBlogPostsQuerySchema);
   const query = useBlogPosts(state.params);
   const choiceFilters = useChoiceFilters();
-  const remove = useDeleteBlogPost();
-  // Focus goes to the heading after a delete, as the row it came from is gone.
+  const moveToBin = useMovePostToBin();
+  // Focus goes to the heading after a move to the bin, as the row it came from is gone.
   const heading = useRef<HTMLHeadingElement>(null);
 
   function rowActions(post: AdminBlogPostSummary): RowAction[] {
     return [
       { label: 'Edit', href: routes.blogPost(post.id) },
       {
-        label: 'Delete…',
+        label: 'Move to bin',
         destructive: true,
-        confirm: {
-          title: `Delete "${post.title}"?`,
-          description: `/blog/${post.slug} shows “Page not found”, and the post’s revisions go with it. Other posts stop listing it as related. This cannot be undone.`,
-          confirmLabel: 'Delete post',
-          tone: 'danger',
-        },
-        onSelect: async () => {
-          await remove.mutateAsync(post.id);
-          toast.success(`${post.title} deleted. ${WEBSITE_UPDATE_NOTE}`);
-        },
+        confirm: moveToBinConfirm('post', post.title),
+        onSelect: () => moveToBin(post),
       },
     ];
   }
@@ -112,7 +105,17 @@ export function BlogPostsScreen(): JSX.Element {
         title="Blog posts"
         headingRef={heading}
         description="Articles for the blog, each with an author, a category and tags. Draft, preview, then publish now or at a set time."
-        actions={<NewPostLink />}
+        actions={
+          <>
+            <Button asChild variant="soft">
+              <Link href={routes.blogPostsBin()}>
+                <Trash2 aria-hidden="true" />
+                Bin
+              </Link>
+            </Button>
+            <NewPostLink />
+          </>
+        }
       />
       <DataTable
         label="Blog posts"

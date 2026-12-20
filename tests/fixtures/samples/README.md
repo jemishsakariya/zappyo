@@ -1,7 +1,7 @@
 # Engine samples
 
 Real games for the engines we must support, used as test builds (kyp/backend/testing.md section 3,
-P2-PL-02). The owner approved open-source samples on 2026-12-14. Each is processed by the worker and played
+P2-PL-02), and one threaded test game of ours for cross-origin isolation. The owner approved open-source samples on 2026-12-14. Each is processed by the worker and played
 on the website in the tests; the results are in kyp/backend/game-pipeline.md section 15.
 
 | Folder             | Engine     | What it is                                                                                                                                                                                                                                                                                                                  | Licence                                                        |
@@ -9,6 +9,7 @@ on the website in the tests; the results are in kyp/backend/game-pipeline.md sec
 | `threejs-cubes/`   | Three.js   | A small game written for these tests. The fixtures copy `three.module.js` and `three.core.js` from the `three` npm package into `lib/`.                                                                                                                                                                                     | Our code; Three.js is MIT (© three.js authors)                 |
 | `playcanvas-orbs/` | PlayCanvas | A small game written for these tests on the PlayCanvas engine alone (not an editor export). The fixtures copy `playcanvas.min.js` from the `playcanvas` npm package into `lib/`.                                                                                                                                            | Our code; PlayCanvas is MIT (© PlayCanvas Ltd.)                |
 | `godot-pong/`      | Godot 4    | The official "Pong" demo from `godotengine/godot-demo-projects` (folder `2d/pong`, commit `64e8cd6`), unchanged except for the added `export_presets.cfg`. `src/godot-sample.ts` exports it with the official Godot editor and web template, downloaded from the Godot release on GitHub and checked against pinned hashes. | MIT (© Godot Engine contributors), see `godot-pong/LICENSE.md` |
+| `threaded-worker/` | None (plain JavaScript) | A tiny game written for these tests: its page and a same-origin worker share a `SharedArrayBuffer` through `Atomics`. It shows and reports (`report?…` to its own host) whether it is cross-origin isolated and the answer the worker wrote to shared memory (`42`), so the cross-origin isolation option can be checked in a browser (P8-FE-12, `tests/e2e/real-builds/cross-origin-isolation.spec.ts`). | Our code |
 
 The Unity WebGL sample has no folder here: nothing of it is committed. `src/unity-sample.ts`
 (`unitySamplePath()`, or `pnpm unity-sample`) downloads the published build of

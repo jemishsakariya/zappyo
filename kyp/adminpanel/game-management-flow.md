@@ -284,6 +284,11 @@ draft with no devices chosen yet is previewed as playable on every device.
 Each tab saves on its own. A tab with missing required information shows a warning dot. The header always
 shows the game's status badge.
 
+**Cross-origin isolation** (Player settings) is only for games that need shared memory, such as some Unity
+and Godot builds. Its hint says what it costs: while it is on, the game's page on the website shows no ads
+and no other embeds around the game, and a change reaches the game within a minute or two (P8-AD-15;
+the website's side is [FE-0035](../frontend/decisions/FE-0035-cross-origin-isolated-game-pages.md)).
+
 ### Game images (the Media tab)
 
 Each image says the shape and smallest size it needs, from where the website shows it

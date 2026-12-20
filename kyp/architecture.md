@@ -43,25 +43,37 @@ everything.
 
 ## 2. Domains
 
-The main domain is **`zappyo.games`** (confirmed by the owner on 2026-12-04). Games are served from
-subdomains of it, under **`play.zappyo.games`** (the owner chose a subdomain on 2026-12-05; the team chose
-the name — [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)). The code reads this from the `GAME_DOMAIN` environment
-variable, so the other docs write it as `<GAME_DOMAIN>`. All domain names are configuration, never
-hardcoded.
+The main domain is **`zappyo.games`** (confirmed by the owner on 2026-12-04). **Every host is one label
+under it**, so Cloudflare's free Universal certificate (`zappyo.games` and `*.zappyo.games`) covers them
+all; there are no nested names such as `{game}.play.zappyo.games`. Games are served from their own hosts,
+named by the game's key ([decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md),
+which replaced the `play.` level of [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
+The code reads the game domain from the `GAME_DOMAIN` environment variable (`zappyo.games` in production),
+so the other docs write it as `<GAME_DOMAIN>`. All domain names are configuration, never hardcoded.
 
 | Host | Serves | Notes |
 |---|---|---|
 | `zappyo.games` | Public website | `/api/*` on this host is routed to the API |
-| `admin.zappyo.games` | Admin panel | `/api/*` on this host is routed to the API. Never indexed |
+| `www.zappyo.games` | Nothing | Sends visitors to `zappyo.games` |
+| `admin.zappyo.games` | Admin panel | `/api/*` on this host is routed to the API. Never indexed, never framed |
 | `assets.zappyo.games` | Images and other trusted media | Read-only, cached hard |
-| `{gameKey}.play.zappyo.games` | One published game's files | One host, and so one origin, per game. Never the website's origin |
-| `preview-{gameKey}.play.zappyo.games` | Private preview of a build | Needs a short-lived signed token. Never cached |
+| `uploads.zappyo.games` | Signed uploads from browsers to quarantine | Only signed `PUT`s and signed reads |
+| `{gameKey}.zappyo.games` | One published game's files | One host, and so one origin, per game. Never the website's origin. The key is random and never changes (`g7k2m9xq4p`); production keys start with `g` |
+| `preview-{gameKey}.zappyo.games` | Private preview of a build | Needs a short-lived signed token in the path. Never cached |
+
+**Staging** uses the same domain and certificate, one label deep as well: `staging.zappyo.games`,
+`staging-www.`, `staging-admin.`, `staging-assets.`, `staging-uploads.zappyo.games`, and games at
+`s{…}.zappyo.games` / `preview-s{…}.zappyo.games` (staging game keys start with `s`). Every staging name
+starts with `s` and no production name does, so one Cloudflare rule sends staging to its own port
+([deployment.md](./deployment.md) section 5).
 
 Why a host per game: a game is untrusted code. On its own origin it cannot read our pages, our cookies
 (host-only and HTTP-only) or another game's saved data. Because game hosts share the `zappyo.games`
-*site*, the browser may attach our cookies to requests a game sends to our hosts; the API refuses those with
-an exact `Origin` check and a CSRF token. The full list of protections, and the risks this brings, is
-in [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md).
+*site* (and, with one-label hosts, always will: no Public Suffix List entry is possible), the browser may
+attach our cookies to requests a game sends to our hosts; the API refuses those with an exact `Origin`
+check and a CSRF token. The full list of protections is rule 5 of
+[decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md), and the risks are listed in
+[decision 0039](./decisions/0039-game-hosts-one-label-under-zappyo-games.md).
 
 ## 3. The apps
 
@@ -130,7 +142,7 @@ changes something.
 ```mermaid
 sequenceDiagram
     participant B as Browser (game page)
-    participant G as {gameKey}.play.zappyo.games
+    participant G as {gameKey}.zappyo.games
     B->>B: check browser support (WebGL, device, orientation)
     B->>G: create sandboxed iframe → /{buildId}/index.html
     G-->>B: game files (from Cloudflare cache, originally from Garage)

@@ -16,6 +16,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 
 import { gameHeaderSamples } from '@zappyo/test-fixtures';
 
+import { CHECK_GAME_KEY_PREFIX } from '../prod-check/plan.js';
+
 export const BACKUP_CHECK_PROJECT = 'zappyo-backup-check';
 export const RESTORE_CHECK_PROJECT = 'zappyo-backup-check-restore';
 export const BACKUP_CHECK_IMAGE_REPOSITORY = 'zappyo-backup-check';
@@ -136,7 +138,7 @@ export function uuidV7(now: number = Date.now()): string {
 
 /** The data the check puts in the first stack: storage files and their database rows. */
 export function backupCheckData(): BackupCheckData {
-  const gameKey = `zb${randomBytes(5).toString('hex')}`;
+  const gameKey = `${CHECK_GAME_KEY_PREFIX}b${randomBytes(5).toString('hex')}`;
   const buildId = uuidV7();
   const prefix = `games/${gameKey}/builds/${buildId}`;
   const pageText = `Restored game ${randomBytes(4).toString('hex')}`;

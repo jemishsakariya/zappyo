@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — the open steps wait for the owner's Construct build and a Unity WebGL build with the decompression fallback; Unity with Brotli files (an open-source build) and with Gzip and no compression (re-packed from it) are verified (2026-12-15) |
+| **Status** | Done, with exceptions accepted by the owner (2026-12-19, [decision 0038](../../decisions/0038-owner-launch-answers.md) point 14): Construct, Unity's decompression fallback and the Unity bridge are not verified, because no build exists; every other engine plays in the browser tests with a real build |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-19 |
 
 ## Goal
 
@@ -748,7 +748,7 @@ panel can reuse the same player for build preview.
 
 ### Verification with real builds
 
-- [ ] **P2-FE-15 — Real-build verification**
+- [x] **P2-FE-15 — Real-build verification**
   - **Do:** Write Playwright tests that play real builds served from the game domain in the local stack:
     the HTML5 Canvas fixture, the Phaser fixture, a real Unity WebGL build (compressed and uncompressed),
     an SDK fixture, a build that never becomes ready, and an authorised external URL. Record the result in
@@ -891,6 +891,20 @@ panel can reuse the same player for build preview.
   - **Tests (part 6):** the Unity Brotli test passes on Desktop Chromium and WebKit and Phone Chromium and
     WebKit and is skipped in Firefox (no WebGL); the Gzip and uncompressed tests still pass on both
     Chromium projects. CI (CI run 49490592686, commit 6db8063, 2026-12-15): passed.
+  - **Done (2026-12-19):** the owner chose to launch with the tested open-source samples; Construct and
+    Unity's decompression fallback stay "not verified" and the owner sends builds later if needed
+    ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14). Every listed build reaches
+    `playing` on the desktop and phone projects: HTML5 Canvas, Phaser, the SDK fixture, Unity WebGL
+    compressed (an open-source Unity 6 build with Brotli files, and Gzip re-packed from it) and uncompressed
+    (re-packed), with the never-ready and desktop-only checks, and the external game's page loads in our
+    frame (scenario 15). Headless Firefox has no WebGL, so there the WebGL tests check the player's message
+    and are skipped. Not verified, and recorded so in [../game-player.md](../game-player.md) section 14:
+    Construct, the Unity decompression fallback, and the Unity bridge (`packages/game-sdk/examples/unity/`),
+    which needs a Unity build made with it; each waits for a build the owner may send later (P8-FE-06).
+  - **Tests (passed, 2026-12-19):** CI run 50470290464 (commit 2d75caa, 2026-12-19), all 12 jobs green: in
+    "Browser tests (scenarios, all browsers)" all of `tests/e2e/real-builds/` passed on the five projects,
+    88 passed and 12 skipped (the WebGL tests in headless Firefox), and scenario 15 passed on all five;
+    "Browser tests (website, Chromium)" passed the website's own player and game-page tests.
 
 ## Testing summary
 
@@ -903,11 +917,17 @@ panel can reuse the same player for build preview.
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] The "engines verified" table lists only engines whose real build ran in P2-FE-15.
-- [ ] kyp docs updated (see below).
+- [x] All steps ticked. (2026-12-19, P2-FE-15 last.)
+- [x] All tests listed above pass in CI. (CI run 50470290464, commit 2d75caa, 2026-12-19: the unit and
+  component tests in "Format, lint, type-check, unit tests, build", the end-to-end tests in the website and
+  scenarios browser jobs. The manual checks on a real phone and desktop are not done: checks on real devices
+  wait until after launch, [decision 0038](../../decisions/0038-owner-launch-answers.md) point 15.)
+- [x] Lint and type-check pass. (The same CI run.)
+- [x] The "engines verified" table lists only engines whose real build ran in P2-FE-15. (2026-12-19:
+  Construct and Unity's decompression fallback are "Not verified (no build)" in
+  [../game-player.md](../game-player.md) section 14.)
+- [x] kyp docs updated (see below). (Checked in P2-PL-07: part 1 on 2026-12-14, the closing status lines on
+  2026-12-19.)
 
 ## Docs to update when this plan is finished
 
@@ -921,8 +941,7 @@ panel can reuse the same player for build preview.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-FE-15 (Unity part) | A Unity WebGL build from the owner with the decompression fallback, and one made with our Unity bridge (open question 3 in the root README). Brotli is verified with an open-source Unity 6 build, Gzip and uncompressed with variants re-packed from it (2026-12-15) | 2026-12-04 |
-| Construct "verified" status | A Construct build from the owner (no open-source export exists, decision 0023). It uses the hosted HTML5 adapter but is not called verified until tested. Godot, PlayCanvas and Three.js were verified with open-source samples on 2026-12-14. | 2026-12-04 |
+| — | Nothing. Until 2026-12-19, P2-FE-15 waited for a Unity WebGL build with the decompression fallback, one made with our Unity bridge, and a Construct build; the owner chose to launch with the open-source samples ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14), so those stay not verified. Construct uses the hosted HTML5 adapter but is not called verified until a real build is tested. | — |
 
 ## Change log
 
@@ -961,3 +980,4 @@ panel can reuse the same player for build preview.
 | 2026-12-15 | P2-FE-15 part 4 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15): the Unity tests on Desktop Chromium and WebKit and Phone Chromium and WebKit, skipped in Firefox; the scenarios job 182 passed, 8 skipped. |
 | 2026-12-15 | P2-FE-15 part 5: the Unity preview and game-page tests run for Brotli and the re-packed Gzip and uncompressed variants; game-player.md section 14 updated. Status and blocked items name only the Unity decompression fallback, the bridge and Construct. |
 | 2026-12-15 | P2-FE-15 part 6: the Unity Brotli game-page test publishes with the panel's Publish button, so a real Unity build goes from upload to published and playing in one test (the phase's exit criterion). |
+| 2026-12-19 | P2-FE-15 ticked after the owner's answer ([decision 0038](../../decisions/0038-owner-launch-answers.md) point 14: launch with the tested open-source samples). Evidence: CI run 50470290464 (commit 2d75caa), all 12 jobs green, `tests/e2e/real-builds/` 88 passed and 12 skipped (Firefox, no WebGL). Construct, Unity's decompression fallback and the Unity bridge are recorded as not verified; real-device checks wait until after launch (point 15). Definition of done checked; blocked items cleared; status `Done`, with those exceptions. |

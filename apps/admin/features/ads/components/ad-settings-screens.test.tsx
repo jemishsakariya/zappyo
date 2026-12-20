@@ -193,6 +193,44 @@ describe('the consent settings', () => {
     expect(api.saveConsentSettings).not.toHaveBeenCalled();
   });
 
+  it('offers Cookiebot with its Domain Group ID, refuses a wrong id and sends a right one (P8-AD-17)', async () => {
+    const id = '3f2a8c1e-5b7d-4e9f-a1c2-6d8e0b4f7a93';
+    const user = renderInPanel(<AdConsentScreen />, MANAGER);
+    await screen.findByRole('form', { name: 'Consent' });
+    const cookiebot = within(form()).getByRole('radio', { name: 'Cookiebot' });
+    expect(cookiebot.getAttribute('aria-describedby')).not.toBeNull();
+    expect(within(form()).getByText(/before analytics, error tracking and ads/)).toBeDefined();
+    await user.click(cookiebot);
+    const idField = within(form()).getByRole('textbox', { name: /^Cookiebot Domain Group ID/ });
+    expect(within(form()).getByText(/Your scripts: the data-cbid value/)).toBeDefined();
+
+    await user.click(within(form()).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(form()).findByText('Enter the Domain Group ID Cookiebot gave this website.'),
+    ).toBeDefined();
+    await user.type(idField, 'not-a-uuid');
+    await user.click(within(form()).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(form()).findByText(
+        'Enter the Domain Group ID as Cookiebot shows it, like 12345678-90ab-cdef-1234-567890abcdef.',
+      ),
+    ).toBeDefined();
+    expect(api.saveConsentSettings).not.toHaveBeenCalled();
+
+    await user.clear(idField);
+    await user.type(idField, id);
+    await user.click(within(form()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.saveConsentSettings).toHaveBeenCalledWith({
+        requireConsent: true,
+        tool: 'COOKIEBOT',
+        toolId: id,
+        withoutConsent: 'NO_PROVIDER_ADS',
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      });
+    });
+  });
+
   it('asks before it stops asking visitors for consent', async () => {
     const user = renderInPanel(<AdConsentScreen />, MANAGER);
     await screen.findByRole('form', { name: 'Consent' });

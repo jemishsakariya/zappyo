@@ -29,8 +29,10 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 # npm, npx, Corepack and Yarn come with the Node image but nothing here runs them: removing them keeps their
 # own dependencies, and those dependencies' advisories, out of the image (the Trivy scan, kyp/deployment.md
-# section 3).
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+# section 3). `apk upgrade` takes the fixes Alpine has published since the pinned base image was built, so a
+# fixed package (busybox, for example) does not wait for a new Node image (decision 0037).
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 # The image's commit (`--build-arg SENTRY_RELEASE=<commit>`): every error report names its release

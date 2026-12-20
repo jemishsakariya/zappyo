@@ -104,6 +104,10 @@ const EnvironmentSchema = z.object({
     .min(1)
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  GAME_KEY_PREFIX: z
+    .string()
+    .regex(/^[a-z]$/, 'must be one lowercase letter')
+    .default('g'),
   ANALYTICS_TEST_TRAFFIC: z
     .enum(ANALYTICS_TEST_TRAFFIC_VALUES)
     .optional()
@@ -160,6 +164,12 @@ export interface Config {
   readonly hashing: { readonly keyHex: string };
   /** Where files live and how their public URLs are made (kyp/backend/storage.md), from `STORAGE_*`. */
   readonly storage: StorageConfig;
+  /**
+   * The first letter of new game keys (`GAME_KEY_PREFIX`, default `g`). Game hosts are `{gameKey}.zappyo.games`
+   * for production and staging alike, so staging uses another letter (`s`) and Cloudflare sends its hosts to
+   * the staging stack by that letter (decision 0039).
+   */
+  readonly games: { readonly keyPrefix: string };
   /** The bot check of public forms (`BOT_CHECK_*`, decision 0029). */
   readonly botCheck: BotCheckConfig;
   /**
@@ -284,6 +294,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     },
     hashing: { keyHex: env.HASH_KEY },
     storage: storage.config,
+    games: { keyPrefix: env.GAME_KEY_PREFIX },
     botCheck,
     analytics: { countsAutomatedBrowsers: env.ANALYTICS_TEST_TRAFFIC === 'allow' },
     monitoring: monitoring.config,

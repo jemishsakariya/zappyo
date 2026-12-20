@@ -29,7 +29,7 @@ describe('a capability on a message that is not a request', () => {
         removeEventListener: () => undefined,
       },
       gameWindow: () => game,
-      gameOrigin: 'https://g7k2m9xq4.play.zappyo.games',
+      gameOrigin: 'https://g7k2m9xq4.zappyo.games',
       capabilities: [],
       sessionId: 'session_0123456789',
       onMessage: (message) => received.push(message),
@@ -44,7 +44,7 @@ describe('a capability on a message that is not a request', () => {
       payload: {},
     };
     listeners.forEach((listener) => {
-      listener({ origin: 'https://g7k2m9xq4.play.zappyo.games', source: game, data });
+      listener({ origin: 'https://g7k2m9xq4.zappyo.games', source: game, data });
     });
     expect(dropped).toEqual(['missing-capability']);
     expect(received).toEqual([]);

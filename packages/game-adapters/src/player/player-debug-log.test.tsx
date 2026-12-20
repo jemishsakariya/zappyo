@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 const SNAPSHOT: PlayerSnapshot = { state: 'playing', loadCount: 1, retriesLeft: 3, reason: null };
-const PREVIEW_ORIGIN = 'https://preview-g7k2m9xq4.play.zappyo.games';
+const PREVIEW_ORIGIN = 'https://preview-g7k2m9xq4.zappyo.games';
 const PREVIEW = `${PREVIEW_ORIGIN}/first-token-abcdefgh/${SAMPLE_GAME.buildId}/index.html`;
 
 /** No timer runs out in these tests. */
@@ -78,7 +78,7 @@ describe('the debug log in the preview', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           data: createMessage('sdk_hello', { sdkVersion: '1.0.0' }),
-          origin: 'https://g7k2m9xq4.play.zappyo.games',
+          origin: 'https://g7k2m9xq4.zappyo.games',
           source: frame.contentWindow,
         }),
       );

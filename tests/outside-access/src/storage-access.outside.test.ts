@@ -114,9 +114,9 @@ describe('quarantine', () => {
       [hosts.assets, `/media/..%2f${key}`],
       [hosts.assets, `/${key}`],
       [hosts.assets, `/${quarantineBucket}/${key}`],
-      [`zcheck01.${hosts.gameDomain}`, `/../../${key}`],
+      [`${target.sampleGameKey}.${hosts.gameDomain}`, `/../../${key}`],
       [
-        `zcheck01.${hosts.gameDomain}`,
+        `${target.sampleGameKey}.${hosts.gameDomain}`,
         `/00000000-0000-4000-8000-000000000000/..%2f..%2f..%2f${key}`,
       ],
     ];

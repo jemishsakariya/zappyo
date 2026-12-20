@@ -50,8 +50,9 @@ describe('parseConfig', () => {
       ...STORAGE,
       STORAGE_ENDPOINT: 'https://storage.internal',
       STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
-      GAME_DOMAIN: 'play.zappyo.games',
+      GAME_DOMAIN: 'zappyo.games',
       GAME_DOMAIN_PROTOCOL: 'https',
+      GAME_KEY_PREFIX: 's',
       BOT_CHECK_MODE: 'turnstile',
       BOT_CHECK_SECRET_KEY: 'production-turnstile-secret',
       SENTRY_DSN: 'https://public@o1.ingest.sentry.io/123',
@@ -92,9 +93,10 @@ describe('parseConfig', () => {
         forcePathStyle: true,
         buckets: { quarantine: 'zappyo-quarantine', games: 'zappyo-games', media: 'zappyo-media' },
         mediaPublicBaseUrl: 'https://assets.zappyo.games',
-        gameDomain: 'play.zappyo.games',
+        gameDomain: 'zappyo.games',
         gameDomainProtocol: 'https',
       },
+      games: { keyPrefix: 's' },
       botCheck: { mode: 'turnstile', secretKey: 'production-turnstile-secret' },
       analytics: { countsAutomatedBrowsers: false },
       monitoring: {
@@ -118,6 +120,16 @@ describe('parseConfig', () => {
       current: { version: 1, keyHex: REQUIRED.ENCRYPTION_KEY },
       previous: [],
     });
+  });
+
+  it('reads the first letter of new game keys: g by default, one lowercase letter only', () => {
+    expect(parseConfig(REQUIRED).games).toEqual({ keyPrefix: 'g' });
+    expect(parseConfig({ ...REQUIRED, GAME_KEY_PREFIX: 's' }).games).toEqual({ keyPrefix: 's' });
+    for (const value of ['S', 'st', '1', '-']) {
+      expect(() => parseConfig({ ...REQUIRED, GAME_KEY_PREFIX: value })).toThrow(
+        /GAME_KEY_PREFIX: must be one lowercase letter/,
+      );
+    }
   });
 
   it('reads the bot check: Turnstile by default with its secret, or the test mode outside production', () => {

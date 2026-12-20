@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MaintenanceState } from '@/lib/maintenance';
+import { fetchGameIsolation } from '@/services/game-isolation.service';
 import { fetchMaintenance } from '@/services/maintenance.service';
 import { NO_CSP_SETTINGS } from '@/lib/external-frame-sources';
 import { fetchCspSettings } from '@/services/trusted-domains.service';
@@ -27,12 +28,13 @@ vi.mock('@/lib/config', () => ({
     apiInternalUrl: 'http://api:4000',
     trustedDomainsMaxAgeMs: 300_000,
     mediaOrigin: 'https://media.zappyo.test',
-    gameFrameSource: 'https://*.play.zappyo.test',
+    gameFrameSource: 'https://*.zappyo.test',
     storageUploadOrigin: 'https://upload.zappyo.test',
   }),
 }));
 vi.mock('@/services/maintenance.service', () => ({ fetchMaintenance: vi.fn() }));
 vi.mock('@/services/trusted-domains.service', () => ({ fetchCspSettings: vi.fn() }));
+vi.mock('@/services/game-isolation.service', () => ({ fetchGameIsolation: vi.fn() }));
 
 const OFF: MaintenanceState = {
   isEnabled: false,
@@ -42,10 +44,10 @@ const OFF: MaintenanceState = {
 };
 
 /** A fresh proxy module each time: its settings caches live for the whole process. */
-async function runProxy(path: string): Promise<Response> {
+async function runProxy(path: string, headers: Record<string, string> = {}): Promise<Response> {
   vi.resetModules();
   const { proxy } = await import('./proxy');
-  return proxy(new NextRequest(`https://zappyo.test${path}`));
+  return proxy(new NextRequest(`https://zappyo.test${path}`, { headers }));
 }
 
 beforeEach(() => {
@@ -53,6 +55,8 @@ beforeEach(() => {
   site.webOrigin = 'https://zappyo.test';
   vi.mocked(fetchCspSettings).mockResolvedValue(NO_CSP_SETTINGS);
   vi.mocked(fetchMaintenance).mockResolvedValue(OFF);
+  vi.mocked(fetchGameIsolation).mockReset();
+  vi.mocked(fetchGameIsolation).mockResolvedValue(false);
 });
 
 describe('the enforced policy (P8-FE-07)', () => {
@@ -154,9 +158,7 @@ describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
   it('allows no ad host while no outside provider is switched on', async () => {
     const policy = policyOf(await runProxy('/'));
     expect(policy).not.toContain('googlesyndication');
-    expect(policy).toContain(
-      'frame-src https://*.play.zappyo.test https://challenges.cloudflare.com;',
-    );
+    expect(policy).toContain('frame-src https://*.zappyo.test https://challenges.cloudflare.com;');
   });
 
   it('allows the AdSense hosts once the settings list AdSense', async () => {
@@ -199,4 +201,71 @@ describe('the proxy’s form sources (decision 0028 section 8, FE-0034)', () => 
       expect(policy).toMatch(/connect-src 'self' https:\/\/upload\.zappyo\.test;/);
     },
   );
+});
+
+describe('the isolation headers of an isolated game page (P8-FE-12, FE-0035)', () => {
+  /** What the proxy hands the page render (Next.js passes request headers on this way). */
+  function pageIsolationOf(response: Response): string | null {
+    return response.headers.get('x-middleware-request-x-zappyo-page-isolation');
+  }
+
+  it('makes the game page of an isolated game cross-origin isolated, and tells the page', async () => {
+    vi.mocked(fetchGameIsolation).mockResolvedValue(true);
+    const response = await runProxy('/games/threaded-racer');
+
+    expect(fetchGameIsolation).toHaveBeenCalledWith('http://api:4000', 'threaded-racer');
+    expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(response.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(pageIsolationOf(response)).toBe('on');
+    // The page keeps its policy.
+    expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
+
+  it('leaves the page of a game without isolation unchanged', async () => {
+    const response = await runProxy('/games/space-race');
+
+    expect(fetchGameIsolation).toHaveBeenCalledWith('http://api:4000', 'space-race');
+    expect(response.headers.get('cross-origin-opener-policy')).toBeNull();
+    expect(response.headers.get('cross-origin-embedder-policy')).toBeNull();
+    expect(pageIsolationOf(response)).toBeNull();
+  });
+
+  it.each(['/', '/games', '/category/racing', '/search', '/games/threaded-racer/extra', '/blog'])(
+    'never asks about %s, which is not a game page, and sends no isolation header',
+    async (path) => {
+      vi.mocked(fetchGameIsolation).mockResolvedValue(true);
+      const response = await runProxy(path);
+
+      expect(fetchGameIsolation).not.toHaveBeenCalled();
+      expect(response.headers.get('cross-origin-opener-policy')).toBeNull();
+      expect(response.headers.get('cross-origin-embedder-policy')).toBeNull();
+    },
+  );
+
+  it('drops a page isolation header the browser sent itself', async () => {
+    const response = await runProxy('/games/space-race', { 'x-zappyo-page-isolation': 'on' });
+
+    expect(pageIsolationOf(response)).toBeNull();
+    expect(response.headers.get('x-middleware-override-headers')).not.toContain(
+      'x-zappyo-page-isolation',
+    );
+  });
+
+  it('sends no isolation header with the maintenance page', async () => {
+    vi.mocked(fetchGameIsolation).mockResolvedValue(true);
+    vi.mocked(fetchMaintenance).mockResolvedValue({ ...OFF, isEnabled: true });
+    const response = await runProxy('/games/threaded-racer');
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cross-origin-opener-policy')).toBeNull();
+    expect(response.headers.get('cross-origin-embedder-policy')).toBeNull();
+  });
+
+  it('treats a game it cannot read as not isolated, and the page still renders', async () => {
+    vi.mocked(fetchGameIsolation).mockRejectedValue(new Error('API down'));
+    const response = await runProxy('/games/threaded-racer');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cross-origin-embedder-policy')).toBeNull();
+  });
 });

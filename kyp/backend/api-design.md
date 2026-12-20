@@ -5,7 +5,7 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 this file is the map and must list every route.
 
 > **Status (checked at the final docs pass, P8-BE-14, 2026-12-17):** every row below is built. The API
-> registers 318 routes (230 under `/v1/admin`, 14 under `/internal`, the rest public, player and health
+> registers 320 routes (232 under `/v1/admin`, 14 under `/internal`, the rest public, player and health
 > routes), and this file has a row for each of them and for nothing else: `apps/api/src/route-catalogue.test.ts`
 > compares the two both ways on every pull request (P8-BE-01). One route answers without real data on
 > purpose: `GET /v1/admin/ads/reports` reads stored provider numbers, and nothing stores them yet, because
@@ -341,7 +341,7 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/pages/{slug}` | public | One published CMS page: `{ data: { slug, title, contentHtml, templateKey, isIndexable, publishedAt, updatedAt, seo } }` (sanitised HTML; `seo` from `pageSubject` and the page's override). A draft, unpublished or deleted page is `404`. `public, max-age=60`. Built (P4-BE-06). | 4 |
-| GET | `/v1/admin/pages` | `pages.manage` | List: `?q=` (title or slug), `?status=`, `?sort=` (`title`, `createdAt`, `updatedAt`; default `-updatedAt`), paged. Each row has `showInHeader`, `showInFooter`, `needsLegalReview`, `isIndexable` and `updatedBy` (the author of the latest revision, `{ id, displayName }` or `null`). | 4 |
+| GET | `/v1/admin/pages` | `pages.manage` | List: `?q=` (title or slug), `?status=`, `?sort=` (`title`, `createdAt`, `updatedAt`; default `-updatedAt`), paged; `?deleted=only` lists the bin instead (newest moved first by `-updatedAt`, P8-BE-15). Each row has `showInHeader`, `showInFooter`, `needsLegalReview`, `isIndexable`, `deletedAt` (`null` outside the bin) and `updatedBy` (the author of the latest revision, `{ id, displayName }` or `null`). | 4 |
 | POST | `/v1/admin/pages` | `pages.manage` | Create a draft: `title`, optional `slug` (else from the title), `contentHtml` (sanitised), `contentJson` (the editor's document, an object or `null`), `showInHeader`, `showInFooter`, `isIndexable`. A slug in `RESERVED_SLUGS` is `400`; a slug in use `409 SLUG_TAKEN`. Saves revision 1; removes an automatic redirect from the path. Audit `pages.created`. `201`. | 4 |
 | GET | `/v1/admin/pages/{pageId}` | `pages.manage` or `seo.manage` | One page with `contentHtml`, `contentJson` and `revisionNumber` (the latest). An SEO Manager reads it to see the page beside its SEO card, read only (P4-AD-09, decision 0025 point 3); the route is `authenticated` and checks either permission. | 4 |
 | PATCH | `/v1/admin/pages/{pageId}` | `pages.manage` | Edit any create field, and `needsLegalReview: false` to clear the mark; never the status. `updatedAt` as loaded, else `409 STALE_UPDATE`. Saves a revision. A published page's new slug leaves a `301` from the old path. Audit `pages.updated`. | 4 |
@@ -352,7 +352,8 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | GET | `/v1/admin/pages/{pageId}/revisions` | `pages.manage` | Revision history, newest first, paged: `{ id, revisionNumber, title, createdAt, createdBy }`. | 4 |
 | GET | `/v1/admin/pages/{pageId}/revisions/{revisionId}` | `pages.manage` | One revision with its `contentHtml` and `contentJson`, to view or compare (P4-AD-10). | 4 |
 | POST | `/v1/admin/pages/{pageId}/revisions/{revisionId}/restore` | `pages.manage` | `{ updatedAt }`. Copies the revision's title and content (sanitised again) onto the page and saves that as a new revision. A revision of another page is `404`. Audit `pages.revision_restored`. | 4 |
-| DELETE | `/v1/admin/pages/{pageId}` | `pages.manage` | Soft delete: the slug is free again; the revisions, SEO override and menu items go with it (database triggers). Audit `pages.deleted`. `204`. | 4 |
+| DELETE | `/v1/admin/pages/{pageId}` | `pages.manage` | Move to the bin (soft delete): the slug is free again; the menu items that link to it and its SEO report rows go (a database trigger); its revisions and SEO override stay for a restore ([BE-0043](./decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)). Audit `pages.deleted`. `204`. | 4 |
+| POST | `/v1/admin/pages/{pageId}/restore` | `pages.manage` | Take a page out of the bin as a `DRAFT` with no schedule (it was off the website), with its revisions and SEO override; removes an automatic redirect from its path. `409 SLUG_TAKEN` (and nothing changes) when a live page uses the slug now or the website reserved it; `409 INVALID_STATE_TRANSITION` when the page is not in the bin; `404` when there is none. Audit `pages.restored` (before and after). Refreshes what the delete refreshed, and `seo`. Built (P8-BE-15). | 8 |
 | GET | `/v1/preview/pages/{pageId}` | preview token | The page as it is now for the website's preview mode: `?token=` (required, else `400`); `{ data: { …the public page, status, publishedAt (or `null`) } }`. The token must be valid, unexpired and for this page, and its admin still active with `pages.manage`, else `403 FORBIDDEN`; a deleted page `404`. Always `Cache-Control: no-store`. A visitor route: no session, closed in maintenance mode. Built (P4-BE-07). | 4 |
 
 ## blogs
@@ -363,7 +364,7 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | GET | `/v1/blog/posts/{slug}` | public | One published post: the card fields, `contentHtml`, `tableOfContents` (`[{ level, text, anchor }]`, `h2`–`h4`), `author` with `bio` and `avatarUrl`, `tags`, `relatedPosts` (the published posts of the manual list in its order, else the newest published posts of the same category; at most three), `isIndexable`, `updatedAt` and the `seo` block. A draft, scheduled, unpublished or deleted post is `404`. `public, max-age=60`. Built (P4-BE-08). | 4 |
 | GET | `/v1/blog/categories` | public | The blog categories with at least one published post, in their `sortOrder` then name: `{ slug, name, description, postsCount }` (published posts). `public, max-age=60`. Built (P4-BE-08). | 4 |
 | GET | `/v1/blog/categories/{slug}` | public | One blog category for `/blog/category/{slug}`, also when it has no published post yet (`postsCount: 0`); unknown `404`. `public, max-age=60`. Built (P4-BE-08). | 4 |
-| GET | `/v1/admin/blog/posts` | `blog.manage` | List: `?q=` (title or slug), `?status=`, `?blogCategoryId=`, `?blogTagId=`, `?authorId=`, `?sort=` (`title`, `createdAt`, `updatedAt`, `publishedAt`; default `-updatedAt`; never-published posts last by `publishedAt`), paged. Each row has the featured image, `author` and `category`, `readingTimeMinutes` and `updatedBy` (the latest revision's admin). Built (P4-BE-08). | 4 |
+| GET | `/v1/admin/blog/posts` | `blog.manage` | List: `?q=` (title or slug), `?status=`, `?blogCategoryId=`, `?blogTagId=`, `?authorId=`, `?sort=` (`title`, `createdAt`, `updatedAt`, `publishedAt`; default `-updatedAt`; never-published posts last by `publishedAt`), paged; `?deleted=only` lists the bin instead (newest moved first by `-updatedAt`, P8-BE-15). Each row has the featured image, `author` and `category`, `readingTimeMinutes`, `deletedAt` (`null` outside the bin) and `updatedBy` (the latest revision's admin). Built (P4-BE-08). | 4 |
 | POST | `/v1/admin/blog/posts` | `blog.manage` | Create a draft: `title`, optional `slug` (else from the title; never `category` or `page`), `excerpt`, `contentHtml` (sanitised), `contentJson`, `featuredMediaId` (a library image), `authorId`, `blogCategoryId`, `tagIds` (at most 20), `relatedPostIds` (at most 6, in order; existing posts, not itself), `isIndexable`. The reading time (200 words a minute, at least 1) and the table of contents are calculated from the cleaned HTML. Saves revision 1; audit `blog_posts.created`; an unknown reference is `400`, a taken slug `409 SLUG_TAKEN`. `201`. Built (P4-BE-08). | 4 |
 | GET | `/v1/admin/blog/posts/{postId}` | `blog.manage` or `seo.manage` | One post with `contentHtml`, `contentJson`, `tableOfContents`, `tags`, `relatedPosts` (the manual list with each post's status) and `revisionNumber`. An SEO Manager reads it to see the post beside its SEO card, read only (decision 0025 point 3, fixed in P8); the route is `authenticated` and checks either permission. Built (P4-BE-08). | 4 |
 | PATCH | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Edit any create field; never the status. `updatedAt` as loaded, else `409 STALE_UPDATE`. Saves a revision; a published post's new slug leaves a `301` (P4-BE-03). Audit `blog_posts.updated`. Built (P4-BE-08). | 4 |
@@ -374,7 +375,8 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | GET | `/v1/admin/blog/posts/{postId}/revisions` | `blog.manage` | Revision history, newest first, paged: `{ id, revisionNumber, title, createdAt, createdBy }`. Built (P4-BE-08). | 4 |
 | GET | `/v1/admin/blog/posts/{postId}/revisions/{revisionId}` | `blog.manage` | One revision with its `contentHtml` and `contentJson`. Built (P4-BE-08). | 4 |
 | POST | `/v1/admin/blog/posts/{postId}/revisions/{revisionId}/restore` | `blog.manage` | `{ updatedAt }`. Copies the revision's title and content (sanitised again, reading time and table of contents recalculated) onto the post and saves that as the newest revision. Audit `blog_posts.revision_restored`. Built (P4-BE-08). | 4 |
-| DELETE | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Soft delete: the slug is free again, the post leaves every manual related list, and its revisions and SEO override go (database triggers). Audit `blog_posts.deleted`. `204`. Built (P4-BE-08). | 4 |
+| DELETE | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Move to the bin (soft delete): the slug is free again, the post leaves every other post's manual related list and its SEO report rows go (a database trigger); its revisions, SEO override, tags and own related list stay for a restore ([BE-0043](./decisions/BE-0043-pages-and-posts-keep-their-rows-in-the-bin.md)). Audit `blog_posts.deleted`. `204`. Built (P4-BE-08). | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/restore` | `blog.manage` | Take a post out of the bin as a `DRAFT` with no schedule, as the page restore: `409 SLUG_TAKEN` (nothing changes) when a live post uses the slug now or the blog reserved it, `409 INVALID_STATE_TRANSITION` when it is not in the bin, `404` when there is none. Other posts' related lists do not get it back. Audit `blog_posts.restored`. Refreshes what the delete refreshed, and `seo`. Built (P8-BE-15). | 8 |
 | GET, POST | `/v1/admin/blog/categories` | `blog.manage` | List (`?q=`, paged, by `sortOrder` then name, with `postsCount`: posts not deleted) and create `{ name, slug?, description, sortOrder }`. A new category takes its address back from an automatic redirect. Audit `blog_categories.created`. Built (P4-BE-08). | 4 |
 | PATCH, DELETE | `/v1/admin/blog/categories/{blogCategoryId}` | `blog.manage` | Edit (with `updatedAt`; a new slug leaves a `301` from `/blog/category/{old}`, since a category page is always public) and delete. A category still used by a post that is not deleted is `422 BLOG_CATEGORY_HAS_POSTS`; deleted posts let go of it. Audit `blog_categories.updated`, `blog_categories.deleted`. Built (P4-BE-08). | 4 |
 | GET, POST | `/v1/admin/blog/tags` | `blog.manage` | List (`?q=`, paged, by name, with `postsCount`) and create `{ name, slug? }`. Audit `blog_tags.created`. Built (P4-BE-08). | 4 |
@@ -431,7 +433,7 @@ sent back, never logged and never written to the audit log ("set" or "cleared" o
 | GET | `/v1/admin/ads/settings` | `ads.view` | The `ads` settings group as `AdminAdsSettingsSchema`: switch, reason, test mode, interstitial gap and per-visit limit, pre-game and mid-game breaks, `updatedAt`. | 5 |
 | PUT | `/v1/admin/ads/settings` | `ads.manage` | Save test mode, the frequency limits and the break switches (`SaveAdsSettingsBodySchema`; the switch and `ads.txt` have their own routes). `updatedAt` as loaded, else `409 STALE_UPDATE`; a gap under `INTERSTITIAL_MIN_GAP_SECONDS` is `400`. Audit `ads.settings_updated` (the changed fields); refreshes `ads` and `settings`. The same group stays reachable, with `settings.manage`, through `/v1/admin/settings/ads`. | 5 |
 | GET | `/v1/admin/ads/consent` | `ads.view` | The `consent` settings group with `updatedAt`. | 5 |
-| PUT | `/v1/admin/ads/consent` | `ads.manage` | Save it; stale check as above. Audit `ads.consent_updated`; refreshes `ads` and `settings`. Also `/v1/admin/settings/consent` with `settings.manage`. | 5 |
+| PUT | `/v1/admin/ads/consent` | `ads.manage` | Save it; stale check as above. `tool` is `NONE`, `COOKIEBOT` or `STUB`; with `COOKIEBOT`, `toolId` is required and must be Cookiebot's Domain Group ID, a UUID (`400 VALIDATION_ERROR` otherwise, P8-BE-18). Audit `ads.consent_updated`; refreshes `ads` and `settings`. Also `/v1/admin/settings/consent` with `settings.manage`. | 5 |
 | GET | `/v1/admin/ads/ads-txt` | `ads.view` | `{ content, suggestedLines, updatedAt }` (`content` is the saved `adsTxt` of the `ads` group): `suggestedLines` is Google's line (`googleAdsTxtLine`) for each Google provider with a publisher id. `updatedAt` is the `ads` group's. | 5 |
 | PUT | `/v1/admin/ads/ads-txt` | `ads.manage` | Save `{ content, updatedAt }`, checked line by line (`400` names the broken lines; comments and blank lines kept); stale check. Audit `ads.txt_updated`; refreshes `ads` and `settings`. | 5 |
 | GET | `/v1/admin/ads/providers` | `ads.view` | The three providers in seed order (`internal_promo`, `adsense_display`, `h5_games_ads`): formats, on/off, `publicConfig`, `secrets` (`{ name: { isSet } }` only), `missingFields`, `needsApproval`, the last check (`connectionStatus`, `connectionMessage`, `lastCheckedAt`). Not paginated (a short fixed list). | 5 |
@@ -621,7 +623,11 @@ gives no such badge; `googleAnalyticsMeasurementId`, empty or a `G-` id, upper-c
 `orientation`, `isFullscreenAllowed`, `loadingTimeoutSeconds` 5–600, defaults those of
 `DEFAULT_RUNTIME_CONFIG`). `playerDefaults` has a schema default, so a save from a screen built before it
 (the Games screen sends only its three fields) stores the defaults; a screen that edits it must send it back.
-No Phase 7 group has a secret field.
+No Phase 7 group has a secret field. Phase 8 adds `accent` to `general` (P8-BE-16: `purple`, the default,
+`coral`, `blue`, `violet` or `green`, [../frontend/ui-ux-design-system.md](../frontend/ui-ux-design-system.md)
+section 3.3). Like `playerDefaults` it has a schema default, so a save without it stores `purple`; a row
+stored before it reads as `purple` because a stored group is always read on top of its defaults, so no
+migration was needed.
 
 How the Phase 7 settings are read (built, P7-BE-10 and P7-BE-11,
 [BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)):
@@ -655,8 +661,10 @@ How the settings endpoints behave (built in P1-BE-21):
   schema (`400 VALIDATION_ERROR`, details `values.<field>`). In `secrets` a string sets a secret, `null`
   clears it and a missing name keeps it; an unknown name is `400`. An `updatedAt` that is not the stored one
   is `409 STALE_UPDATE`. An unknown group is `400` (the path is validated against the group list).
-- `GET /v1/settings` answers `{ siteName, tagline, defaultTheme, branding: { logoUrl, iconUrl, faviconUrl },
-  maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built field by field.
+- `GET /v1/settings` answers `{ siteName, tagline, defaultTheme, accent, branding: { logoUrl, iconUrl,
+  faviconUrl }, maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built
+  field by field. `accent` (P8-BE-16) is the `general` group's accent colour (`purple`, `coral`, `blue`,
+  `violet` or `green`); an answer without it reads as `purple`.
   `trustedExternalDomains` (from the `games` group, P2-FE-08) is what the website's `frame-src` allows
   ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md));
   an answer without it reads as an empty list. `registrationOpen` (P3-BE-09), `adSources` (P5) and

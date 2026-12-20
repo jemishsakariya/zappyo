@@ -33,8 +33,16 @@ const PREFIX = 'test';
 const MARKER = 'last-success';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The database a production dump must carry whole: an extension, an append-only table, day partitions. */
+/** The role the API and the worker connect as in production (BE-0044); its grants are in every dump. */
+const APP_ROLE = 'backup_test_app';
+
+/**
+ * The database a production dump must carry whole: an extension, an append-only table, day partitions. And
+ * the app role's grants, which a restore leaves out (the migrate step grants them again).
+ */
 const SOURCE_SCHEMA = `
+CREATE ROLE ${APP_ROLE} LOGIN;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${APP_ROLE};
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE TABLE games (id serial PRIMARY KEY, title text NOT NULL);
 INSERT INTO games (title) SELECT 'Game ' || n FROM generate_series(1, 500) AS n;
@@ -375,6 +383,10 @@ describe('the backup image', () => {
   });
 
   it('restores the newest dump into an empty database, every row, partition and trigger', () => {
+    // A new server has no app role yet: its grants in the dump must not stop the restore.
+    sql(services, 'source', `DROP OWNED BY ${APP_ROLE}`);
+    sql(services, 'postgres', `DROP ROLE ${APP_ROLE}`);
+
     const result = runBackup(['restore-database', 'latest'], {
       ...withEnvironment({ PGDATABASE: 'restored' }),
       identityFile,
@@ -385,6 +397,9 @@ describe('the backup image', () => {
     expect(() =>
       sql(services, 'restored', "UPDATE audit_logs SET action = 'changed' WHERE id = 1"),
     ).toThrow(/append-only/);
+    expect(
+      sql(services, 'restored', "SELECT relacl IS NULL FROM pg_class WHERE relname = 'games'"),
+    ).toBe('t');
   });
 
   it('refuses to restore over a database that holds tables', () => {

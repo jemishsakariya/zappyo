@@ -62,6 +62,16 @@ describe('the stub consent tool', () => {
     expect(statuses).toEqual(['answered']);
   });
 
+  it('gives the same reading object until the choice changes', () => {
+    const stub = createStubConsentAdapter(memoryStore());
+    const pending = stub.read();
+    expect(stub.read()).toBe(pending);
+    stub.choose('all');
+    const accepted = stub.read();
+    expect(accepted).not.toBe(pending);
+    expect(stub.read()).toBe(accepted);
+  });
+
   it('reopens its banner for Cookie settings', () => {
     const store = memoryStore();
     createStubConsentAdapter(store).open();

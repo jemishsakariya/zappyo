@@ -1,7 +1,7 @@
 # Automated dependency update pull requests (P8-PL-14, kyp/decisions/0037-dependency-update-pull-requests.md).
 # Each one goes through CI like any change and is reviewed and merged by a person: none is merged automatically.
-# Minor and patch updates of one kind come as one weekly pull request; a major update comes on its own, as it
-# may need code changes. Security updates come as soon as an advisory is published (a repository setting).
+# Minor and patch updates of one kind come as one weekly pull request; a major update of a package or action
+# comes on its own, as it may need code changes. Images get no major updates (see below). Security updates come as soon as an advisory is published (a repository setting).
 version: 2
 updates:
   # The pnpm workspace: the version catalogue in pnpm-workspace.yaml and every package.json.
@@ -43,6 +43,11 @@ updates:
     groups:
       base-images:
         update-types: [minor, patch]
+    # A new major version of an image (Node 25, PostgreSQL 19) is a tech-stack change: it is planned with a
+    # decision record (kyp/tech-stack.md), never proposed weekly. New digests, minor and patch versions are.
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
 
   # The service images of the production Compose files (proxy, PostgreSQL, Valkey, Garage, ClamAV) and the
   # check overlays, pinned by digest the same way. The development docker-compose.yml names tags only.
@@ -59,3 +64,8 @@ updates:
     groups:
       service-images:
         update-types: [minor, patch]
+    # A new major version of an image (Node 25, PostgreSQL 19) is a tech-stack change: it is planned with a
+    # decision record (kyp/tech-stack.md), never proposed weekly. New digests, minor and patch versions are.
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
