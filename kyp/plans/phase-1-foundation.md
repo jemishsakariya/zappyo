@@ -5,7 +5,7 @@
 | **Status** | Done |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Nothing. This is the first phase |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-20 |
 
 ## Goal
 
@@ -269,7 +269,7 @@ game features yet — this phase is the ground everything else stands on.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P1-PL-08 (merge blocking only) | The owner turns on a branch rule for `main` that requires the CI checks (GitHub: Settings → Branches, or Rules). CI itself runs and reports; until then a red check warns but does not stop a merge. Not needed to start Phase 2. | 2026-12-05 |
+| None | The branch rule on `main` was the last item: the owner set it on 2026-12-20 (see the change log). | — |
 
 ## Change log
 
@@ -284,3 +284,4 @@ game features yet — this phase is the ground everything else stands on.
 | 2026-12-05 | P1-PL-09 done: `pnpm run setup` (wait for the services, Prisma client, storage, migrations, seed), safe to run again, used by CI. New root command `pnpm db:generate`. |
 | 2026-12-05 | P1-PL-07 done: multi-stage Dockerfiles for web, admin, API and worker (non-root, health checks), `.dockerignore`, the worker status server and `pnpm docker:smoke`. Admin HSTS moved from `next.config.ts` to `proxy.ts` so the image is the same in every environment. |
 | 2026-12-05 | Owner change: admin two-factor is optional and off by default, turned on from My account ([0019](../decisions/0019-optional-admin-two-factor.md)); backend P1-BE-24 and admin panel P1-AD-22. |
+| 2026-12-20 | The owner set the branch rule on `main` (ruleset `main: CI must pass`: the nine required checks of [../owner-launch-steps.md](../owner-launch-steps.md) section 1.1; repository admins may bypass it for direct commits). A pull request with a red check can no longer be merged, so P1-PL-08's last Blocked item is gone. |

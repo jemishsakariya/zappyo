@@ -335,8 +335,9 @@ checks every link in kyp (`pnpm kyp:check-links`, decision 0031): a relative lin
 folder, and a `#section` to a heading of the Markdown file it names.
 The browser jobs stream Playwright's progress into the log, and in CI the end-to-end scenarios stop after
 32 minutes (`globalTimeout`, below the job's 50; the run takes 20 to 25), so a stuck test still ends in a report that names it.
-Blocking a merge on a red check needs a branch rule on `main`, which only the owner can turn on
-([plans/phase-1-foundation.md](./plans/phase-1-foundation.md), Blocked items).
+A red check blocks a merge: the owner set the branch rule on `main` on 2026-12-20 (ruleset `main: CI must
+pass`, the nine checks in [owner-launch-steps.md](./owner-launch-steps.md) section 1.1). The three admin
+browser checks run on `main` only, so they are not required.
 
 ## 9. Writing a good test
 

@@ -34,7 +34,7 @@ GitHub → the repository → **Settings → Rules → Rulesets → New ruleset 
    wait for them forever.
 5. **Create.**
 
-- [ ] Done (date: )
+- [x] Done (date: 2026-12-20, by the owner; checked by the team: ruleset active with the nine checks)
 
 ### 1.2 Merge the Dependabot pull requests (answer 25)
 
@@ -43,7 +43,7 @@ Reviewed by the team on 2026-12-19: all six are safe (notes in
 comment `@dependabot rebase`, wait for CI to go green, then merge. Merge the two `actions/cache` pull
 requests together.
 
-- [ ] Done (date: )
+- [x] Done (date: 2026-12-20, merged by the team at the owner's request, each with every check green)
 
 ## 2. When the server exists
 

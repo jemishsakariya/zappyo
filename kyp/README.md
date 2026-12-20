@@ -13,8 +13,8 @@ to build next. Code and `kyp` must always tell the same story.
 > website foundation (tokens, fonts, base components, API client, theme, security headers, site shell, error
 > pages); the admin panel foundation (sign-in, guards, layout shell, building blocks, admin users, roles, My
 > account, dashboard); Dockerfiles for the four apps; CI (the admin panel's tests and the end-to-end
-> scenarios on every browser); and end-to-end scenario 1. Waiting for the owner: the Gmail details for real email, the final domain names, and a
-> branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is done, with the
+> scenarios on every browser); and end-to-end scenario 1. Waiting for the owner: the Gmail details for real email and the final domain names (the
+> branch rule on `main` was set on 2026-12-20). **Phase 2 — Universal Game Management is done, with the
 > owner's exception** (2026-12-19, started 2026-12-06, [plan](./plans/phase-2-game-management.md)): Construct
 > and Unity's decompression fallback are not verified, because no build exists, and the owner chose to launch
 > with the tested open-source samples ([decision 0038](./decisions/0038-owner-launch-answers.md) point 14).
