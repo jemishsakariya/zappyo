@@ -151,7 +151,7 @@ jobs:
           done
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ strategy.job-index }}
           path: ${{ matrix.folder }}/playwright-report
@@ -200,7 +200,7 @@ jobs:
         run: tail -n 100 worker.log api.log web.log
       - name: Keep the Lighthouse reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-report
           path: lighthouse-report
@@ -230,7 +230,7 @@ jobs:
           CI: 'true'
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-admin-${{ matrix.browser.install }}
           path: apps/admin/playwright-report
