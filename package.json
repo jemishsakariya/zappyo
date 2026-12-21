@@ -46,7 +46,7 @@
   "devDependencies": {
     "@zappyo/config": "workspace:*",
     "eslint": "catalog:",
-    "lefthook": "2.3.1",
+    "lefthook": "2.3.3",
     "prettier": "catalog:",
     "tsx": "catalog:",
     "turbo": "catalog:",
