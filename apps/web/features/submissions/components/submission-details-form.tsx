@@ -6,7 +6,7 @@ import { useRef, useState, type JSX, type ReactNode } from 'react';
 import { useForm, type UseFormSetError } from 'react-hook-form';
 
 import { SUPPORTED_DEVICES, type CreatedSubmission, type GameType } from '@zappyo/validation';
-import { Button, Field, Input, Select, Textarea, errorId } from '@zappyo/ui';
+import { Button, Checkbox, Field, Input, Select, Textarea, errorId } from '@zappyo/ui';
 
 import { FormAlert } from '@/components/form-alert';
 import { BotCheck, type BotCheckControl } from '@/features/bot-check';
@@ -80,7 +80,7 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 }
 
 /** A checkbox with its label beside it and its error below. */
-function Checkbox({
+function ConfirmationRow({
   id,
   label,
   error,
@@ -97,7 +97,7 @@ function Checkbox({
         htmlFor={id}
         className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-surf2 px-3.5 py-2 text-body-sm"
       >
-        <input id={id} type="checkbox" className="size-4 shrink-0 accent-acc" {...inputProps} />
+        <Checkbox id={id} {...inputProps} />
         <span>{label}</span>
       </label>
       {error === undefined ? null : (
@@ -269,10 +269,9 @@ export function SubmissionDetailsForm({
               key={device}
               className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-surf2 px-3.5 text-body-sm"
             >
-              <input
-                type="checkbox"
+              <Checkbox
                 value={device}
-                className="size-4 accent-acc"
+
                 {...(devicesError === undefined ? {} : { 'aria-invalid': true })}
                 {...register('supportedDevices')}
               />
@@ -319,13 +318,13 @@ export function SubmissionDetailsForm({
       </FormSection>
 
       <FormSection title="Agreement">
-        <Checkbox
+        <ConfirmationRow
           id="submission-hasDistributionRights"
           label="I made this game, or I have the right to distribute it."
           error={errors.hasDistributionRights?.message}
           inputProps={fieldProps('hasDistributionRights')}
         />
-        <Checkbox
+        <ConfirmationRow
           id="submission-acceptedTerms"
           label={
             <>

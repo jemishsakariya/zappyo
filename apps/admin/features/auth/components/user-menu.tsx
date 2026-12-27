@@ -26,7 +26,7 @@ export function rolesLabel(roles: readonly { name: string }[]): string {
 
 /**
  * The menu at the right of the top bar (kyp/adminpanel/ui-ux.md section 2): the admin's name and roles,
- * a link to My account, and Sign out.
+ * a link to My account, and Sign out. Its button is as high and as round as the theme button beside it.
  */
 export function UserMenu(): JSX.Element {
   const { admin, roles } = useAdminSession();
@@ -35,10 +35,14 @@ export function UserMenu(): JSX.Element {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button variant="soft" size="sm" aria-label={`Account menu for ${admin.displayName}`}>
-          <UserRound aria-hidden="true" />
+        <Button
+          variant="soft"
+          className="max-md:px-2.5"
+          aria-label={`Account menu for ${admin.displayName}`}
+        >
+          <UserRound aria-hidden="true" className="size-4.5" />
           <span className="hidden max-w-40 truncate md:inline">{admin.displayName}</span>
-          <ChevronDown aria-hidden="true" />
+          <ChevronDown aria-hidden="true" className="size-4 text-mute" />
         </Button>
       </MenuTrigger>
       <MenuContent>

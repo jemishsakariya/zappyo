@@ -165,3 +165,46 @@ test('desktop: the shell passes axe in both themes, with the user menu open', as
     await page.keyboard.press('Escape');
   }
 });
+
+test('the icon column: 40px squares in the middle, no scrollbar beside them', async ({ page }) => {
+  // Low enough that the links do not fit and the column scrolls.
+  await page.setViewportSize({ width: 1100, height: 600 });
+  await page.goto('/games');
+  const sidebar = page.locator('#panel-sidebar');
+  const current = sidebar.locator('a[aria-current="page"]');
+  await expect(current).toHaveAttribute('title', 'Games');
+
+  const column = await sidebar.boundingBox();
+  const middle = (column?.x ?? 0) + (column?.width ?? 0) / 2;
+  for (const part of [current, current.locator('svg')]) {
+    const box = await part.boundingBox();
+    // The column's 1px border on the right moves the middle by half a pixel.
+    expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - middle)).toBeLessThanOrEqual(1);
+  }
+  const square = await current.boundingBox();
+  expect([square?.width, square?.height]).toEqual([40, 40]);
+
+  const scroller = await sidebar.getByRole('navigation', { name: 'Main' }).evaluate((nav) => {
+    const box = nav.parentElement;
+    return box === null
+      ? null
+      : {
+          scrolls: box.scrollHeight > box.clientHeight,
+          barWidth: box.offsetWidth - box.clientWidth,
+        };
+  });
+  expect(scroller).toEqual({ scrolls: true, barWidth: 0 });
+});
+
+test('the account button is as high and as round as the theme button', async ({ page }) => {
+  await page.goto('/');
+  const shape = (name: RegExp) =>
+    page
+      .getByRole('banner')
+      .getByRole('button', { name })
+      .evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return { top: box.top, height: box.height, radius: getComputedStyle(node).borderRadius };
+      });
+  expect(await shape(/^Account menu for /)).toEqual(await shape(/^Switch to /));
+});

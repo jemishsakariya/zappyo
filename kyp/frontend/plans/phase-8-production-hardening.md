@@ -635,6 +635,20 @@ Work the owner's answers of 2026-12-19 call for.
     against a copy of the layout without the property. `app/global-error.tsx` needs nothing: it is drawn in
     the browser, never hydrated.
 
+- [x] **P8-FE-16 — `Select` with a themed list, `Checkbox` and `Radio`**
+  - **Do:** (owner, 2026-12-27) The browser's own controls drawn in our look
+    ([FE-0038](../decisions/FE-0038-themed-select-checkbox-and-radio.md)); the website's submission and report
+    forms use them.
+  - **Where:** `packages/ui` (`components/select.tsx`, `checkbox.tsx`, `radio.tsx`, `lib/open-select.ts`,
+    `tokens/theme.css`), `packages/config/eslint/react.js` (the label rule knows the controls),
+    `apps/web/features/submissions`, `apps/web/features/game-report`.
+  - **Depends on:** —
+  - **Done when:** both apps use them, and Esc, scrolling and typed names work in an open list, also in a dialog.
+  - **Tests:** `packages/ui/src/components/choice-controls.test.tsx`; the website's form tests; the admin's
+    browser tests of P8-AD-20.
+  - **Built and tested (2026-12-27):** `packages/ui` 142 unit tests and `packages/config` 37 passed; contact,
+    game report, submission and gallery browser tests: 131 passed in Chromium, Firefox and WebKit.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -700,3 +714,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | P8-FE-13 ticked: the website loads Cookiebot (`uc.js`, the Domain Group ID, the nonce, no automatic blocking, its Consent Mode off) and maps its answer onto Consent Mode; its hosts are in the policy only while chosen ([FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md)). |
 | 2026-12-19 | P8-FE-06 ticked: the owner launches with the open-source engine samples (decision 0038 point 14); Construct, Unity's decompression fallback and the Unity bridge stay "Not verified: no build". Its Blocked row is removed. |
 | 2026-12-27 | P8-FE-14 and P8-FE-15 added and built: the header's search box starts where the open sidebar ends and the heart has no number (owner, [FE-0037](../decisions/FE-0037-header-search-beside-the-logo-and-a-plain-heart.md)); attributes that browser extensions add to `<body>` no longer cause a hydration error in development. |
+| 2026-12-27 | P8-FE-16 added and built: `Select` draws its open list in our look, and `Checkbox` and `Radio` join `packages/ui` (owner, [FE-0038](../decisions/FE-0038-themed-select-checkbox-and-radio.md)). |

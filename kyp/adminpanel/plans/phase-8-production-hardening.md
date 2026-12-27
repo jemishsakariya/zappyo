@@ -668,6 +668,37 @@ Work the owner's answers of 2026-12-19 call for.
   - **Built and tested (2026-12-27):** reproduced on the development panel's sign-in page, gone with the fix;
     `app/layout.test.tsx` 1 passed, and fails against a copy of the layout without the property.
 
+- [ ] **P8-AD-19 — Collapsed sidebar, account button and table edges**
+  - **Do:** (owner, 2026-12-27) In the icon column every item is a 40px square in the middle with an 18px
+    icon, a thin line between groups, an accent icon for the current page and no scrollbar taking room. The
+    account button is as high and round as the theme button. A table's row menu ends 16px from its right
+    edge, as the checkbox starts 16px from its left. Found in the owner's picture and fixed too: the Games
+    table's headings ran into each other and its icons were squashed, so tables with many columns hide the
+    less important ones by the table's own width.
+  - **Where:** `components/layout`, `features/auth/components/user-menu.tsx`, `components/data-table`, the
+    columns of games, blog posts, game reports and submissions.
+  - **Depends on:** —
+  - **Done when:** the shell and the tables look as [../ui-ux.md](../ui-ux.md) sections 2 and 4 say, in both
+    themes.
+  - **Tests:** `tests/shell.spec.ts` (squares in the middle, no scrollbar, equal buttons),
+    `tests/data-table.spec.ts` (equal edges), the approved gallery images.
+  - **Built (2026-12-27):** the shell and table tests pass in Chromium, Firefox and WebKit. Still open: the
+    approved images of the data table must be drawn by CI ([../testing.md](../testing.md) section 8).
+
+- [x] **P8-AD-20 — Dropdowns, checkboxes and radio buttons in our look**
+  - **Do:** (owner, 2026-12-27) Every dropdown, checkbox and radio button of the panel is `Select`,
+    `Checkbox` or `Radio` of `@zappyo/ui` ([FE-0038](../../frontend/decisions/FE-0038-themed-select-checkbox-and-radio.md)).
+  - **Where:** `packages/ui` (P8-FE-16), `components/data-table`, `components/form`, `components/pickers`,
+    `features` (two-factor setup, role matrix, merge tags, build status), the gallery.
+  - **Depends on:** P8-FE-16.
+  - **Done when:** no feature has a raw control (only the preview's hidden device buttons, which draw their
+    own look), and every form works with the mouse and the keyboard in Chromium, Firefox and WebKit.
+  - **Tests:** `tests/data-table.spec.ts` (the open list's look, Esc), `tests/games.spec.ts` (Esc closes the
+    list and not the dialog), `tests/keyboard.spec.ts` (choosing by keyboard and by a typed name with spaces).
+  - **Built and tested (2026-12-27):** shell, tables, keyboard, games and forms 125 passed in Chromium, Firefox
+    and WebKit (the list's look is skipped in Firefox, which draws its own); 192 more passed in Chromium, axe
+    included. In Safari's engine Space or Enter opens a closed dropdown; the arrow keys do not.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -735,3 +766,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | P8-AD-14 fix: the accent test failed in Desktop WebKit (no arrow-key wrap from the last radio choice); it now moves up from Green to Violet with the keyboard. |
 | 2026-12-19 | P8-AD-17 ticked: the consent screen offers Cookiebot with its Domain Group ID field and hint; a missing or wrong id is refused before sending. |
 | 2026-12-27 | P8-AD-18 added and built: attributes that browser extensions add to `<body>` no longer cause a hydration error in development. |
+| 2026-12-27 | P8-AD-19 and P8-AD-20 added and built (owner): the collapsed sidebar, the account button and the table's edges line up; dropdowns, checkboxes and radio buttons are in our look ([FE-0038](../../frontend/decisions/FE-0038-themed-select-checkbox-and-radio.md)). P8-AD-19 is ticked once CI's new pictures of the data table are approved. |

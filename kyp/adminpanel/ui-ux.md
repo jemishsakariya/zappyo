@@ -46,7 +46,9 @@ Every signed-in screen sits inside the same shell.
   (section 14). Below 1024 px the sidebar is an overlay opened from the top bar menu button.
 - Items are grouped. Group titles are small uppercase labels. Groups and items come from `lib/navigation.ts`. Each item also has a one-line description, used by its shortcut card on the dashboard.
 - An item is shown only if the user has its permission. A group with no visible items is hidden.
-- The current item is highlighted with the surface-2 background and a bold label.
+- The current item is highlighted with the surface-2 background, a bold label and an accent-coloured icon.
+- **Collapsed:** each item is a 40 px square with an 18 px icon, in the middle of the column; a thin line stands
+  in for each group title. The column scrolls without showing a scrollbar, which would push the squares aside.
 - Items with waiting work show a small count badge. Built in P6-AD-08 for Submissions, Contact messages and Game reports (`components/inbox-counts/`): the
   number after the label in a small pill, "99+" past 99, nothing at zero or for a list the admin may not
   open; screen readers hear "Contact messages (3 waiting)". The counts come from
@@ -72,7 +74,8 @@ The table is the sidebar as built (`NAVIGATION` in `lib/navigation.ts`, checked 
 - Height 56 px, sticky.
 - Left: sidebar toggle, then breadcrumbs (`Games / Car Racing / Builds`). The last crumb is plain text.
 - Right: system status chips when relevant (**Ads off**, **Test mode**, **Maintenance mode** — each is a
-  coloured chip, shown to every admin, that links to the setting for an admin who may open it), theme toggle, user menu (name, email, roles, My account, Sign out).
+  coloured chip, shown to every admin, that links to the setting for an admin who may open it), theme toggle, user menu (name, email, roles, My account, Sign out). The user menu's button is a soft
+  button, as high (40 px) and as round as the theme toggle beside it.
 
 ### Page header
 
@@ -115,18 +118,23 @@ Use the spacing scale from the design system. These are the admin defaults:
   ("4 Dec 2026, 10:15"), with the exact time in a tooltip.
 - **First column** is the identity of the row (icon + title). It is a link to the editor.
 - **Last column** is the row action menu (three dots). Its menu lists actions in a fixed order: open, the
-  feature's actions, then destructive actions in red at the bottom after a divider.
+  feature's actions, then destructive actions in red at the bottom after a divider. Its button ends 16 px
+  from the table's right edge, as far as the checkbox starts from the left edge.
 - **Selection:** a checkbox column when bulk actions exist. A bulk bar slides in above the table: "3
   selected · Publish · Hide · Delete".
 - **Pagination** at the bottom: "1–24 of 312", page size select (24, 48, 96), previous and next.
 - Long text is cut with an ellipsis and shown in full in a tooltip. Tables never scroll sideways on desktop;
-  on narrow screens the less important columns hide first.
+  on narrow screens the less important columns hide first. A table with many columns hides them by its own
+  width (`hideBelow: 'table-<px>'`), as its room also depends on the sidebar. Games: Developer shows from
+  1504 px, Active build from 1344, Created from 1232, Newest build from 1136, Type from 992, Updated from 864.
 
 ## 5. Forms
 
 - Forms are a single column, max width 880 px. Two fields may sit side by side only when they are short and
   related (first name / last name, start date / end date).
 - **Sections:** a form is split into cards. Each card has a title and one line saying what it is for.
+- **Dropdowns, checkboxes and radio buttons** are `Select`, `Checkbox` and `Radio` of `@zappyo/ui`, never raw
+  ones ([FE-0038](../frontend/decisions/FE-0038-themed-select-checkbox-and-radio.md)).
 - **Labels** sit above fields. Required fields are marked with "(required)" text, not only a colour or star.
 - **Hints** sit under the field in muted text. **Errors** replace the hint, in the danger colour, with an icon.
 - **Action bar:** sticky at the bottom of the form: unsaved-changes text on the left, Cancel and Save on the

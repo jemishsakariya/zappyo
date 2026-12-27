@@ -2,6 +2,8 @@
 
 import { useState, type JSX } from 'react';
 
+import { Checkbox } from '@zappyo/ui';
+
 import { ApiError } from '@/services/api-error';
 import { SortableList, SortableTree, type TreeMove } from '@/components/sortable';
 
@@ -74,8 +76,7 @@ export function SortableDemo(): JSX.Element {
   return (
     <div id="sortable-demo" className="flex flex-col gap-6">
       <label className="flex items-center gap-2 text-body-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={failNext}
           onChange={(event) => {
             setFailNext(event.target.checked);

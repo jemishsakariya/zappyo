@@ -141,9 +141,16 @@ test('Set category puts the chosen games in a category, and lists a game the API
   const send = dialog.getByRole('button', { name: 'Set category' });
   await expect(send).toBeDisabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await dialog
-    .getByRole('combobox', { name: 'Category' })
-    .selectOption({ label: `New category ${id}` });
+  const category = dialog.getByRole('combobox', { name: 'Category' });
+  if (await page.evaluate(() => CSS.supports('appearance: base-select'))) {
+    // Esc closes the open list and leaves the dialog (FE-0038).
+    await category.click();
+    await expect(category.getByRole('option', { name: `New category ${id}` })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(category.getByRole('option', { name: `New category ${id}` })).toBeHidden();
+    await expect(dialog).toBeVisible();
+  }
+  await category.selectOption({ label: `New category ${id}` });
   await send.click();
 
   const results = page.getByRole('dialog', { name: `2 of 3 games put in New category ${id}` });

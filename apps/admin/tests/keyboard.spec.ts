@@ -22,7 +22,14 @@ import { expect, test } from './support/fixtures';
 import { isGameHost } from './support/game-hosts';
 import { createTestGame, deleteTestGames, makeTestGameReady } from './support/games';
 import { waitForHydration } from './support/hydration';
-import { activate, focusStop, isFocused, tabTo } from './support/keyboard';
+import {
+  activate,
+  focusStop,
+  isFocused,
+  pickByTyping,
+  pickNextOption,
+  tabTo,
+} from './support/keyboard';
 import { openLibrary, uniqueName, uploadInLibrary } from './support/media-library';
 import {
   deleteSeededItems,
@@ -127,16 +134,14 @@ test('2. the games list: search with /, page, filter and open a game', async ({
   await activate(page, pagination.getByRole('button', { name: 'Next' }));
   await expect(page).toHaveURL(/page=2/);
   await expect(table.getByRole('link', { name: /^Keys / })).not.toHaveText(firstRow ?? '');
-  // The page size is a native select: the arrow keys change it.
-  await activate(page, pagination.getByLabel('Rows per page'), 'ArrowDown');
+  await pickNextOption(page, pagination.getByLabel('Rows per page'));
   // 24 is the default size, which the URL leaves out; the first page again.
   await expect(page).not.toHaveURL(/pageSize=|page=2/);
   await expect(table.getByRole('link', { name: `Keys elsewhere ${id}` })).toBeVisible();
 
   const categoryFilter = page.getByRole('combobox', { name: 'Category', exact: true });
-  // A native select takes the option whose name is typed.
-  await tabTo(page, categoryFilter);
-  await page.keyboard.type(`Keys category ${id}`);
+  // Typing an option's name finds it.
+  await pickByTyping(page, categoryFilter, `Keys category ${id}`);
   await expect(page).toHaveURL(new RegExp(`categoryId=${category.id}`));
   await expect(table.getByRole('link', { name: `Keys elsewhere ${id}` })).toHaveCount(0);
 
@@ -174,8 +179,7 @@ test('3. the game editor: change the Basic tab, choose a category and a tag, sav
 
   const addCategory = form.getByLabel('Add a category');
   // The select only chooses (typing picks the option by name); Add category adds it.
-  await tabTo(page, addCategory);
-  await page.keyboard.type(`Keys racing ${id}`);
+  await pickByTyping(page, addCategory, `Keys racing ${id}`);
   await activate(page, form.getByRole('button', { name: 'Add category' }));
   await expect(addCategory).toBeFocused();
   await expect(

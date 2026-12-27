@@ -142,3 +142,47 @@ test('the table passes axe in both themes, with rows selected', async ({ page })
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
   }
 });
+
+test('the row menu ends as far from the right edge as the checkbox starts from the left', async ({
+  page,
+}) => {
+  await page.goto('/internal/gallery');
+  const row = table(page).getByRole('row').nth(1);
+  const edges = await row.evaluate((node) => {
+    const rowBox = node.getBoundingClientRect();
+    const box = node.querySelector('input[type="checkbox"]')?.getBoundingClientRect();
+    const menu = node.querySelector('td:last-child button')?.getBoundingClientRect();
+    return { left: (box?.left ?? 0) - rowBox.left, right: rowBox.right - (menu?.right ?? 0) };
+  });
+  expect(edges).toEqual({ left: 16, right: 16 });
+});
+
+test('a dropdown opens a list in our look, and Esc closes only the list', async ({ page }) => {
+  await page.goto('/internal/gallery');
+  await expect(table(page)).toBeVisible();
+  const size = page.getByRole('navigation', { name: 'Pagination' }).getByLabel('Rows per page');
+  test.skip(
+    !(await page.evaluate(() => CSS.supports('appearance: base-select'))),
+    'This browser draws its own list (FE-0038).',
+  );
+  await size.click();
+  const option = size.getByRole('option', { name: '48' });
+  await expect(option).toBeVisible();
+  const look = await size.evaluate((node) => {
+    const list = getComputedStyle(node, '::picker(select)');
+    const surface = document.createElement('i');
+    surface.style.backgroundColor = 'var(--surf)';
+    document.body.append(surface);
+    const expected = getComputedStyle(surface).backgroundColor;
+    surface.remove();
+    return { isSurface: list.backgroundColor === expected, radius: list.borderTopLeftRadius };
+  });
+  expect(look).toEqual({ isSurface: true, radius: '16px' });
+  await page.keyboard.press('Escape');
+  await expect(option).toBeHidden();
+  await expect(page).toHaveURL('/internal/gallery');
+
+  await size.click();
+  await option.click();
+  await expect(page).toHaveURL(/pageSize=48/);
+});

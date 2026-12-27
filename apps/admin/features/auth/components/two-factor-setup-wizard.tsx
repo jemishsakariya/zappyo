@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Button, Field, Input, errorId } from '@zappyo/ui';
+import { Button, Checkbox, Field, Input, errorId } from '@zappyo/ui';
 
 import { toast } from '@/components/feedback/toast-store';
 import { routes } from '@/lib/routes';
@@ -193,13 +193,11 @@ export function TwoFactorSetupWizard(): JSX.Element {
           </p>
           <RecoveryCodesList codes={recoveryCodes} />
           <label className="flex items-center gap-2 text-body-sm">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={saved}
               onChange={(event) => {
                 setSaved(event.target.checked);
               }}
-              className="size-4 accent-acc"
             />
             I have saved these codes
           </label>

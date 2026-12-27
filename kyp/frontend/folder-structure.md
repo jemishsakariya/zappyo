@@ -394,7 +394,8 @@ packages/ui/
 │   │   ├── tokens.test.ts        Token values = the design system table; WCAG AA for every text pair
 │   │   └── contrast.test-helpers.ts  oklch → WCAG contrast (tests only, not built)
 │   ├── components/               Generic components, one per file with tests beside them: button,
-│   │                             icon-button, badge, chip, tag-pill, input, textarea, select, field,
+│   │                             icon-button, badge, chip, tag-pill, input, textarea, select, checkbox,
+│   │                             radio, field,
 │   │                             field-styles (the shared look of the fields), skeleton, empty-state,
 │   │                             error-state (state-block), toast, dialog, menu (Radix dropdown menu),
 │   │                             breadcrumb, pagination (+ pagination-items), sort-switch, faq-item, key-cap,

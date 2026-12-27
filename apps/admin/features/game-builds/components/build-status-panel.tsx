@@ -6,7 +6,7 @@ import { Check, CircleX } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 
-import { Button, Skeleton, buttonVariants, cn } from '@zappyo/ui';
+import { Button, Select, Skeleton, buttonVariants, cn } from '@zappyo/ui';
 
 import { toast } from '@/components/feedback/toast-store';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
@@ -423,20 +423,20 @@ function EntryPointForm({ build, gameId }: { build: AdminBuild; gameId: string }
         <label htmlFor={`${id}-start`} className="text-meta font-semibold">
           Start file
         </label>
-        <select
+        <Select
           id={`${id}-start`}
           value={chosen}
           onChange={(event) => {
             setChosen(event.target.value);
           }}
-          className="h-9 rounded-sm border border-line bg-bg px-2 font-mono text-body-sm text-ink"
+          className="h-9 min-w-48 font-mono text-body-sm"
         >
           {candidates.map((candidate) => (
             <option key={candidate} value={candidate}>
               {candidate}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <Button type="submit" size="sm" variant="solid" disabled={setAndRetry.isPending}>
         {setAndRetry.isPending ? 'Retrying…' : 'Set start file and retry'}

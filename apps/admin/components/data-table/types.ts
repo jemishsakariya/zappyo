@@ -20,8 +20,20 @@ export type DataTableColumn<Row> = {
   firstSort?: 'asc' | 'desc';
   /** Numbers are right-aligned with tabular digits. */
   align?: 'start' | 'end';
-  /** Hidden below this width (less important columns go first on narrow screens). */
-  hideBelow?: 'lg' | 'xl';
+  /**
+   * Hidden below this width, so the less important columns go first: `lg` and `xl` are screen widths, and
+   * `table-<px>` is the width of the table itself, for a table with many columns, whose room also depends
+   * on the sidebar being open or not.
+   */
+  hideBelow?:
+    | 'lg'
+    | 'xl'
+    | 'table-864'
+    | 'table-992'
+    | 'table-1136'
+    | 'table-1232'
+    | 'table-1344'
+    | 'table-1504';
   /**
    * Its place in the phone card: `title` (the first line, usually the link), `status` (next to the
    * title), `field` (a label and value, the default) or `hidden`.

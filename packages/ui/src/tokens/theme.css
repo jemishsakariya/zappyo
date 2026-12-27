@@ -168,3 +168,176 @@
     }
   }
 }
+
+/* A thin scrollbar in the theme's colours, for a panel that scrolls inside the page. */
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+/* Scrolls without showing a scrollbar, where a bar would take the room of the content. */
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+/*
+ * `Select`: a real <select> whose list is drawn in our look (FE-0038). Browsers without `base-select`
+ * (Firefox, December 2026) keep their own list and get the same closed field.
+ */
+@utility select-field {
+  appearance: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+
+  & option {
+    background-color: var(--surf);
+    color: var(--ink);
+  }
+
+  @supports (appearance: base-select) {
+    &,
+    &::picker(select) {
+      appearance: base-select;
+    }
+    & {
+      display: inline-flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    &::picker-icon {
+      display: none;
+    }
+    &::picker(select) {
+      max-height: 20rem;
+      overscroll-behavior: contain;
+      margin-block: 6px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background-color: var(--surf);
+      color: var(--ink);
+      box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.5);
+      scrollbar-width: thin;
+      scrollbar-color: var(--line) transparent;
+    }
+    & option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background-color: transparent;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.4;
+      white-space: normal;
+      cursor: pointer;
+    }
+    & option:is(:hover, :focus-visible) {
+      background-color: var(--surf2);
+    }
+    & option:focus-visible {
+      outline: 2px solid var(--acc);
+      outline-offset: -2px;
+    }
+    & option:checked {
+      font-weight: 700;
+    }
+    & option:disabled {
+      background-color: transparent;
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    /* The tick of the chosen option, at the end of its row so every label starts on one line. */
+    & option::checkmark {
+      order: 1;
+      margin-left: auto;
+      color: var(--acc);
+    }
+    @media (pointer: coarse) {
+      & option {
+        min-height: 44px;
+      }
+    }
+  }
+}
+
+/*
+ * `Checkbox` and `Radio`: the real inputs, drawn in our look (FE-0038). High-contrast mode gets the
+ * browser's own control back, which follows the person's colours.
+ */
+@utility choice-control {
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--mute);
+  background-color: var(--surf2);
+  vertical-align: middle;
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    background-color: var(--on-fill);
+    opacity: 0;
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--acc);
+  }
+  &:checked {
+    border-color: var(--accFill);
+    background-color: var(--accFill);
+  }
+  &:checked::before {
+    opacity: 1;
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  @media (forced-colors: active) {
+    appearance: auto;
+    &::before {
+      display: none;
+    }
+  }
+}
+@utility choice-check {
+  border-radius: 6px;
+
+  &::before {
+    width: 11px;
+    height: 11px;
+    clip-path: polygon(14% 47%, 0 61%, 38% 98%, 100% 22%, 86% 9%, 37% 69%);
+  }
+  /* Only here: a radio group with nothing chosen is `:indeterminate` too. */
+  &:indeterminate {
+    border-color: var(--accFill);
+    background-color: var(--accFill);
+  }
+  &:indeterminate::before {
+    clip-path: inset(40% 0 40% 0 round 1px);
+    opacity: 1;
+  }
+}
+@utility choice-dot {
+  border-radius: 999px;
+
+  &::before {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+  }
+}

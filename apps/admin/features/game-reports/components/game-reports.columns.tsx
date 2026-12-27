@@ -71,6 +71,7 @@ export function gameReportColumns(
       header: 'Open for this game',
       align: 'end',
       widthClass: 'w-40',
+      hideBelow: 'table-992',
       cell: (report) => (
         <span aria-label={similarText(report.similarOpenCount)}>{report.similarOpenCount}</span>
       ),
@@ -80,8 +81,8 @@ export function gameReportColumns(
       header: 'Received',
       sortField: 'createdAt',
       firstSort: 'desc',
-      hideBelow: 'lg',
       widthClass: 'w-44',
+      hideBelow: 'table-864',
       cell: (report) => <time dateTime={report.createdAt}>{receivedText(report.createdAt)}</time>,
     },
   ];

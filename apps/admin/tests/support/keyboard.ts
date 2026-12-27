@@ -118,3 +118,34 @@ export async function activate(page: Page, target: Locator, key = 'Enter'): Prom
   await tabTo(page, target);
   await page.keyboard.press(key);
 }
+
+/** Tabs to a select and opens its list, where the panel draws one (Chrome, Edge, Safari 27; FE-0038). */
+async function openDrawnList(page: Page, select: Locator): Promise<boolean> {
+  await tabTo(page, select);
+  if (!(await page.evaluate(() => CSS.supports('appearance: base-select')))) {
+    return false;
+  }
+  await page.keyboard.press('Space');
+  await expect(select.locator('option:focus')).toBeVisible();
+  return true;
+}
+
+/** Picks the option after the chosen one: in the open list, or in Firefox on the closed select. */
+export async function pickNextOption(page: Page, select: Locator): Promise<void> {
+  const isOpen = await openDrawnList(page, select);
+  await page.keyboard.press('ArrowDown');
+  if (isOpen) {
+    await page.keyboard.press('Enter');
+  }
+}
+
+/** Picks an option by typing its name: in the open list, or in Firefox on the closed select. */
+export async function pickByTyping(page: Page, select: Locator, name: string): Promise<void> {
+  const isOpen = await openDrawnList(page, select);
+  await page.keyboard.type(name);
+  if (isOpen) {
+    await expect(select.locator('option:focus')).toHaveText(name);
+    await page.keyboard.press('Enter');
+  }
+  await expect(select.locator('option:checked')).toHaveText(name);
+}

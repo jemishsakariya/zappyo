@@ -3,7 +3,7 @@
 import type { CatalogueRef } from '@zappyo/validation';
 import { useId, useRef, useState, type JSX } from 'react';
 
-import { Button, Select, Skeleton } from '@zappyo/ui';
+import { Button, Radio, Select, Skeleton } from '@zappyo/ui';
 
 import { FieldMessage, messageIdOf } from '@/components/form/field-message';
 
@@ -93,10 +93,9 @@ export function CategoryPicker({
                 className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-line px-3"
               >
                 <label className="flex min-w-0 items-center gap-3 text-body-sm">
-                  <input
-                    type="radio"
+                  <Radio
                     name={groupName}
-                    className="size-4 shrink-0 accent-acc disabled:cursor-not-allowed"
+
                     checked={value.primaryId === categoryId}
                     disabled={readOnly}
                     onBlur={onBlur}

@@ -94,6 +94,16 @@ describe('React lint rules', () => {
       'jsx-a11y/alt-text',
     );
   });
+
+  it('knows the shared controls inside a label, and still refuses a label without one', async () => {
+    const rule = 'jsx-a11y/label-has-associated-control';
+    expect(await ruleIds('export const a = <label>Name</label>;\n')).toContain(rule);
+    expect(
+      await ruleIds(
+        "import { Checkbox } from '@zappyo/ui';\nexport const a = (\n  <label>\n    <Checkbox /> Name\n  </label>\n);\n",
+      ),
+    ).not.toContain(rule);
+  });
 });
 
 describe('findColorProblem', () => {

@@ -31,12 +31,14 @@ export function blogPostColumns(): DataTableColumn<AdminBlogPostSummary>[] {
       id: 'author',
       header: 'Author',
       widthClass: 'w-40',
+      hideBelow: 'table-1136',
       cell: (post) => post.author?.name ?? '—',
     },
     {
       id: 'category',
       header: 'Category',
       widthClass: 'w-40',
+      hideBelow: 'table-864',
       cell: (post) => post.category?.name ?? '—',
     },
     {
@@ -78,8 +80,8 @@ export function blogPostColumns(): DataTableColumn<AdminBlogPostSummary>[] {
       header: 'Updated',
       sortField: 'updatedAt',
       firstSort: 'desc',
-      hideBelow: 'lg',
       widthClass: 'w-36',
+      hideBelow: 'table-864',
       cell: (post) => (
         <time dateTime={post.updatedAt}>{formatDate(post.updatedAt, { locale: 'en-GB' })}</time>
       ),

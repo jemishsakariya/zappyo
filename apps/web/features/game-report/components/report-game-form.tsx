@@ -11,7 +11,7 @@ import { useState, type JSX } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Button, DialogClose, Field, Input, Textarea, errorId } from '@zappyo/ui';
+import { Button, DialogClose, Field, Input, Radio, Textarea, errorId } from '@zappyo/ui';
 
 import { FormAlert } from '@/components/form-alert';
 import { BotCheck, useBotCheck } from '@/features/bot-check';
@@ -136,10 +136,9 @@ export function ReportGameForm({
             key={reason}
             className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-surf2 px-3.5 text-body-sm"
           >
-            <input
-              type="radio"
+            <Radio
               value={reason}
-              className="size-4 accent-acc"
+
               {...(reasonError === undefined ? {} : { 'aria-invalid': true })}
               {...register('reason')}
             />

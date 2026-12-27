@@ -3,7 +3,7 @@
 import { ListTagsQuerySchema, type AdminTag } from '@zappyo/validation';
 import { useEffect, useId, useState, type JSX, type RefObject } from 'react';
 
-import { Input } from '@zappyo/ui';
+import { Input, Radio } from '@zappyo/ui';
 
 import { SEARCH_DEBOUNCE_MS } from '@/components/data-table/data-table-toolbar';
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
@@ -73,10 +73,9 @@ function TargetTagSearch({ source, chosen, onChoose }: TargetTagSearchProps): JS
         ) : null}
         {others.slice(0, SHOWN_MATCHES).map((tag) => (
           <label key={tag.id} className="flex min-h-11 items-center gap-3 text-body">
-            <input
-              type="radio"
+            <Radio
               name={`${searchId}-target`}
-              className="size-4 accent-acc"
+
               checked={chosen?.id === tag.id}
               onChange={() => {
                 onChoose(tag);

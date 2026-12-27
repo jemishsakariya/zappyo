@@ -1,6 +1,8 @@
 'use client';
 
 import { useId, useState, type JSX } from 'react';
+
+import { Select } from '@zappyo/ui';
 import { z } from 'zod';
 
 import {
@@ -103,7 +105,7 @@ export function FormDemo(): JSX.Element {
         <label htmlFor={answerId} className="text-meta text-mute">
           The pretend server
         </label>
-        <select
+        <Select
           id={answerId}
           value={answer}
           onChange={(event) => {
@@ -111,14 +113,14 @@ export function FormDemo(): JSX.Element {
               setAnswer(event.target.value);
             }
           }}
-          className="h-9 rounded-sm border border-line bg-surf px-2 text-body text-ink"
+          className="h-9 min-w-48"
         >
           {Object.entries(ANSWERS).map(([value, text]) => (
             <option key={value} value={value}>
               {text}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <AppForm
         form={form}

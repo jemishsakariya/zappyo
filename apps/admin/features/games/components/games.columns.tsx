@@ -34,13 +34,16 @@ function FailingCheck({ failures }: { failures: number }): JSX.Element | null {
   return text === null ? null : <span className="text-meta text-danger">{text}</span>;
 }
 
-/** The game table's columns (kyp/adminpanel/screens.md, `/games`). */
+/**
+ * The game table's columns (kyp/adminpanel/screens.md, `/games`). Every column but the title has a fixed
+ * width, and a column joins only when the title keeps at least 160px.
+ */
 export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
   {
     id: 'icon',
     header: 'Icon',
     card: 'hidden',
-    widthClass: 'w-14',
+    widthClass: 'w-18',
     cell: (game) => <GameIcon url={game.iconUrl} />,
   },
   {
@@ -79,34 +82,36 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
   {
     id: 'gameType',
     header: 'Type',
-    hideBelow: 'xl',
     widthClass: 'w-32',
+    hideBelow: 'table-992',
     cell: (game) => (game.gameType === null ? 'Not set' : GAME_TYPE_LABELS[game.gameType]),
   },
   {
     id: 'category',
     header: 'Category',
+    widthClass: 'w-34',
     cell: (game) => game.primaryCategory?.name ?? 'None',
   },
   {
     id: 'developer',
     header: 'Developer',
-    hideBelow: 'xl',
+    hideBelow: 'table-1504',
+    widthClass: 'w-34',
     cell: (game) => (game.developerName === '' ? 'Not set' : game.developerName),
   },
   {
     id: 'activeBuild',
     header: 'Active build',
-    hideBelow: 'lg',
     widthClass: 'w-28',
+    hideBelow: 'table-1344',
     cell: (game) =>
       game.activeBuildVersion === null ? 'None' : `Version ${game.activeBuildVersion}`,
   },
   {
     id: 'processing',
     header: 'Newest build',
-    hideBelow: 'lg',
-    widthClass: 'w-36',
+    hideBelow: 'table-1136',
+    widthClass: 'w-34',
     cell: (game) =>
       game.latestBuildStatus === null ? (
         'No builds'
@@ -120,7 +125,7 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
     sortField: 'playsCount',
     firstSort: 'desc',
     align: 'end',
-    widthClass: 'w-28',
+    widthClass: 'w-32',
     cell: (game) => playsText(game.playsCount),
   },
   {
@@ -128,8 +133,8 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
     header: 'Created',
     sortField: 'createdAt',
     firstSort: 'desc',
-    hideBelow: 'xl',
-    widthClass: 'w-32',
+    hideBelow: 'table-1232',
+    widthClass: 'w-30',
     cell: (game) => <DateCell value={game.createdAt} />,
   },
   {
@@ -137,8 +142,8 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
     header: 'Updated',
     sortField: 'updatedAt',
     firstSort: 'desc',
-    hideBelow: 'lg',
-    widthClass: 'w-32',
+    hideBelow: 'table-864',
+    widthClass: 'w-30',
     cell: (game) => <DateCell value={game.updatedAt} />,
   },
 ];

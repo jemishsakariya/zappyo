@@ -88,8 +88,8 @@ export const SUBMISSION_COLUMNS: DataTableColumn<AdminSubmissionListItem>[] = [
     header: 'Submitted',
     sortField: 'createdAt',
     firstSort: 'asc',
-    hideBelow: 'xl',
     widthClass: 'w-32',
+    hideBelow: 'table-1136',
     cell: (submission) => (
       <time dateTime={submission.createdAt}>{submittedText(submission.createdAt)}</time>
     ),

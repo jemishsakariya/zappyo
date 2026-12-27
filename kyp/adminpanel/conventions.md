@@ -141,6 +141,8 @@ Rules:
    advised. `MediaListFormField` is an ordered list of files in a form (the game's screenshots): add from
    the media library, remove, reorder; the value is the list of `MediaAssetSummary`. A conflict the API reports for one field (`409 ALREADY_EXISTS`, `409 SLUG_TAKEN`)
    goes on that field with `conflictAsFieldError(error, field, code)` inside `onSave`.
+   Outside a form too, a dropdown, checkbox or radio button is `Select`, `Checkbox` or `Radio` of `@zappyo/ui`,
+   never a raw one (FE-0038).
 3. **Save feedback is always the same:**
 
    | Moment | What the user sees |

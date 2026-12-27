@@ -44,6 +44,11 @@ export function reactLayer({ next, restrictedSyntax }) {
       rules: {
         ...reactHooks.configs.flat['recommended-latest'].rules,
         ...jsxA11y.flatConfigs.recommended.rules,
+        // The controls of @zappyo/ui count as controls inside a label.
+        'jsx-a11y/label-has-associated-control': [
+          'error',
+          { controlComponents: ['Checkbox', 'Radio', 'Select'] },
+        ],
         'zappyo/no-raw-colors': 'error',
       },
     },

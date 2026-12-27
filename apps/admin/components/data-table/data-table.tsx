@@ -13,7 +13,7 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown, SearchX } from 'lucide-react';
 import { useMemo, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 
-import { Button, EmptyState, cn } from '@zappyo/ui';
+import { Button, Checkbox, EmptyState, cn } from '@zappyo/ui';
 
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
@@ -36,6 +36,12 @@ const SORT_ICONS = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDow
 const HIDE_BELOW: Record<NonNullable<DataTableColumn<unknown>['hideBelow']>, string> = {
   lg: 'hidden lg:table-cell',
   xl: 'hidden xl:table-cell',
+  'table-864': 'hidden @min-[864px]/table:table-cell',
+  'table-992': 'hidden @min-[992px]/table:table-cell',
+  'table-1136': 'hidden @min-[1136px]/table:table-cell',
+  'table-1232': 'hidden @min-[1232px]/table:table-cell',
+  'table-1344': 'hidden @min-[1344px]/table:table-cell',
+  'table-1504': 'hidden @min-[1504px]/table:table-cell',
 };
 
 type DataTableProps<Row extends RowData> = {
@@ -258,12 +264,11 @@ export function DataTable<Row extends RowData>({
             >
               <div className="flex items-start gap-3">
                 {selectable ? (
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={`Select ${getRowLabel(item)}`}
                     checked={row.getIsSelected()}
                     onChange={row.getToggleSelectedHandler()}
-                    className="mt-1 size-4 accent-acc"
+                    className="mt-1"
                   />
                 ) : null}
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -301,7 +306,7 @@ export function DataTable<Row extends RowData>({
     );
   } else {
     body = (
-      <div className="overflow-clip rounded-lg border border-line">
+      <div className="@container/table overflow-clip rounded-lg border border-line">
         <table
           aria-label={label}
           aria-busy={query.isFetching}
@@ -311,18 +316,12 @@ export function DataTable<Row extends RowData>({
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id} className="border-b border-line">
                 {selectable ? (
-                  <th scope="col" className="w-12 px-4 py-2.5 text-left">
-                    <input
-                      type="checkbox"
+                  <th scope="col" className="w-13 px-4 py-2.5 text-left">
+                    <Checkbox
                       aria-label="Select all rows on this page"
                       checked={table.getIsAllPageRowsSelected()}
-                      ref={(input) => {
-                        if (input !== null) {
-                          input.indeterminate = table.getIsSomePageRowsSelected();
-                        }
-                      }}
+                      indeterminate={table.getIsSomePageRowsSelected()}
                       onChange={table.getToggleAllPageRowsSelectedHandler()}
-                      className="size-4 accent-acc"
                     />
                   </th>
                 ) : null}
@@ -339,7 +338,7 @@ export function DataTable<Row extends RowData>({
                       scope="col"
                       aria-sort={column.sortField === undefined ? undefined : direction}
                       className={cn(
-                        'px-4 py-2.5 text-left font-semibold text-mute',
+                        'truncate px-4 py-2.5 text-left font-semibold text-mute',
                         column.align === 'end' && 'text-right',
                         column.hideBelow !== undefined && HIDE_BELOW[column.hideBelow],
                         column.widthClass,
@@ -366,7 +365,7 @@ export function DataTable<Row extends RowData>({
                   );
                 })}
                 {rowActions === undefined ? null : (
-                  <th scope="col" className="w-14 px-2 py-2.5">
+                  <th scope="col" className="w-16 px-4 py-2.5">
                     <span className="sr-only">Actions</span>
                   </th>
                 )}
@@ -378,16 +377,14 @@ export function DataTable<Row extends RowData>({
               <tr
                 key={row.id}
                 aria-selected={selectable ? row.getIsSelected() : undefined}
-                className="border-b border-line last:border-b-0 hover:bg-surf2/50 aria-selected:bg-surf2"
+                className="border-b border-line last:border-b-0 hover:bg-surf2/50 aria-selected:bg-acc/8"
               >
                 {selectable ? (
                   <td className="px-4 py-2.5">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={`Select ${getRowLabel(row.original)}`}
                       checked={row.getIsSelected()}
                       onChange={row.getToggleSelectedHandler()}
-                      className="size-4 accent-acc"
                     />
                   </td>
                 ) : null}
@@ -407,7 +404,7 @@ export function DataTable<Row extends RowData>({
                   );
                 })}
                 {rowActions === undefined ? null : (
-                  <td className="px-2 py-1.5 text-right">
+                  <td className="px-4 py-1.5 text-right">
                     <RowActionsMenu
                       rowLabel={getRowLabel(row.original)}
                       actions={rowActions(row.original)}

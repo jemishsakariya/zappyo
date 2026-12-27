@@ -3,7 +3,7 @@
 import type { JSX, ReactNode } from 'react';
 import { Controller, useFormContext, type FieldValues } from 'react-hook-form';
 
-import { Field, Select, cn, hintId } from '@zappyo/ui';
+import { Checkbox, Field, Radio, Select, cn, hintId } from '@zappyo/ui';
 
 import { FieldMessage } from './field-message';
 import { Switch } from './switch';
@@ -57,8 +57,6 @@ export function SelectField<Values extends FieldValues>({
   );
 }
 
-const CHECKBOX_CLASS = 'size-4 shrink-0 accent-acc disabled:cursor-not-allowed';
-
 /**
  * Several choices from a short list (roles, platforms): a group of checkboxes under one legend. The value
  * is the array of the chosen option values, in the order of the options.
@@ -95,9 +93,7 @@ export function MultiSelectField<Values extends FieldValues>({
             <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2">
               {options.map((option) => (
                 <label key={option.value} className="flex items-center gap-2 text-body-sm">
-                  <input
-                    type="checkbox"
-                    className={CHECKBOX_CLASS}
+                  <Checkbox
                     checked={chosen.has(option.value)}
                     disabled={readOnly}
                     onBlur={field.onBlur}
@@ -170,11 +166,10 @@ export function RadioField<Values extends FieldValues>({
             htmlFor={optionId}
             className="flex items-start gap-3 rounded-md border border-line p-3 text-body-sm has-checked:border-acc has-checked:bg-surf2"
           >
-            <input
+            <Radio
               id={optionId}
-              type="radio"
               value={option.value}
-              className="mt-0.5 size-4 shrink-0 accent-acc disabled:cursor-not-allowed"
+              className="mt-0.5"
               disabled={readOnly}
               aria-labelledby={nameId}
               aria-describedby={option.hint === undefined ? undefined : hintId(optionId)}
@@ -216,10 +211,9 @@ export function CheckboxField<Values extends FieldValues>({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor={id} className="flex items-center gap-2 text-body-sm">
-        <input
+        <Checkbox
           id={id}
-          type="checkbox"
-          className={CHECKBOX_CLASS}
+
           disabled={readOnly}
           {...ariaProps}
           {...register(name)}

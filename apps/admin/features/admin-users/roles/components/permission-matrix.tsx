@@ -4,7 +4,7 @@ import type { PermissionKey } from '@zappyo/validation';
 import { useId, type JSX } from 'react';
 import { useController, useFormContext } from 'react-hook-form';
 
-import { cn } from '@zappyo/ui';
+import { Checkbox, cn } from '@zappyo/ui';
 
 import { permissionGroups } from '../lib/permission-groups';
 
@@ -80,10 +80,9 @@ export function PermissionMatrix({
                       isLocked ? 'text-mute' : 'text-ink',
                     )}
                   >
-                    <input
+                    <Checkbox
                       id={`${baseId}-${key}`}
-                      type="checkbox"
-                      className="mt-0.5 size-4 shrink-0 accent-acc"
+                      className="mt-0.5"
                       checked={ticked.has(key)}
                       disabled={readOnly || isLocked}
                       aria-describedby={isLocked ? noteId : undefined}

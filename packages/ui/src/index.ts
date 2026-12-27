@@ -15,6 +15,7 @@ export { isNavIconName, NAV_ICONS, type NavIconName } from './icons/nav-icons.js
 export { Badge, type BadgeKind, type BadgeProps } from './components/badge.js';
 export { Breadcrumb, type BreadcrumbItem, type BreadcrumbProps } from './components/breadcrumb.js';
 export { Button, buttonVariants, type ButtonProps } from './components/button.js';
+export { Checkbox, type CheckboxProps } from './components/checkbox.js';
 export { Chip, type ChipProps } from './components/chip.js';
 export {
   Dialog,
@@ -41,6 +42,7 @@ export {
 } from './components/menu.js';
 export { Pagination, type PaginationProps } from './components/pagination.js';
 export { paginationItems, type PaginationItem } from './components/pagination-items.js';
+export { Radio, type RadioProps } from './components/radio.js';
 export { Select, type SelectProps } from './components/select.js';
 export { Skeleton, type SkeletonProps } from './components/skeleton.js';
 export { StyleNonce } from './components/style-nonce.js';

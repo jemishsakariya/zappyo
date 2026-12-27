@@ -4,7 +4,7 @@ import type { AdminCollectionGame, AdminGameListItem } from '@zappyo/validation'
 import { ImageOff } from 'lucide-react';
 import { useEffect, useId, useState, type JSX, type RefObject } from 'react';
 
-import { Button, Dialog, DialogClose, DialogContent, Input, Select } from '@zappyo/ui';
+import { Button, Checkbox, Dialog, DialogClose, DialogContent, Input, Select } from '@zappyo/ui';
 
 import { SEARCH_DEBOUNCE_MS } from '@/components/data-table/data-table-toolbar';
 import { StatusBadge } from '@/components/status-badge';
@@ -161,9 +161,7 @@ function PickerBody({
         <p className="text-meta text-mute">Only published games are listed.</p>
       ) : (
         <label className="flex items-center gap-2 text-body-sm">
-          <input
-            type="checkbox"
-            className="size-4 shrink-0 accent-acc"
+          <Checkbox
             checked={includeDrafts}
             onChange={(event) => {
               setIncludeDrafts(event.target.checked);
@@ -189,9 +187,7 @@ function PickerBody({
             return (
               <li key={game.id}>
                 <label className="flex items-center gap-3 py-2">
-                  <input
-                    type="checkbox"
-                    className="size-4 shrink-0 accent-acc disabled:cursor-not-allowed"
+                  <Checkbox
                     checked={isChosen}
                     disabled={!isChosen && isFull}
                     onChange={(event) => {
