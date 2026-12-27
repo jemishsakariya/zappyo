@@ -343,6 +343,10 @@ for staging: Blocked.
   it fails on a high or critical finding. Run locally on 2026-12-17: `pnpm audit --audit-level=high` and
   `pnpm audit` both answered "No known vulnerabilities found". The same step was green in the latest CI runs
   on `main` (50048047788, 50052308514). Images: CI's "Image scan (Trivy)", green on both (P8-BE-05).
+  A new advisory can turn the job red without a change of ours. When the package comes in through another
+  one, the patched version is set under `overrides` in `pnpm-workspace.yaml`, with the reason, until the
+  package that pins the old one ships the fix: `effect`, and since 2026-12-27 `mysql2` (GHSA-f763-mv98-7rv9),
+  both pinned by Prisma. `mysql2` never runs here: Zappyo uses PostgreSQL only.
 - **Secret scan.** The same job runs gitleaks v8.30.1 over the whole history with `.gitleaks.toml` (the
   default rules; `.env.example` allowed) and `.gitleaksignore`. CI run 50052308514 on `main` failed it with
   two findings, both made-up values in `scripts/src/client-bundle-scan/client-bundle-scan.test.ts` (commit
