@@ -668,7 +668,7 @@ Work the owner's answers of 2026-12-19 call for.
   - **Built and tested (2026-12-27):** reproduced on the development panel's sign-in page, gone with the fix;
     `app/layout.test.tsx` 1 passed, and fails against a copy of the layout without the property.
 
-- [ ] **P8-AD-19 — Collapsed sidebar, account button and table edges**
+- [x] **P8-AD-19 — Collapsed sidebar, account button and table edges**
   - **Do:** (owner, 2026-12-27) In the icon column every item is a 40px square in the middle with an 18px
     icon, a thin line between groups, an accent icon for the current page and no scrollbar taking room. The
     account button is as high and round as the theme button. A table's row menu ends 16px from its right
@@ -682,8 +682,9 @@ Work the owner's answers of 2026-12-19 call for.
     themes.
   - **Tests:** `tests/shell.spec.ts` (squares in the middle, no scrollbar, equal buttons),
     `tests/data-table.spec.ts` (equal edges), the approved gallery images.
-  - **Built (2026-12-27):** the shell and table tests pass in Chromium, Firefox and WebKit. Still open: the
-    approved images of the data table must be drawn by CI ([../testing.md](../testing.md) section 8).
+  - **Built and tested (2026-12-27):** the shell and table tests pass in Chromium, Firefox and WebKit. The two
+    approved images of the data table are the ones CI drew (run 52119199408; the first try and the retry were
+    identical), looked at in both themes; the other gallery images did not change.
 
 - [x] **P8-AD-20 — Dropdowns, checkboxes and radio buttons in our look**
   - **Do:** (owner, 2026-12-27) Every dropdown, checkbox and radio button of the panel is `Select`,
@@ -766,4 +767,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | P8-AD-14 fix: the accent test failed in Desktop WebKit (no arrow-key wrap from the last radio choice); it now moves up from Green to Violet with the keyboard. |
 | 2026-12-19 | P8-AD-17 ticked: the consent screen offers Cookiebot with its Domain Group ID field and hint; a missing or wrong id is refused before sending. |
 | 2026-12-27 | P8-AD-18 added and built: attributes that browser extensions add to `<body>` no longer cause a hydration error in development. |
-| 2026-12-27 | P8-AD-19 and P8-AD-20 added and built (owner): the collapsed sidebar, the account button and the table's edges line up; dropdowns, checkboxes and radio buttons are in our look ([FE-0038](../../frontend/decisions/FE-0038-themed-select-checkbox-and-radio.md)). P8-AD-19 is ticked once CI's new pictures of the data table are approved. |
+| 2026-12-27 | P8-AD-19 and P8-AD-20 added and built (owner): the collapsed sidebar, the account button and the table's edges line up; dropdowns, checkboxes and radio buttons are in our look ([FE-0038](../../frontend/decisions/FE-0038-themed-select-checkbox-and-radio.md)). The data table's approved pictures are CI's new drawings. |
