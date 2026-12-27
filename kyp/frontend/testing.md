@@ -181,7 +181,7 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 | 10 | Home shows the configured sections in the configured order | 3 |
 | 11 | Category page: games listed, sort changes the URL and order, pagination links work, page beyond the end is 404 | 3 |
 | 12 | Search: a query finds a game; an unknown query shows the empty state | 3 |
-| 13 | Favorites: heart a game, see the count change, see it on `/favorites`, survive a reload, remove it | 3 |
+| 13 | Favorites: heart a game, see the button change, see it on `/favorites`, survive a reload, remove it | 3 |
 | 14 | Recently played: playing a game adds it to "Continue playing" and `/recently-played` | 3 |
 | 15 | A draft or hidden game URL returns 404 | 3 |
 | 16 | Like and dislike send a vote and show the active state | 3 |

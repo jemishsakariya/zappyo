@@ -5,6 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-12-15 |
 | **Decided by** | The team, at P3-FE-17 |
+| **Amended** | 2026-12-27: the favorites count and its phone badge are gone ([FE-0037](./FE-0037-header-search-beside-the-logo-and-a-plain-heart.md)) |
 | **Affects** | `packages/ui/src/tokens/theme.css` (`touch-target`), `Button`, `IconButton`, `Chip`, `TagPill`, `SortSwitch`, `Pagination`, `Breadcrumb`; `apps/web/features/navigation/` (`SearchBox`, `FavoritesButton`, `SidebarToggle`, `Logo`, the footer, the sidebar rows), `features/favorites/components/favorites-count.tsx`, `features/account/components/account-button.tsx`; [../ui-ux-design-system.md](../ui-ux-design-system.md) sections 6, 7 and 10 |
 
 ## Context

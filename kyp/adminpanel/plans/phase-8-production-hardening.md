@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-27 |
 
 ## Goal
 
@@ -654,6 +654,20 @@ Work the owner's answers of 2026-12-19 call for.
     after a reload and reaches the public ad configuration, and the settings are put back. Typecheck and lint
     clean.
 
+### Follow-ups (2026-12-27)
+
+- [x] **P8-AD-18 — No hydration error from browser extensions**
+  - **Do:** `suppressHydrationWarning` on `<body>` in the root layout. Browser extensions (ColorZilla's
+    `cz-shortcut-listen`, seen by the owner) add attributes to `<body>` before React starts, and a
+    development build reports that as a hydration error. The property covers only `<body>`'s own attributes;
+    a real mismatch inside the page still warns.
+  - **Where:** `apps/admin/app/layout.tsx`; the website's twin is P8-FE-15.
+  - **Depends on:** —
+  - **Done when:** the development panel shows no hydration error with such an attribute on `<body>`.
+  - **Tests:** a unit test of the layout (`app/layout.test.tsx`), and by hand as in P8-FE-15.
+  - **Built and tested (2026-12-27):** reproduced on the development panel's sign-in page, gone with the fix;
+    `app/layout.test.tsx` 1 passed, and fails against a copy of the layout without the property.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -720,3 +734,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | P8-AD-15 done and ticked: the cross-origin isolation hint says that ads and other embeds are off around the game while it is on, as the website now does (P8-FE-12, FE-0035). |
 | 2026-12-19 | P8-AD-14 fix: the accent test failed in Desktop WebKit (no arrow-key wrap from the last radio choice); it now moves up from Green to Violet with the keyboard. |
 | 2026-12-19 | P8-AD-17 ticked: the consent screen offers Cookiebot with its Domain Group ID field and hint; a missing or wrong id is refused before sending. |
+| 2026-12-27 | P8-AD-18 added and built: attributes that browser extensions add to `<body>` no longer cause a hydration error in development. |

@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 to 7 done. A production-like environment from the Phase 8 overview plan (real domains or staging domains, CDN in front). |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-27 |
 
 ## Goal
 
@@ -596,6 +596,45 @@ Work the owner's answers of 2026-12-19 call for.
     Group ID; Sentry's stop on withdrawal is covered by the existing unit tests, not by this spec; only the
     `.com` hosts are allowed, not Cookiebot's EU CDN.
 
+### Follow-ups (owner's review of the header, 2026-12-27)
+
+- [x] **P8-FE-14 — Header search beside the logo, a heart without a number**
+  - **Do:** From 640px the search box starts where the open sidebar ends (232px), right after the logo, and
+    stays there in the rail; the header menu's links follow it. The header's heart is a 40×40 icon button
+    without a number on every screen size; `FavoritesCount` is removed
+    ([FE-0037](../decisions/FE-0037-header-search-beside-the-logo-and-a-plain-heart.md)).
+  - **Where:** `apps/web/features/navigation/components/`, `apps/web/features/favorites/`.
+  - **Depends on:** —
+  - **Done when:** the header looks as the owner described at every width, with no sideways scroll.
+  - **Tests:** Playwright: the search box's left edge equals the open sidebar's right edge and does not move
+    in the rail; the heart is 40×40, on the theme button's line and without text, with and without
+    favorites; the header at 360px with "Log in"; the header menu; new approved `shell` and `gallery` images.
+  - **Built (2026-12-27):** `SiteHeader` puts the menu button and logo in a fixed `w-50.5` box and the search
+    box after it (`justify-start`, at least 160px); `HeaderNav` follows. `FavoritesButton` is an `IconButton`
+    link. The approved `shell` and `gallery` images are CI's own with only the header row redrawn.
+  - **Tests (passed, 2026-12-27):** the website's unit suite 171 files, 1,052; Playwright (Desktop and Phone
+    Chromium) `shell`, `gallery`, `favorites`, `responsive`, `search`, `home`, `category` and `visual-review`,
+    `accounts.spec.ts` 11 and `site-wide/navigation.spec.ts` 2; measured by hand at 360, 640, 800, 1024, 1440
+    (open and rail) and 1920px. Not comparable on the build computer, whose older footer menu and extra demo
+    games differ from the seed: the phone `gallery` and `shell` images and the homepage image. CI compares
+    those.
+
+- [x] **P8-FE-15 — No hydration error from browser extensions**
+  - **Do:** `suppressHydrationWarning` on `<body>` in the root layout. Browser extensions (ColorZilla's
+    `cz-shortcut-listen`, seen by the owner) add attributes to `<body>` before React starts, and a
+    development build reports that as a hydration error. The property covers only `<body>`'s own attributes;
+    a real mismatch inside the page still warns.
+  - **Where:** `apps/web/app/layout.tsx`.
+  - **Depends on:** —
+  - **Done when:** the development site shows no hydration error with such an attribute on `<body>`.
+  - **Tests:** a unit test of the layout's `<html>` and `<body>` (`app/layout.test.tsx`; a production build
+    never reports the error, so Playwright cannot see it); by hand, the development site with the attribute
+    added before React starts, before and after the fix.
+  - **Built and tested (2026-12-27):** reproduced first: with `cz-shortcut-listen` added before hydration the
+    development site logged the error; with the fix it logs none. `app/layout.test.tsx` 1 passed, and fails
+    against a copy of the layout without the property. `app/global-error.tsx` needs nothing: it is drawn in
+    the browser, never hydrated.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -660,3 +699,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | `features/ads/components/ad-slot.test.tsx` failed once in CI (run 50467622800): the test said "off screen" before the emptied slot had made its observer (an effect that can run just after the slot shows `emptied`), so nothing collapsed. The test now waits for that observer first. No product change. |
 | 2026-12-19 | P8-FE-13 ticked: the website loads Cookiebot (`uc.js`, the Domain Group ID, the nonce, no automatic blocking, its Consent Mode off) and maps its answer onto Consent Mode; its hosts are in the policy only while chosen ([FE-0036](../decisions/FE-0036-cookiebot-consent-adapter.md)). |
 | 2026-12-19 | P8-FE-06 ticked: the owner launches with the open-source engine samples (decision 0038 point 14); Construct, Unity's decompression fallback and the Unity bridge stay "Not verified: no build". Its Blocked row is removed. |
+| 2026-12-27 | P8-FE-14 and P8-FE-15 added and built: the header's search box starts where the open sidebar ends and the heart has no number (owner, [FE-0037](../decisions/FE-0037-header-search-beside-the-logo-and-a-plain-heart.md)); attributes that browser extensions add to `<body>` no longer cause a hydration error in development. |

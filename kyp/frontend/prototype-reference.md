@@ -22,7 +22,7 @@ admins can configure it.
 
 | Block in the prototype | Real component | Data it needs | Admin-configurable? |
 |---|---|---|---|
-| Header: menu button, logo, search, favorites count, Log in | `SiteHeader` | Site settings (name, logo), favorites count (device or account), registration on/off | Logo, site name, registration on/off |
+| Header: menu button, logo, search, favorites, Log in | `SiteHeader` | Site settings (name, logo), registration on/off | Logo, site name, registration on/off |
 | Search box with "Clear" | `SearchBox` → submits to `/search?q=` | — | No |
 | Sidebar main links: Home, Recently played, New games, Popular, Favorites | `Sidebar` + `SidebarNav` | Sidebar menu | Yes: items, order, icons, visibility |
 | Sidebar "Categories" list with a coloured square and a game count | `SidebarCategories` | Categories shown in the sidebar, with hue, icon and published-game count | Yes: which categories, order, hue, icon |
@@ -196,7 +196,8 @@ orange (FE-0008) on every screen. Accepted differences, each with its reason:
 | Topic | Prototype | Real build | Why |
 |---|---|---|---|
 | Numbers on tiles, cards and the hero | A rating and play count on every game | Shown only when the API has them | Section 6: the prototype's numbers are made up |
-| Header heart with no favorites | "♥ 2" | The heart and an empty space; on phones, no badge | The count's space is kept so the header does not move when the device is read (`FavoritesButton`) |
+| Header heart | "♥ 2" | Only the heart, 40×40 | The owner's choice: with no favorites the number's space looked empty (FE-0037) |
+| Header search | Centred in the header | Right after the logo, starting where the open sidebar ends | The owner's choice (FE-0037) |
 | Header search on phones | A full search box | A 44px pill that opens across the header | "Log in" and the touch sizes fit at 360px (FE-0027) |
 | Hero label | "featured key art · 1280×720" placeholder text | The game's real artwork | It labels the placeholder only |
 | Loading on page navigation | None (one page) | The current page stays until the next one is ready; client lists show skeletons | No route-level `loading.tsx` where a page can 404 (FE-0013) |

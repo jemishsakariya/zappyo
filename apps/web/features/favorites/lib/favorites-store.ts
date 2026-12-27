@@ -11,7 +11,7 @@ import {
 
 /*
  * The one source the favorites hook reads (`useSyncExternalStore`): the device list, with a change event so
- * every island on the page (the heart, the header count, the card marks, the favorites page) updates at
+ * every island on the page (the heart, the card marks, the favorites page) updates at
  * once, and the `storage` event so other tabs follow too. For a logged-in player with a confirmed email the
  * list is a copy of the account's (FE-0026): each change also goes to the account through the remote the
  * account feature sets, and is undone on the device when the account refuses it.

@@ -1,7 +1,7 @@
 /**
- * P3-FE-10: favorites kept on the device. The heart on the game page, the header count, the marks on cards
- * and `/favorites` read one list, change together and survive a reload; a game players can no longer see
- * leaves the page; the count never moves the header.
+ * P3-FE-10: favorites kept on the device. The heart on the game page, the marks on cards and
+ * `/favorites` read one list, change together and survive a reload; a game players can no longer see
+ * leaves the page. The header's heart is a plain link: it never shows a number (P8-FE-14).
  */
 import { type Page } from '@playwright/test';
 
@@ -72,30 +72,26 @@ test.describe('favorites', () => {
     }
   });
 
-  test('hearting a game updates the button, the count and the page at once, and survives a reload', async ({
+  test('hearting a game updates the button and the page at once, and survives a reload', async ({
     page,
   }) => {
-    const header = page.getByRole('banner');
-    const favoritesLink = header.getByRole('link', { name: 'Favorites' });
-    const count = header.getByTestId('favorites-count');
+    const favoritesLink = page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Favorites', exact: true });
 
     await page.goto(`/games/${gameAt(0).slug}`);
     const heart = page.getByRole('button', { name: 'Add to favorites' });
     await expect(heart).toBeEnabled();
     await expect(heart).toHaveAttribute('aria-pressed', 'false');
-    await expect(count).toHaveText('');
-    const widthBefore = (await favoritesLink.boundingBox())?.width;
 
     await heart.click();
     const pressed = page.getByRole('button', { name: 'Remove from favorites' });
     await expect(pressed).toHaveAttribute('aria-pressed', 'true');
-    await expect(count).toHaveText('1 saved');
-    // The count's space is reserved: the header does not move when it fills in.
-    expect((await favoritesLink.boundingBox())?.width).toBe(widthBefore);
+    await expect(favoritesLink).toHaveText('');
 
     await page.goto(`/games/${gameAt(1).slug}`);
     await page.getByRole('button', { name: 'Add to favorites' }).click();
-    await expect(count).toHaveText('2 saved');
+    await expect(page.getByRole('button', { name: 'Remove from favorites' })).toBeVisible();
 
     await favoritesLink.click();
     await expect(page).toHaveURL(/\/favorites$/);
@@ -106,7 +102,6 @@ test.describe('favorites', () => {
     await page.reload();
     await expect(cardOf(page, gameAt(0).slug)).toBeVisible();
     expect(await slugsOnPage(page)).toEqual([gameAt(1).slug, gameAt(0).slug]);
-    await expect(count).toHaveText('2 saved');
 
     await page.goto(`/games/${gameAt(0).slug}`);
     await expect(page.getByRole('button', { name: 'Remove from favorites' })).toBeEnabled();

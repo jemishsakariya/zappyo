@@ -101,7 +101,7 @@ apps/web/
 │   │                             ad-break-container.ts (the box the test provider draws a break in)
 │   ├── search/                   The results page's texts (hue, count line); the box is `SearchBox` in navigation/
 │   ├── favorites/                Favorites on the device (P3-FE-10): storage and store (lib), useFavorites,
-│   │                             FavoriteButton, FavoritesCount (header), FavoriteMarker and
+│   │                             FavoriteButton, FavoriteMarker and
 │   │                             favoriteMarkerFor (cards), FavoritesList (the page's games),
 │   │                             FavoritesSection (the homepage's FAVORITES section), page texts
 │   ├── recently-played/          Recently played on the device (P3-FE-11): storage and store (lib),
@@ -275,7 +275,7 @@ apps/web/
 │   ├── lists.spec.ts             /games, /new-games, /popular-games, /trending-games walked page by page
 │   ├── tag-collection.spec.ts    Tag and collection pages (P3-FE-08)
 │   ├── search.spec.ts            Search from the header, with and without JavaScript (P3-FE-09)
-│   ├── favorites.spec.ts         Heart, header count, card marks and /favorites on games of its own (P3-FE-10)
+│   ├── favorites.spec.ts         Heart, card marks and /favorites on games of its own (P3-FE-10)
 │   ├── recently-played.spec.ts   A real game played joins /recently-played after Play only (P3-FE-11)
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)

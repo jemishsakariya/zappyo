@@ -39,7 +39,7 @@ Vitals. We track it on its own as "game load duration".
 | INP | Slow handlers | Handlers do little. Heavy work is deferred or moved off the main thread. |
 | CLS | Images without dimensions | Every image has width and height or an aspect-ratio box. |
 | CLS | Ads arriving late | Every ad slot reserves its size. |
-| CLS | Content that appears after hydration | Islands reserve their space (favorites count, "Continue playing"). |
+| CLS | Content that appears after hydration | Islands reserve their space (the header's account corner); the homepage's personal sections show only when there is a game in them. |
 | CLS | Font swap | The fallback font is size-adjusted to match. |
 
 ## 3. Images

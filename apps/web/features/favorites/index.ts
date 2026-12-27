@@ -1,6 +1,5 @@
 /** The visitor's favorite games, kept on the device (FE-0005), a copy of the account's when logged in (FE-0026). */
 export { FavoriteButton, type FavoriteButtonProps } from './components/favorite-button';
-export { FavoritesCount } from './components/favorites-count';
 export { FavoritesList } from './components/favorites-list';
 export { FavoritesSection, type FavoritesSectionProps } from './components/favorites-section';
 export { FavoriteMarker, type FavoriteMarkerProps } from './components/favorite-marker';

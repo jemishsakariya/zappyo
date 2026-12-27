@@ -23,8 +23,8 @@ const LINK_CLASS = {
 } as const;
 
 /**
- * The header menu's links (an admin-made menu, empty by default). From 640px they sit in the header beside
- * the logo; on a phone, where the header has no room, the drawer lists them under the main links. Draws
+ * The header menu's links (an admin-made menu, empty by default). From 640px they sit in the header after
+ * the search box; on a phone, where the header has no room, the drawer lists them under the main links. Draws
  * nothing without links.
  */
 export function HeaderNav({ links, placement, onNavigate }: HeaderNavProps): JSX.Element | null {
@@ -38,7 +38,7 @@ export function HeaderNav({ links, placement, onNavigate }: HeaderNavProps): JSX
       aria-label="Header"
       className={cn(
         placement === 'header'
-          ? 'hidden max-w-1/3 min-w-0 shrink-0 overflow-hidden tablet:block'
+          ? 'hidden max-w-1/3 min-w-0 overflow-hidden tablet:block'
           : 'mt-3 border-t border-line pt-3',
       )}
     >

@@ -65,8 +65,8 @@ Use the simplest place that works, in this order:
    text, player state).
 4. **The device.** `localStorage` for favorites, recently played, theme and sidebar choice, behind one small
    typed module per feature. Read it after hydration; reserve space so nothing jumps.
-5. **A shared client hook** when several islands need the same device data (for example the favorites count
-   in the header and the heart button). Use `useSyncExternalStore` over the storage module.
+5. **A shared client hook** when several islands need the same device data (for example the heart button
+   and the marks on the cards). Use `useSyncExternalStore` over the storage module.
 
 There is **no global state library** (no Redux, Zustand or similar). Adding one needs a decision record.
 See [decisions/FE-0006-url-state-instead-of-a-global-store.md](./decisions/FE-0006-url-state-instead-of-a-global-store.md).

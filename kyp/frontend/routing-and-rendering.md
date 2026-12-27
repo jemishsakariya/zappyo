@@ -215,8 +215,8 @@ use the same one; `lib/routes.ts` re-exports it, and a test checks that every fi
 | Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, and `SiteShell` (`SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`). It reads the brand and default theme (`settings`), the menus (`navigation`, `GET /v1/navigation`: header, sidebar, footer and social links, P4-FE-11), the sidebar categories (`categories`) and whether accounts are open, so every page also carries those tags. If the menus cannot be read, the shell draws none (and logs a warning) rather than a coded default. Since Phase 5 it also draws the Consent Mode defaults script first in `<head>`, `ConsentProvider` and `AdServicesProvider` (the page's ad registry) around the shell, and the footer's "Cookie settings" button while a consent tool is chosen; it puts the site's `Organization` and `WebSite` JSON-LD on every page. Since Phase 7 it also draws `AnalyticsRoot` (decides once per page load whether events are sent, sends a `page_view` for every page shown, loads Google Analytics only with an id and consent; FE-0031); a page that knows more than its path (the game page, a category page, the 404 page) draws a hidden `AnalyticsPageMarker` read after the navigation commits, which works because no route has a `loading.tsx`. Since P8-FE-08 it draws `BrowserErrorMonitoring` (Sentry's browser SDK, only with a DSN and consent; FE-0032). There is no separate shell layout: the `(catalog)` and `(personal)` route groups only group folders |
 | Game page | `/games/{slug}` | Uses the shell. In fullscreen the player covers the shell. |
 
-The shell is server-rendered. Its interactive parts (sidebar toggle, search box, favorites count, theme
-toggle, login state) are small client islands.
+The shell is server-rendered. Its interactive parts (sidebar toggle, search box, theme toggle,
+login state) are small client islands.
 
 ## 6. Not found and errors
 

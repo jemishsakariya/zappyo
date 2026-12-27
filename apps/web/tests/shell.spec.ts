@@ -84,8 +84,37 @@ test('the search box sends the text to /search', async ({ page }) => {
   await expect(page).toHaveURL('/search?q=block+brawl');
 });
 
+test("the header's heart is a 40×40 icon without a number, like the theme button", async ({
+  page,
+}) => {
+  await openHome(page);
+  const header = page.getByRole('banner');
+  const heart = header.getByRole('link', { name: 'Favorites', exact: true });
+  await expect(heart).toHaveText('');
+  const heartBox = await heart.boundingBox();
+  const themeBox = await header.getByRole('button', { name: /Switch to/ }).boundingBox();
+  expect(heartBox).toMatchObject({ width: 40, height: 40 });
+  expect(themeBox).toMatchObject({ width: 40, height: 40, y: heartBox?.y });
+});
+
 test.describe('on a desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'The phone has the drawer instead.');
+
+  test('the search box starts where the open sidebar ends, and stays there in the rail', async ({
+    page,
+  }) => {
+    await openHome(page);
+    const search = page.getByRole('banner').getByRole('search');
+    const sidebar = page.locator('#site-sidebar');
+    await expect(sidebar).toHaveCSS('width', '232px');
+    const sidebarBox = await sidebar.boundingBox();
+    const searchLeft = (await search.boundingBox())?.x;
+    expect(searchLeft).toBe((sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0));
+
+    await page.getByRole('button', { name: 'Toggle menu' }).click();
+    await expect(sidebar).toHaveCSS('width', '64px');
+    expect((await search.boundingBox())?.x).toBe(searchLeft);
+  });
 
   test('collapsing to the rail is remembered after a reload, before any script runs', async ({
     page,

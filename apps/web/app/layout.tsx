@@ -78,6 +78,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
   // is why React must not warn that `data-theme` changed before hydration. The accent is the admins'
   // choice for everyone (P8-FE-11): purple, the default, sets no attribute.
+  // `<body>` has it too: browser extensions (ColorZilla, Grammarly, ...) add attributes to it before React
+  // starts. It covers only that element's own attributes; a real mismatch inside the page still warns.
   return (
     <html
       lang="en"
@@ -96,7 +98,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
         <ThemeScript nonce={nonce} />
         <SidebarScript nonce={nonce} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <StyleNonce nonce={nonce} />
         <JsonLd nodes={[organizationJsonLd(siteFacts), webSiteJsonLd(siteFacts)]} nonce={nonce} />
         <ToastProvider>

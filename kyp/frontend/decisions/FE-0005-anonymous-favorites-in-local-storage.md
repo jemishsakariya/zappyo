@@ -6,6 +6,7 @@
 | **Date** | 2026-12-04 |
 | **Decided by** | Owner |
 | **Affects** | `apps/web/features/favorites`, `apps/web/features/recently-played`, `apps/web/features/account` |
+| **Amended** | 2026-12-27: the header no longer shows the number of favorites ([FE-0037](./FE-0037-header-search-beside-the-logo-and-a-plain-heart.md)) |
 
 ## Context
 

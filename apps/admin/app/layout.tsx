@@ -36,6 +36,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
 
   // The server sends dark; the theme script swaps in the saved choice or the system setting before first
   // paint, which is why React must not warn that `data-theme` changed before hydration.
+  // `<body>` has it too: browser extensions (ColorZilla, Grammarly, ...) add attributes to it before React
+  // starts. It covers only that element's own attributes; a real mismatch inside the page still warns.
   return (
     <html
       lang="en"
@@ -47,7 +49,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
         <ThemeScript nonce={nonce} />
         <SidebarScript nonce={nonce} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <StyleNonce nonce={nonce} />
         {/* Browser errors go to the error tracker only while SENTRY_DSN is set (P8-PL-08). */}
         <ErrorMonitoring settings={getEnv().monitoring} />

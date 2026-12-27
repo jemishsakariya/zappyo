@@ -48,9 +48,10 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0034](./FE-0034-enforced-content-security-policy.md) | The website's policy is enforced (`upgrade-insecure-requests` only over HTTPS); every Playwright test fails on a policy violation; the built client bundle is scanned in CI; the bot-check widget is the one third party allowed before consent, on protected-form pages only | Accepted |
 | [FE-0035](./FE-0035-cross-origin-isolated-game-pages.md) | Only the game page of a hosted game with cross-origin isolation on is isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, set by the proxy from a 30-second per-game cache); no ads there; arriving and leaving are full page loads; the game document gets CORP `cross-origin` and media files CORP `same-site` | Accepted |
 | [FE-0036](./FE-0036-cookiebot-consent-adapter.md) | Cookiebot is one more consent adapter: `COOKIEBOT` with its Domain Group ID (a UUID); its script `async` with the nonce, `data-blockingmode="none"` and `data-consentmode="disabled"` (Zappyo alone sends Consent Mode updates); statistics → analytics, marketing → ads; `renew()` for Cookie settings; its `.com` hosts in the policy only while it is chosen; tests fake `uc.js` | Accepted |
+| [FE-0037](./FE-0037-header-search-beside-the-logo-and-a-plain-heart.md) | From 640px the header's search box starts where the open sidebar ends (232px), right after the logo, and the header menu follows it; the header's heart is a 40×40 icon without a number | Accepted |
 
 Every decision above is `Accepted`. A decision that a later one changes keeps its status and carries a
-"Changed by" or "Amended" note at the top (FE-0001, FE-0004, FE-0016, FE-0024, FE-0030, FE-0032); one that is
+"Changed by" or "Amended" note at the top (FE-0001, FE-0004, FE-0005, FE-0016, FE-0024, FE-0027, FE-0030, FE-0032); one that is
 replaced as a whole becomes `Superseded`. A new decision may start as `Proposed`, the working default until
 the owner confirms it before the phase that depends on it starts.
 
