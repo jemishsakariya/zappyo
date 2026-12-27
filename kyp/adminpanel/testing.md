@@ -96,6 +96,9 @@ They prove whole journeys with real services.
   `setTheme` and `axeViolations` for the accessibility scans. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
+- One admin session may send 600 calls a minute (`global-admin`). The role matrix opens every screen faster
+  than a person can, so it clears that count as it goes (`resetAdminCallLimit()`). No browser test checks the
+  limit; `rate-limiter.integration.test.ts` does.
 - **Five rules keep the tests the same on every browser** (learned when Firefox and WebKit first ran,
   P1-PL-11, with the media tests, P2-AD-03, and with the rich-text editor, P2-AD-04):
   - Build axe scans with `AxeBuilder` from `tests/support/axe.ts`, never from `@axe-core/playwright`

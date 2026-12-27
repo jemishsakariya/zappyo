@@ -62,12 +62,8 @@ export async function freshTotpCode(secret: string, lastUsed: string | null): Pr
   return code;
 }
 
-/**
- * Lets the next sign-ins through. The sign-in routes allow ten tries per address in ten minutes, and
- * reset links are limited per address and per email; every test comes from the same address, so the
- * counters are cleared before each one.
- */
-export async function resetSignInLimits(): Promise<void> {
+/** Deletes the counters of the rate-limit buckets `buckets` matches. */
+async function resetLimits(buckets: RegExp): Promise<void> {
   const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
   await redis.connect();
   try {
@@ -75,14 +71,32 @@ export async function resetSignInLimits(): Promise<void> {
     do {
       const [next, keys] = await redis.scan(cursor, 'MATCH', '*:rl:*', 'COUNT', 200);
       cursor = next;
-      const signInKeys = keys.filter((key) => /:rl:(admin-login|password-reset):/.test(key));
-      if (signInKeys.length > 0) {
-        await redis.del(...signInKeys);
+      const matching = keys.filter((key) => buckets.test(key));
+      if (matching.length > 0) {
+        await redis.del(...matching);
       }
     } while (cursor !== '0');
   } finally {
     redis.disconnect();
   }
+}
+
+/**
+ * Lets the next sign-ins through. The sign-in routes allow ten tries per address in ten minutes, and
+ * reset links are limited per address and per email; every test comes from the same address, so the
+ * counters are cleared before each one.
+ */
+export async function resetSignInLimits(): Promise<void> {
+  await resetLimits(/:rl:(admin-login|password-reset):/);
+}
+
+/**
+ * Clears the count of the 600 calls a minute one admin session may send (`global-admin`), for a test that
+ * opens the whole panel faster than a person can. No browser test checks that limit: the API's
+ * `rate-limiter.integration.test.ts` does.
+ */
+export async function resetAdminCallLimit(): Promise<void> {
+  await resetLimits(/:rl:global-admin:/);
 }
 
 /** A call to the test API as the admin panel would make it: same Origin, the session cookie, CSRF. */

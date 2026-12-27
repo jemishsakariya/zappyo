@@ -9,11 +9,11 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import type { APIResponse, Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { PERMISSION_KEYS } from '@zappyo/validation';
 import { z } from 'zod';
 
-import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { createTestAdmin, resetAdminCallLimit, signInThroughApi } from './support/admin-accounts';
 import { csrfToken } from './support/categories';
 import { expect, test } from './support/fixtures';
 import { GALLERY_IS_REACHABLE } from './support/gallery';
@@ -279,13 +279,19 @@ function roleKeysOf(role: RoleKey): string[] {
   return role === CUSTOM_ROLE ? [customRole.key] : [role];
 }
 
+/** A page makes about 4 calls, so this many stay far below the 600 a minute of one session. */
+const ROUTES_PER_LIMIT_RESET = 30;
+
 /** Opens every panel route and checks the role lands where the table says. */
 async function checkPanelRoutes(
   page: Page,
   role: RoleKey,
   fill: (route: string) => string,
 ): Promise<void> {
-  for (const row of PANEL_ROUTES) {
+  for (const [index, row] of PANEL_ROUTES.entries()) {
+    if (index % ROUTES_PER_LIMIT_RESET === 0) {
+      await resetAdminCallLimit();
+    }
     const route = fill(row.route);
     await page.goto(route);
     const heading = page.getByRole('heading', { level: 1 });
@@ -308,6 +314,7 @@ async function checkGatedControls(
   role: RoleKey,
   fill: (route: string) => string,
 ): Promise<void> {
+  await resetAdminCallLimit();
   for (const control of GATED_CONTROLS) {
     const row = PANEL_ROUTES.find((candidate) => candidate.route === control.route);
     if (row === undefined || !mayOpen(row, role)) {
@@ -322,39 +329,21 @@ async function checkGatedControls(
   }
 }
 
-/**
- * Sends one API request, waiting out the admin rate limit when it answers 429. A role's session opens
- * every screen before these calls, which can pass the real limit of 600 calls a minute per session
- * (`global-admin`) in a slower browser; this matrix checks permissions, not the limit
- * (`rate-limiter.integration.test.ts` does).
- */
-async function sendPastRateLimit(send: () => Promise<APIResponse>): Promise<APIResponse> {
-  for (let attempt = 1; ; attempt += 1) {
-    const response = await send();
-    if (response.status() !== 429 || attempt === 3) {
-      return response;
-    }
-    const seconds = Number(response.headers()['retry-after'] ?? '30');
-    await new Promise((resolve) => setTimeout(resolve, Math.min(seconds, 60) * 1000));
-  }
-}
-
 /** Calls every API read and state-changing route with the role's own session. */
 async function checkApi(page: Page, role: RoleKey, fill: (route: string) => string): Promise<void> {
+  await resetAdminCallLimit();
   for (const row of API_READS) {
     const route = fill(row.route);
-    const response = await sendPastRateLimit(() => page.request.get(route));
+    const response = await page.request.get(route);
     expect(response.status(), `${role} GET ${route}`).toBe(mayOpen(row, role) ? 200 : 403);
   }
   const headers = { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) };
   for (const row of API_WRITES) {
-    const response = await sendPastRateLimit(() =>
-      page.request.fetch(row.route, {
-        method: row.method,
-        headers,
-        ...(row.method === 'DELETE' ? {} : { data: {} }),
-      }),
-    );
+    const response = await page.request.fetch(row.route, {
+      method: row.method,
+      headers,
+      ...(row.method === 'DELETE' ? {} : { data: {} }),
+    });
     const label = `${role} ${row.method} ${row.route}`;
     if (row.allowed.includes(role)) {
       // Allowed: refused for the missing item or the empty body, never for the permission.

@@ -768,3 +768,4 @@ Work the owner's answers of 2026-12-19 call for.
 | 2026-12-19 | P8-AD-17 ticked: the consent screen offers Cookiebot with its Domain Group ID field and hint; a missing or wrong id is refused before sending. |
 | 2026-12-27 | P8-AD-18 added and built: attributes that browser extensions add to `<body>` no longer cause a hydration error in development. |
 | 2026-12-27 | P8-AD-19 and P8-AD-20 added and built (owner): the collapsed sidebar, the account button and the table's edges line up; dropdowns, checkboxes and radio buttons are in our look ([FE-0038](../../frontend/decisions/FE-0038-themed-select-checkbox-and-radio.md)). The data table's approved pictures are CI's new drawings. |
+| 2026-12-27 | The role matrix test failed once in Firefox (run 52121521366): it sent more than 600 admin calls within a minute, so the API answered 429. It now clears that count as it goes, in place of waiting out some of the refusals. No product change. |
